@@ -22,6 +22,17 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
 
+## Production release 4: unique group names, account-switch and map fixes — 2026-11-28 IST
+
+- **Who:** owner said "deploy" in chat; Claude Code (agent) applied the migration and deployed. Independent reviewer: NONE. **Legal sign-off: none**; counsel review (OQ-024) and the group notice are still open. Engineering readiness only.
+- **Source and environment:** commit `ee734e1` on `main`, production. App Worker `pushkara-mitra-production` version `1b996357-21d9-4ae9-9ef5-f3e34eecadff`. The admin Worker was not redeployed.
+- **Database:** migration `0011_group_name_unique` applied to production D1 first (unique index on the lower-cased name of active groups; no personal data); the index is present.
+- **What changed:** a group name is required and unique among active groups (case-insensitive); the owner can rename (`POST /api/v1/groups/{id}/rename`). One phone notifies one partner: a second account opting in on the same browser takes the push address over. Partners and Group screens reload when the signed-in Google account changes. The Map places sheet no longer overlaps the map.
+- **Checks (actual output):** `npm run ship:production` gate passed (1192 passed, 24 skipped; CSS 23.0 of 25 KB; 175 routing cases). Post-deploy curl checks are in the session reply.
+- **Rollback:** `npx wrangler rollback --env production`. The migration is an index only and can stay when rolling back the app.
+- **Known testing note:** windows of one Chrome profile share one sign-in cookie, so two IDs need separate profiles or Incognito.
+- **Not verified:** nobody has yet created or renamed a group on production; the join-code complaint was not reproduced (production had no groups when checked).
+
 ## Production release 3: groups on, uniform sizes, countdown and map tidy — 2026-11-28 IST
 
 - **Who:** owner said "deploy" in chat; Claude Code (agent) deployed. Independent reviewer: NONE. **Legal sign-off: none**; counsel review (OQ-024) and the group notice are still open. Engineering readiness only.
