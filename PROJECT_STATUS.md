@@ -22,6 +22,15 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
 
+## Production release 5: inline pen to rename a group — 2026-11-28 IST
+
+- **Who:** owner said "deploy" in chat; Claude Code (agent) deployed. Independent reviewer: NONE. **Legal sign-off: none**; counsel review (OQ-024) and the group notice are still open.
+- **Source and environment:** commit `096223e` on `main`, production. App Worker `pushkara-mitra-production` version `8b11c2f0-2964-42c3-9b52-b9e6d3198758`. No database change; admin Worker not redeployed.
+- **What changed:** the owner renames a group with a small pen next to the name and an in-place field with tick and cross (front end only; the rename route was released in release 4).
+- **Checks (actual output):** `npm run ship:production` gate passed (1192 passed, 24 skipped; CSS 23.2 of 25 KB; 175 routing cases). After deploy `/healthz` 200 `{"status":"ok"}`, home page 200.
+- **Rollback:** `npx wrangler rollback --env production`.
+- **Not verified:** not viewed on a device by the agent.
+
 ## Production release 4: unique group names, account-switch and map fixes — 2026-11-28 IST
 
 - **Who:** owner said "deploy" in chat; Claude Code (agent) applied the migration and deployed. Independent reviewer: NONE. **Legal sign-off: none**; counsel review (OQ-024) and the group notice are still open. Engineering readiness only.
