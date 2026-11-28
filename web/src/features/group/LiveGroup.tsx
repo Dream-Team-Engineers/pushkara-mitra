@@ -342,15 +342,7 @@ export default function LiveGroup() {
       <div class="group-compact">
         <section class="group-panel" aria-labelledby="group-title">
           <div class="group-panel__row">
-            <h2 id="group-title" class="group-panel__name">
-              {groupTitle}
-            </h2>
-            <span class={isLeader ? 'role-badge role-badge--leader' : 'role-badge'}>
-              {t(isLeader ? 'group.live.roleLeader' : 'group.live.roleMember')}
-            </span>
-          </div>
-          {isLeader ? (
-            editing.value ? (
+            {editing.value ? (
               <div class="group-rename">
                 <label class="visually-hidden" for="group-rename">
                   {t('group.live.nameLabel')}
@@ -369,7 +361,8 @@ export default function LiveGroup() {
                 />
                 <button
                   type="button"
-                  class="button button--compact"
+                  class="icon-button icon-button--go"
+                  aria-label={t('group.live.nameSave')}
                   disabled={busy.value || cleanGroupName(newName.value) === ''}
                   onClick={() =>
                     void run(async () => {
@@ -384,33 +377,45 @@ export default function LiveGroup() {
                     })
                   }
                 >
-                  {t('group.live.nameSave')}
+                  <Icon name="check" size={16} />
                 </button>
                 <button
                   type="button"
-                  class="button button--secondary button--compact"
+                  class="icon-button"
+                  aria-label={t('group.live.nameCancel')}
                   onClick={() => {
                     editing.value = false;
                     renameProblem.value = null;
                   }}
                 >
-                  {t('group.live.nameCancel')}
+                  <Icon name="close" size={16} />
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
-                class="pill-button"
-                onClick={() => {
-                  newName.value = group.name ?? '';
-                  renameProblem.value = null;
-                  editing.value = true;
-                }}
-              >
-                {t('group.live.nameEdit')}
-              </button>
-            )
-          ) : null}
+              <div class="group-title-row">
+                <h2 id="group-title" class="group-panel__name">
+                  {groupTitle}
+                </h2>
+                {isLeader ? (
+                  <button
+                    type="button"
+                    class="icon-button"
+                    aria-label={t('group.live.nameEdit')}
+                    onClick={() => {
+                      newName.value = group.name ?? '';
+                      renameProblem.value = null;
+                      editing.value = true;
+                    }}
+                  >
+                    <Icon name="edit" size={14} />
+                  </button>
+                ) : null}
+              </div>
+            )}
+            <span class={isLeader ? 'role-badge role-badge--leader' : 'role-badge'}>
+              {t(isLeader ? 'group.live.roleLeader' : 'group.live.roleMember')}
+            </span>
+          </div>
           {renameProblem.value === null ? null : (
             <p class="group-panel__hint group-panel__hint--alert" role="alert">
               {t(renameProblem.value === 'taken' ? 'group.live.nameTaken' : 'group.live.badName')}

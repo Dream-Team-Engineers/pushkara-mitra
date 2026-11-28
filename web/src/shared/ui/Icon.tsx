@@ -41,6 +41,7 @@ export type IconName =
   | 'alert'
   | 'shield'
   | 'trash'
+  | 'edit'
   | 'next';
 
 const PATHS: Readonly<Record<IconName, readonly string[]>> = {
@@ -124,6 +125,7 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
   alert: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 8v5', 'M12 16h.01'],
   shield: ['M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z'],
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13z'],
+  edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
   next: ['M9 6l6 6-6 6'],
 };
 

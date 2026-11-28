@@ -4709,3 +4709,57 @@ a.qcard:hover {
 .map-sheet__title {
   font-size: 1rem;
 }
+
+/* Group name: a small pen next to it; editing happens in place with a tick and a cross. */
+.group-title-row,
+.group-rename {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.group-rename {
+  flex: 1;
+}
+
+.group-rename input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  background: var(--surface);
+  color: var(--text);
+  border: 1.5px solid var(--primary);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 700;
+}
+
+.group-rename input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.icon-button {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.icon-button--go {
+  background: var(--primary-fill);
+  color: var(--on-primary);
+}
+
+.icon-button[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
