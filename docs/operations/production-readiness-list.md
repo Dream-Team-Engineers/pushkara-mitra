@@ -1,13 +1,19 @@
-# Production readiness list (2026-11-27)
+# Production readiness list (updated 2026-11-28)
 
-Planning list. **Nothing here has been applied to the Cloudflare account.** Production stays undeployed until the owner explicitly approves a release and the legal gates in [release-readiness](release-readiness.md) are met. Engineering readiness and legal sign-off are reported separately; this file certifies no legal compliance.
+Production has been live since 2026-11-28 with the owner's approval, as a release with only the features listed below switched on. Engineering readiness and legal sign-off are reported separately; this file certifies no legal compliance. Counsel review (OQ-024) and the other legal gates in [release-readiness](release-readiness.md) are still open.
 
-## State today
+## State today (2026-11-28, end of day)
 
-- Production D1: **created and migrated to 0006** (PROJECT_STATUS 2026-11-24: `pushkara-mitra-production`, id `d3117bbc-34d9-4212-bac1-3bf8f35044d1`, APAC, empty tables). Its binding is now in `wrangler.toml` (repository only). Migration state was not re-read from the account (UNKNOWN until checked).
-- `wrangler.toml` production has the D1 binding and the daily cron, no flags and no `GOOGLE_CLIENT_ID`. Apply migrations 0007 to 0010 before the first deploy, or the cron sweep will meet a missing table or column.
-- `deploy-production.yml` is a fail-closed job. `npm run ship:production` exists but is for the owner only after approval (CLAUDE.md).
-- `wrangler.admin.toml` has a production environment with no Access values, so it answers 503. No Access application exists for it and it is not deployed.
+- **Live:** app Worker `pushkara-mitra-production` at pushkaramitra.app and admin Worker `pushkara-mitra-admin-production` at admin.pushkaramitra.app (behind its own Cloudflare Access application, owner logged in). Source commits and Worker versions for each release are in the PROJECT_STATUS entries "Production release 1 to 6". Releases are made from the owner's machine with `npm run ship:production`, which builds the `release` mode of the web app; `deploy-production.yml` stays fail-closed.
+- **Database:** production D1 `pushkara-mitra-production` has migrations 0001 to 0011 applied (0007 to 0011 on 2026-11-28).
+- **On in production:** Google sign-in (client ID in `[env.production.vars]`), partners (`FLAG_PARTNERS`, both Workers), partner phone notifications (VAPID pair generated for production), groups without live position (`FLAG_GROUPS`), the live weather strip from MET Norway (`FLAG_WEATHER`, OQ-049).
+- **Off in production:** live group location (`FLAG_GROUP_LOCATION`), app-open metrics (`FLAG_METRICS`), device location on the map (`DEVICE_LOCATION`, OQ-041), sample content and the sponsored strip (OQ-044).
+- **Secrets set on production (values never shown):** app `SESSION_SECRET`, `VAPID_PUBLIC_KEY`, `FLAG_PARTNER_PUSH`, `FLAG_WEATHER`, `WEATHER_USER_AGENT`; admin `VAPID_PRIVATE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_SUBJECT`, `FLAG_PARTNER_PUSH`.
+- **Durable Object:** production uses an unused SQLite namespace because Workers Free refuses the other kind (ADR 0004 Amendment 3, owner approved 2026-11-28).
+
+## Steps below: what is done
+
+Done: 1 (OQ-026 accepted 2026-11-27), 2, 3 (migrations 0007 to 0011), 4 (client ID; device location stays off), 5 (partners and groups on; group location and metrics off), 6 (cron `30 3 * * *`), 7 (admin Worker and Access application), 10 (gate and `ship:production`, six times). Partly: 11 (the owner confirmed sign-in, partner approval and phone notifications on a phone; a group with two accounts on production and the new group names still need an owner check). Not done: 8 (counsel, launch day) and 9 (native review of te and hi strings added since 2026-11-26, now also the push, group-name and weather strings).
 
 ## Steps, in order (each needs the owner's go)
 
@@ -28,9 +34,9 @@ Planning list. **Nothing here has been applied to the Cloudflare account.** Prod
 ## Rollback route
 
 - App Worker: `npx wrangler rollback <version> --env production`, or `git revert <commit>` then redeploy.
-- Migrations 0007 to 0010 only add tables or a nullable column (0007 and 0010 also rebuild `consent_ledger`, keeping its rows); the previous app ignores them, so no down-migration is planned. Do not drop tables with data without the owner.
+- Migrations 0007 to 0011 only add tables, a nullable column or an index (0007 and 0010 also rebuild `consent_ledger`, keeping its rows); the previous app ignores them, so no down-migration is planned. Do not drop tables with data without the owner.
 - Any flag off returns the feature to 503 without a deploy.
 
 ## Not in scope here
 
-Independent security test (M5), accessibility audit, performance drills on a low-end device, and all legal gates remain NOT STARTED in [release-readiness](release-readiness.md). Partner nudge notifications need an ADR and threat model first.
+Independent security test (M5), accessibility audit, performance drills on a low-end device, and all legal gates remain NOT STARTED in [release-readiness](release-readiness.md). Also not started: uptime probe and alerts, a rollback rehearsal on staging, content verification (ghat coordinates, official dates), and the kill-switch and deletion drills.
