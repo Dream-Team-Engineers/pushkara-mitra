@@ -22,6 +22,15 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
 
+## Production release 6: live weather strip on — 2026-11-28 IST
+
+- **Who:** owner said "enable weather on production" in chat after reading MET Norway's terms of service and choosing the contact; Claude Code (agent) deployed and set the values. Independent reviewer: NONE. **Legal sign-off: none**; counsel review (OQ-024) is still open and OQ-049 (credit wording, te/hi strings, counsel view on the cross-border request) stays open.
+- **Source and environment:** commit `bcd6734` on `main`, production. App Worker `pushkara-mitra-production` version `b918bc59-a25e-4df1-81c0-4e41d833ed33`. No database change; admin Worker not redeployed.
+- **What changed:** the Home weather strip reads `/api/public/weather`, which the Worker fills from MET Norway Locationforecast 2.0 (CC BY 4.0) for one fixed city-centre point, cached 3 hours at the edge. Switched on by `FLAG_WEATHER=enabled` and `WEATHER_USER_AGENT` (a domain plus the team contact), both set as secrets. Credit link shown at the bottom of Home. Also in this deploy: `.gitleaksignore` entry for the production Access AUD tag (identifier, owner approved), which turned the Security check green again after about 12 red runs.
+- **Checks (actual output):** `npm run ship:production` gate passed before upload. Live: `/api/public/weather` returned 200 with real data (23 degrees C, clear, 70% humidity, wind 10 km/h); `/healthz` 200; home page 200. CI on `bcd6734`: Scorecard, Supply chain, Deploy staging, CI and Security all success.
+- **Rollback:** delete the `FLAG_WEATHER` secret on production to switch the strip back to "unavailable" without a deploy; or `npx wrangler rollback --env production`.
+- **Not verified:** the strip was not viewed on a device by the agent.
+
 ## Production release 5: inline pen to rename a group — 2026-11-28 IST
 
 - **Who:** owner said "deploy" in chat; Claude Code (agent) deployed. Independent reviewer: NONE. **Legal sign-off: none**; counsel review (OQ-024) and the group notice are still open.
