@@ -15,7 +15,8 @@ export type KillSwitch =
   | 'missing-person-reports'
   | 'metrics'
   | 'partners'
-  | 'partner-push';
+  | 'partner-push'
+  | 'weather';
 
 export interface FlagProvider {
   isEnabled(flag: KillSwitch): boolean;
@@ -35,6 +36,7 @@ export const FLAG_VARIABLES: Readonly<Record<KillSwitch, string>> = {
   metrics: 'FLAG_METRICS',
   partners: 'FLAG_PARTNERS',
   'partner-push': 'FLAG_PARTNER_PUSH',
+  weather: 'FLAG_WEATHER',
 };
 
 /** Fails closed: every risky feature is off. */

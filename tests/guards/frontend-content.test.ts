@@ -38,6 +38,10 @@ describe('frontend content guard', () => {
      */
     /** Map attribution link (OpenStreetMap licence page), shown on the map as the ODbL requires. */
     'features/map/mapStyle.ts': ['https://www.openstreetmap.org/copyright'],
+    /** Weather credit link: MET Norway's crediting page, shown with the weather (CC BY 4.0, OQ-049). */
+    'shared/data/weather.ts': [
+      'https://www.met.no/en/free-meteorological-data/Licensing-and-crediting',
+    ],
     'shared/data/sourceLinks.ts': [
       'https://www.irctc.co.in/',
       'https://www.apsrtconline.in/',

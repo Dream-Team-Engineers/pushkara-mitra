@@ -76,6 +76,13 @@ To switch a feature off, remove the variable (or set it to anything other than `
 
 Contact us emails are kept at least one year (owner decision 2026-11-27). Do not keep them longer than needed; when and how they are finally deleted, and who may read them, is a counsel question (OQ-047, OQ-024).
 
+## Live weather strip (OQ-049)
+
+- **Source and rules:** MET Norway Locationforecast 2.0, CC BY 4.0. Read and accepted by a human in authority first (api.met.no/doc/TermsOfService). Our Worker asks MET for one fixed point (the city centre, 4 decimals) and caches the answer at the edge for 3 hours; browsers see it for 30 minutes. The Home screen carries the credit link.
+- **Switch on (staging first):** `printf 'enabled' | npx wrangler secret put FLAG_WEATHER --env staging` and `printf 'pushkaramitra.app <contact email>' | npx wrangler secret put WEATHER_USER_AGENT --env staging` (a domain plus a non-personal email; never a generic name). Same with `--env production` when released.
+- **Off switch:** delete or change `FLAG_WEATHER`; the strip then says "Weather unavailable right now".
+- **Symptom: strip says unavailable though switched on:** check `/api/public/weather` (404 means flag or agent missing or invalid, or MET answered an error); a 403 from MET in the logs of a cached miss means the agent string was refused.
+
 ## Partner phone notifications (ADR 0020)
 
 - **Off switch:** set `FLAG_PARTNER_PUSH` to anything but `enabled` on the app and admin Workers and redeploy. Nudges still reach every partner's inbox; only the phone messages stop.

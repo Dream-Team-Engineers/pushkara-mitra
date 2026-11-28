@@ -1,4 +1,9 @@
 import { useLiveNews } from '../../shared/data/news';
+import {
+  useLiveWeather,
+  WEATHER_CREDIT_URL,
+  type WeatherCondition,
+} from '../../shared/data/weather';
 import { SHOW_SAMPLES } from '../../shared/flags/flags';
 import { ADS, HEADLINES } from '../../shared/data/fixtures-home';
 import { countdown, EVENT, now } from '../../shared/data/time';
@@ -202,7 +207,17 @@ function CountdownCard() {
   );
 }
 
-function WeatherStrip() {
+const CONDITION_TEXT: Readonly<Record<WeatherCondition, MessageKey>> = {
+  clear: 'weather.cond.clear',
+  partly: 'weather.cond.partly',
+  cloudy: 'weather.cond.cloudy',
+  rain: 'weather.cond.rain',
+  thunder: 'weather.cond.thunder',
+  fog: 'weather.cond.fog',
+};
+
+/** The weather now, from MET Norway through our own server; "unavailable" when it is not switched on. */
+function WeatherStrip({ live }: { readonly live: ReturnType<typeof useLiveWeather> }) {
   return (
     <section class="weather" aria-labelledby="weather-title">
       <Icon name="cloud" />
@@ -210,7 +225,23 @@ function WeatherStrip() {
         <h2 id="weather-title" class="weather__city">
           <Bi k="home.city" />
         </h2>
-        <p class="weather__status">{t('home.weather.unavailable')}</p>
+        <p class="weather__status">
+          {live === null
+            ? t('home.weather.unavailable')
+            : [
+                t('home.weather.line', {
+                  temp: live.tempC,
+                  condition: live.condition === null ? '' : t(CONDITION_TEXT[live.condition]),
+                  humidity: live.humidity,
+                  wind: live.windKmh,
+                }),
+                live.rainMm !== null && live.rainMm > 0
+                  ? t('home.weather.rainMm', { mm: live.rainMm })
+                  : '',
+              ]
+                .filter((part) => part !== '')
+                .join(' · ')}
+        </p>
       </div>
     </section>
   );
@@ -230,10 +261,11 @@ function headlineItems(live: ReturnType<typeof useLiveNews>) {
 
 export default function HomeScreen() {
   const live = useLiveNews();
+  const weather = useLiveWeather();
   const headlines = headlineItems(live);
   return (
     <>
-      <WeatherStrip />
+      <WeatherStrip live={weather} />
       {headlines.length > 0 ? (
         <Marquee
           tone="news"
@@ -281,6 +313,13 @@ export default function HomeScreen() {
       <p class="disclaimer">
         <Bi k="app.disclaimer" stacked />
       </p>
+      {weather === null ? null : (
+        <p class="note page-foot">
+          <a href={WEATHER_CREDIT_URL} target="_blank" rel="noopener noreferrer">
+            {t('home.weather.credit')}
+          </a>
+        </p>
+      )}
     </>
   );
 }

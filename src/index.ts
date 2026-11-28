@@ -3,6 +3,7 @@ import { GroupLocation } from './durable-objects/GroupLocation';
 import { AUTH_PREFIX, handleAuth } from './routes/googleAuth';
 import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
 import { handlePublicNews, PUBLIC_NEWS_PATH } from './routes/news';
+import { handlePublicWeather, PUBLIC_WEATHER_PATH } from './routes/weather';
 import { handlePublicContent, PUBLIC_CONTENT_PREFIX } from './routes/publicContent';
 import { handlePublicInformation, PUBLIC_INFORMATION_PATH } from './routes/publicInformation';
 import { handleV1, V1_PREFIX } from './routes/v1';
@@ -42,6 +43,10 @@ export interface Env {
   FLAG_PARTNER_PUSH?: string;
   /** Public browser push key (not a secret). The matching private key lives only on the admin Worker. */
   VAPID_PUBLIC_KEY?: string;
+  /** Live weather for the Home strip (OQ-049): on only when exactly `enabled` and the agent below is set. */
+  FLAG_WEATHER?: string;
+  /** Identifying agent MET Norway requires: a domain and a contact, chosen by the owner. */
+  WEATHER_USER_AGENT?: string;
   /** Worker secret: the bearer token that may report crowd levels. Without it the ingest route answers 503. */
   CROWD_INGEST_TOKEN?: string;
 }
@@ -130,6 +135,10 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (pathname === PUBLIC_INFORMATION_PATH) {
     return handlePublicInformation(new URL(request.url));
+  }
+
+  if (pathname === PUBLIC_WEATHER_PATH) {
+    return handlePublicWeather(new URL(request.url), env);
   }
 
   if (pathname === PUBLIC_NEWS_PATH) {
