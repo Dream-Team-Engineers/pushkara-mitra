@@ -4700,3 +4700,12 @@ a.qcard:hover {
   margin: var(--space-3) var(--space-4) 0;
   padding: var(--card-pad);
 }
+
+/* Map: the places sheet sits below the map and never covers its pins or labels. */
+.app[data-route='map'] .map-sheet {
+  margin-block-start: var(--space-2);
+}
+
+.map-sheet__title {
+  font-size: 1rem;
+}

@@ -694,7 +694,15 @@ export function d1Repository(db: D1Database): Repository {
         nowIso,
         subjectRef,
       );
-      return result.meta.changes === 1;
+      if (result.meta.changes !== 1) return false;
+      // One phone, one partner: a browser has a single push address, so if another account on this
+      // phone had it, that account no longer receives and must not show phone notifications as on.
+      await run(
+        'DELETE FROM partner_push WHERE endpoint = ? AND subject_ref <> ?',
+        endpoint,
+        subjectRef,
+      );
+      return true;
     },
 
     async deletePartnerPush(subjectRef) {

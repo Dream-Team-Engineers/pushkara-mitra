@@ -602,6 +602,8 @@ export default function LivePartners() {
   const me = useSignal<PartnerMe | null>(null);
   const failed = useSignal(false);
   const signedIn = user.value !== null;
+  // Another Google account on the same phone must never see the previous account's switches.
+  const who = user.value?.email ?? '';
 
   const reload = (): void => {
     loadMe()
@@ -615,12 +617,10 @@ export default function LivePartners() {
   };
 
   useEffect(() => {
-    if (!signedIn) {
-      me.value = null;
-      return;
-    }
+    me.value = null;
+    if (!signedIn) return;
     reload();
-  }, [signedIn]);
+  }, [signedIn, who]);
 
   let body;
   if (!signedIn) {

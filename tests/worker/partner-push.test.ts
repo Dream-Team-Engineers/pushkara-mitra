@@ -198,6 +198,20 @@ describe('phone notification routes', () => {
     ]);
   });
 
+  it('gives a phone to one partner at a time: the second account to opt in takes it over', async () => {
+    const first = await person();
+    const second = await person();
+    const shared = 'https://fcm.googleapis.com/fcm/send/synthetic-shared-phone';
+    expect((await optIn(first.cookie, shared)).status).toBe(201);
+    expect(await pushRows(first.ref)).toBe(1);
+    expect((await optIn(second.cookie, shared)).status).toBe(201);
+    // The first account no longer shows phone notifications as on; the second does.
+    expect(await pushRows(first.ref)).toBe(0);
+    expect(await pushRows(second.ref)).toBe(1);
+    const mine = await call('/api/v1/partners/me', { headers: { Cookie: first.cookie } });
+    expect(await mine.json()).toMatchObject({ push: { on: false } });
+  });
+
   it('keeps one address per partner: a new opt-in replaces the old one', async () => {
     const p = await person();
     await optIn(p.cookie, ENDPOINT);

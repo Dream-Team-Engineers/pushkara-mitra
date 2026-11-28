@@ -105,9 +105,12 @@ export default function LiveGroup() {
   };
 
   const signedIn = user.value !== null;
+  // A different Google account on this phone gets its own group view, never the previous one's.
+  const who = user.value?.email ?? '';
   useEffect(() => {
+    load.value = { status: 'loading' };
     void refresh();
-  }, [signedIn]);
+  }, [signedIn, who]);
 
   const current = load.value;
   const groupId = current.status === 'in' ? current.group.id : null;
