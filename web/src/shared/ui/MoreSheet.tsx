@@ -124,7 +124,7 @@ export function MoreSheet() {
               <li key={tile.route}>
                 <a class="more-tile" href={hrefFor(tile.route)}>
                   <span class={tileClass(tile.tone)}>
-                    <Icon name={tile.icon} size={20} />
+                    <Icon name={tile.icon} size={16} />
                   </span>
                   <span>{t(tile.label)}</span>
                 </a>
@@ -133,7 +133,7 @@ export function MoreSheet() {
           <li>
             <button type="button" class="more-tile" onClick={shareApp}>
               <span class={tileClass('green')}>
-                <Icon name="whatsapp" size={20} />
+                <Icon name="whatsapp" size={16} />
               </span>
               <span>{t('more.share')}</span>
             </button>
