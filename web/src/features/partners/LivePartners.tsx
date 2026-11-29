@@ -102,9 +102,12 @@ function GhatSelect({
 function ApplyForm({
   onApplied,
   initialMode = 'volunteer',
+  locked = false,
 }: {
   readonly onApplied: () => void;
   readonly initialMode?: Mode;
+  /** The screen already decides volunteer or partner (owner request 2026-11-29): no switch is shown. */
+  readonly locked?: boolean;
 }) {
   const mode = useSignal<Mode>(initialMode);
   const kind = useSignal<Exclude<PartnerRole, 'volunteer'>>('priest');
@@ -150,14 +153,16 @@ function ApplyForm({
     <>
       <p class="note">{t('pv.intro')}</p>
       <div class="pv-mode">
-        <ChipGroup
-          legend="pv.mode.legend"
-          options={MODES}
-          selected={mode.value}
-          onSelect={(value) => {
-            mode.value = value;
-          }}
-        />
+        {locked ? null : (
+          <ChipGroup
+            legend="pv.mode.legend"
+            options={MODES}
+            selected={mode.value}
+            onSelect={(value) => {
+              mode.value = value;
+            }}
+          />
+        )}
         {mode.value === 'partner' ? (
           <ChipGroup
             legend="pv.mode.kind"
@@ -598,7 +603,7 @@ function ChangeRole({ onApplied }: { readonly onApplied: () => void }) {
   );
 }
 
-export default function LivePartners() {
+export default function LivePartners({ audience = 'volunteer' }: { readonly audience?: Mode }) {
   const me = useSignal<PartnerMe | null>(null);
   const failed = useSignal(false);
   const signedIn = user.value !== null;
@@ -642,7 +647,7 @@ export default function LivePartners() {
       </p>
     );
   } else if (me.value.status === 'none') {
-    body = <ApplyForm onApplied={reload} />;
+    body = <ApplyForm onApplied={reload} initialMode={audience} locked />;
   } else if (me.value.status === 'approved') {
     body = <ApprovedView me={me.value} reload={reload} />;
   } else if (me.value.status === 'pending') {
@@ -658,7 +663,11 @@ export default function LivePartners() {
 
   return (
     <>
-      <ScreenHeader titleKey="module.partners.title" subtitleKey="module.partners.subtitle" />
+      {audience === 'partner' ? (
+        <ScreenHeader titleKey="module.partner.title" subtitleKey="module.partner.subtitle" />
+      ) : (
+        <ScreenHeader titleKey="module.partners.title" subtitleKey="module.partners.subtitle" />
+      )}
       {body}
       <p class="note">
         <a href={hrefFor('help')}>{t('partners.emergency')}</a>

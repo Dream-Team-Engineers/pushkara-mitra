@@ -18,6 +18,7 @@ import { helplinesResource, helpPointsResource } from '../shared/data/resources'
 import { LOCALES, setLocale, t } from '../shared/i18n/i18n';
 import { validateName } from '../shared/privacy/validation';
 import { accessibilityIssues, countTag } from '../shared/testing/html';
+import PartnerScreen from '../features/partner/Screen';
 import { ROUTE_IDS } from './router';
 import { screenLoader } from './routes';
 
@@ -31,6 +32,7 @@ const PROTOTYPES = [
   ['map', MapScreen, 'liveMap'],
   ['help', HelpScreen, 'sosDispatch'],
   ['partners', PartnersScreen, 'partnerContact'],
+  ['partner', PartnerScreen, 'partnerContact'],
 ] as const satisfies readonly (readonly [string, () => unknown, FlagName])[];
 
 async function load(): Promise<void> {
@@ -79,12 +81,9 @@ describe('Me tab', () => {
     expect(html).toContain(t('account.age.adult'));
     expect(html).toContain(t('account.age.minor'));
     expect(html).toContain(t('account.pending'));
-    // Sign-in never asks for a phone. The only number field is in "Contact us" (owner request
-    // 2026-11-26), which goes into the person's own email and is never sent by the app: no form.
-    const [signIn = '', contact = ''] = html.split('<section class="b-card contact"');
-    expect(signIn).not.toContain('type="tel"');
-    expect(contact).toContain('id="contact-phone"');
-    expect(contact).not.toMatch(/<form\b/i);
+    // Sign-in never asks for a phone; Contact us moved to About (owner request 2026-11-29).
+    expect(html).not.toContain('type="tel"');
+    expect(html).not.toContain('b-card contact');
     expect(html).not.toMatch(/OTP (login|send)|id="pass-/i);
     expect(html).not.toMatch(/value="[^"]+"/);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>/);
@@ -204,8 +203,15 @@ describe('Emergency / Help', () => {
 });
 
 describe('Partners and volunteers', () => {
-  it('opens on the partner panel and never lists unverified partners', () => {
+  it('volunteers screen opens on the volunteer panel', () => {
     const html = render(<PartnersScreen />);
+    expect(html).toContain('id="report-ghat"');
+    expect(html).not.toContain('id="partner-name"');
+    expect(accessibilityIssues(html)).toEqual([]);
+  });
+
+  it('partner screen opens on the partner panel and never lists unverified partners', () => {
+    const html = render(<PartnerScreen />);
     expect(html).toContain('id="partner-name"');
     expect(html).not.toContain('partner-phone');
     expect(html).toContain(t('account.signin'));

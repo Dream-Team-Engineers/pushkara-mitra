@@ -13,14 +13,9 @@ import LivePartners from './LivePartners';
  * component memory, no partner is listed to pilgrims, sign-in is the Google account on the Me tab and no report leaves the
  * device. Vendor verification, moderation and takedown processes must exist before this is real.
  */
-type Role = 'partner' | 'volunteer';
+export type Role = 'partner' | 'volunteer';
 type PartnerType = 'pandit' | 'shop' | 'vendor';
 type Level = 'low' | 'moderate' | 'high';
-
-const ROLES: readonly ChipOption<Role>[] = [
-  { value: 'partner', label: 'partners.tab.partner' },
-  { value: 'volunteer', label: 'partners.tab.volunteer' },
-];
 
 const TYPES: readonly ChipOption<PartnerType>[] = [
   { value: 'pandit', label: 'partners.type.pandit' },
@@ -157,27 +152,26 @@ export function VolunteerPanel() {
   );
 }
 
-function PrototypePartners() {
-  const role = useSignal<Role>('partner');
+export function PrototypePartners({ role }: { readonly role: Role }) {
   return (
     <>
-      <ScreenHeader titleKey="module.partners.title" subtitleKey="module.partners.subtitle" />
+      {role === 'partner' ? (
+        <ScreenHeader titleKey="module.partner.title" subtitleKey="module.partner.subtitle" />
+      ) : (
+        <ScreenHeader titleKey="module.partners.title" subtitleKey="module.partners.subtitle" />
+      )}
       <PrototypeBanner />
-      <ChipGroup
-        legend="partners.tab.legend"
-        options={ROLES}
-        selected={role.value}
-        onSelect={(value) => {
-          role.value = value;
-        }}
-      />
-      {role.value === 'partner' ? <PartnerPanel /> : <VolunteerPanel />}
+      {role === 'partner' ? <PartnerPanel /> : <VolunteerPanel />}
       <p class="note">{t('proto.notSent')}</p>
     </>
   );
 }
 
-/** Real Partners screen in the staging build (flag `partners`, ADR 0019); the prototype everywhere else. */
+/** Volunteers screen: the real one in the staging build (flag `partners`, ADR 0019), the prototype elsewhere. */
 export default function PartnersScreen() {
-  return FLAGS.partners ? <LivePartners /> : <PrototypePartners />;
+  return FLAGS.partners ? (
+    <LivePartners audience="volunteer" />
+  ) : (
+    <PrototypePartners role="volunteer" />
+  );
 }

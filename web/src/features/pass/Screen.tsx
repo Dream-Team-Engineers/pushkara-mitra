@@ -9,8 +9,7 @@ import {
   user,
 } from '../../shared/auth/google';
 import { hrefFor } from '../../app/router';
-import { FLAGS, isEnabled } from '../../shared/flags/flags';
-import { ContactUs } from '../contact/ContactUs';
+import { isEnabled } from '../../shared/flags/flags';
 import { t } from '../../shared/i18n/i18n';
 import { Bi } from '../../shared/ui/Bi';
 import { Icon, type IconName } from '../../shared/ui/Icon';
@@ -60,15 +59,6 @@ function MenuRow({
 function MeMenu({ signedIn }: { readonly signedIn: boolean }) {
   return (
     <ul class="b-menu b-card" aria-label={t('nav.me')}>
-      {FLAGS.partners ? (
-        <MenuRow
-          href={hrefFor('partners')}
-          icon="partners"
-          label={t('me.partner.title')}
-          meta={t('me.partner.note')}
-          tone="saffron"
-        />
-      ) : null}
       <MenuRow href={hrefFor('privacy')} icon="shield" label={t('account.privacyLink')} />
       {signedIn ? (
         <MenuRow
@@ -145,7 +135,6 @@ export default function MeScreen() {
           {remembered.value ? t('account.rememberedNote') : t('account.memoryOnly')}
         </p>
         <MeMenu signedIn />
-        <ContactUs />
         <p class="build-id">Build {BUILD_ID}</p>
       </>
     );
@@ -229,7 +218,6 @@ export default function MeScreen() {
         </p>
       ) : null}
       <MeMenu signedIn={false} />
-      <ContactUs />
       <p class="build-id">Build {BUILD_ID}</p>
     </>
   );

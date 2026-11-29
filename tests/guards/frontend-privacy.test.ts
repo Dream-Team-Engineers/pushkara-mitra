@@ -35,9 +35,14 @@ const DIAL_ALLOW_LIST: readonly string[] = [
   // to the address already published on the Privacy screen. Mail links only (checked below); the
   // app itself sends and stores nothing.
   'features/contact/ContactUs.tsx',
+  // Owner request 2026-11-29: Advertise opens the person's own email app, mail link only.
+  'features/advertise/Screen.tsx',
 ];
 /** Files allowed only a mail link: never tel: or sms:. */
-const MAIL_ONLY: readonly string[] = ['features/contact/ContactUs.tsx'];
+const MAIL_ONLY: readonly string[] = [
+  'features/contact/ContactUs.tsx',
+  'features/advertise/Screen.tsx',
+];
 
 /**
  * The only file allowed to read the device position. Owner decision 2026-11-19: show the device's

@@ -126,7 +126,7 @@ export function ContactUs() {
       </fieldset>
       {topic.value === 'partner' && FLAGS.partners ? (
         <p class="note">
-          {t('contact.partnerApply')} <a href={hrefFor('partners')}>{t('module.partners.title')}</a>
+          {t('contact.partnerApply')} <a href={hrefFor('partner')}>{t('module.partner.title')}</a>
         </p>
       ) : null}
       <div class="field">

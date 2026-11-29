@@ -42,6 +42,8 @@ export type IconName =
   | 'shield'
   | 'trash'
   | 'edit'
+  | 'more'
+  | 'whatsapp'
   | 'next';
 
 const PATHS: Readonly<Record<IconName, readonly string[]>> = {
@@ -127,6 +129,11 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13z'],
   edit: ['M4 20h4L19 9l-4-4L4 16z', 'M13 7l4 4'],
   next: ['M9 6l6 6-6 6'],
+  more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+  whatsapp: [
+    'M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3z',
+    'M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.5-2-1-1 .8a4.5 4.5 0 0 1-2.3-2.3l.8-1-1-2z',
+  ],
 };
 
 export function Icon({ name, size = 24 }: { readonly name: IconName; readonly size?: number }) {

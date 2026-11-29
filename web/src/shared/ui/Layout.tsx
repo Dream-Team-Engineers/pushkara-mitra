@@ -6,6 +6,7 @@ import { user } from '../auth/google';
 import { pair, t, type MessageKey } from '../i18n/i18n';
 import { BrandMark, Icon, type IconName } from './Icon';
 import { LanguageButton } from './LanguageSheet';
+import { moreSheetOpen } from './MoreSheet';
 import { accent, setAccent, setTheme, theme } from './theme';
 import { ACCENTS, THEMES, type Accent, type Theme } from '../prefs/preferences';
 
@@ -186,7 +187,6 @@ const NAV_ITEMS: readonly NavItem[] = [
   { id: 'map', icon: 'map', label: 'nav.map' },
   { id: 'group', icon: 'group', label: 'nav.group' },
   { id: 'help', icon: 'help', label: 'nav.sos', danger: true },
-  { id: 'pass', icon: 'pass', label: 'nav.me' },
 ];
 
 export function BottomBar() {
@@ -204,6 +204,27 @@ export function BottomBar() {
           <span>{t(item.label)}</span>
         </a>
       ))}
+      {/* An anchor (not a button) so every tab-bar style applies; the href is never followed. */}
+      <a
+        href="#/"
+        role="button"
+        id="more-button"
+        aria-haspopup="dialog"
+        aria-expanded={moreSheetOpen.value}
+        onClick={(event) => {
+          event.preventDefault();
+          moreSheetOpen.value = true;
+        }}
+        onKeyDown={(event) => {
+          if (event.key === ' ') {
+            event.preventDefault();
+            moreSheetOpen.value = true;
+          }
+        }}
+      >
+        <Icon name="more" />
+        <span>{t('nav.more')}</span>
+      </a>
     </nav>
   );
 }

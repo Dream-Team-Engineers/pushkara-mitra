@@ -31,7 +31,14 @@ describe('route table', () => {
 
   it('covers Home plus the ten agreed modules', () => {
     const modules = ROUTE_IDS.filter(
-      (id) => id !== 'home' && id !== 'settings' && id !== 'privacy' && id !== 'deleteAccount',
+      (id) =>
+        id !== 'home' &&
+        id !== 'settings' &&
+        id !== 'privacy' &&
+        id !== 'deleteAccount' &&
+        id !== 'partner' &&
+        id !== 'advertise' &&
+        id !== 'about',
     );
     expect(modules).toHaveLength(10);
   });

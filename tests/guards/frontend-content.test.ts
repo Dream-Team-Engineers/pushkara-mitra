@@ -31,6 +31,8 @@ describe('frontend content guard', () => {
    */
   const EXTERNAL_URL_ALLOW_LIST: Readonly<Record<string, readonly string[]>> = {
     'shared/auth/google.ts': ['https://accounts.google.com/gsi/client'],
+    // Owner request 2026-11-29: Share App falls back to WhatsApp's public share link.
+    'shared/ui/MoreSheet.tsx': ['https://wa.me/'],
     /**
      * Owner request 2026-11-19: outbound source links for travel, stay, culture and maps. Every URL
      * is a page the agent opened or is marked "not yet checked" on screen. Links open in a new tab;
