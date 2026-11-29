@@ -1,4 +1,4 @@
-## STATUS AT A GLANCE — end of day 2026-11-28 15:54 IST
+## STATUS AT A GLANCE — 2026-11-29 (More tab released; percentages unchanged from 2026-11-28)
 
 **Overall: about 64% finished, about 36% left** (18 of 28 checklist items, up from 14 of 28 yesterday). This counts checklist items, not hours of effort; it is the agent's estimate and the owner decides what counts as done.
 
@@ -16,11 +16,21 @@
 
 **Critical path:** book the security test, accessibility audit and counsel session now (longest waits); set up the uptime probe and alerts; rehearse a rollback; verify the ghat coordinates and official dates; native review of the te/hi strings; decide OQ-028 (paid plan) and whether to switch on groups' live location, metrics and device location. See [production readiness list](docs/operations/production-readiness-list.md).
 
-**Production:** live since 2026-11-28 (releases 1 to 6, newest entries below): app at pushkaramitra.app, admin at admin.pushkaramitra.app. On: Google sign-in, partners with phone notifications, groups (create, join, rename; no live location), live weather. Off: live group location, metrics, device location, sample content. Worker versions: app `b918bc59-a25e-4df1-81c0-4e41d833ed33`, admin `b3fb40c3-11cb-4c20-94e2-614e5db17d9d`. **Staging:** redeployed by CI on every push; CI, Supply chain, Scorecard, Security and Deploy staging all passed on `bcd6734`.
+**Production:** live since 2026-11-28 (releases 1 to 8, newest entries below): app at pushkaramitra.app, admin at admin.pushkaramitra.app. On: Google sign-in, partners with phone notifications, groups (create, join, rename; no live location), live weather. Off: live group location, metrics, device location, sample content. Worker versions: app `e07e2f17-40a8-4623-b979-a6b68e6fae46`, admin `b3fb40c3-11cb-4c20-94e2-614e5db17d9d`. **Staging:** redeployed by CI on every push; CI, Supply chain, Scorecard, Security and Deploy staging all passed on `bcd6734`.
 
-**Owner open items:** native review of te/hi strings (`pv.adult`, phone notifications, group names, weather); OQ-048 (push wording and the cross-border disclosure); OQ-049 (weather: credit wording, counsel view); OQ-028 (paid plan); check a group with two accounts on production (use separate Chrome profiles); counsel list on launch day; yearly deletion of Contact us emails (runbook).
+**Owner open items:** native review of te/hi strings (`pv.adult`, phone notifications, group names, weather, the new More/About/Advertise/Partner labels); OQ-050 (Advertise rates and real sponsored content); OQ-048 (push wording and the cross-border disclosure); OQ-049 (weather: credit wording, counsel view); OQ-028 (paid plan); check a group with two accounts on production (use separate Chrome profiles); counsel list on launch day; yearly deletion of Contact us emails (runbook).
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
+
+## Production releases 7 and 8: More tab, Partner and Advertise screens, top banner, compact tiles — 2026-11-29 IST
+
+- **Who:** owner asked for the change in chat, agreed the plan (account via header avatar, banner never on SOS, Volunteers on More and Home, email first) and approved each production release in chat; Claude Code (agent) built and deployed. Independent reviewer: NONE. **Legal sign-off: none**; counsel review (OQ-024) still open.
+- **Source and environment:** release 7 = commit `e8999d8`, app Worker `pushkara-mitra-production` version `1f2ac5ce-1522-4bf2-b8d2-2fb315c17a9b`. Release 8 = commit `96fb1a7` (compact More tiles), version `e07e2f17-40a8-4623-b979-a6b68e6fae46`. Staging got both first (`8103b7d5-4d40-4354-bf0b-3fdc804d2fef`, `2eb7ec1f-aff8-4323-be14-4445f4270114`). No database change; admin Worker not redeployed.
+- **What changed:** the Me tab became a "More" tab opening a bottom sheet of icon tiles (About / Contact, Advertise, Partner, Volunteers, Privacy, Share App). Sign-in and Account stay on the header avatar. Contact us moved from Me to the new About page. Volunteers (route `/partners`) is volunteers only; Partner (`/partner`) is a new screen on the same staff-approval flow with the partner kind fixed. Advertise (`/advertise`) describes the Home strip and a top banner; the enquiry is an email the person sends (mail link only, no price shown). A labelled sponsored banner sits at the top of inner pages, never on SOS/Help and not on Home. Share App uses the phone share sheet, else WhatsApp's public share link. Repo guards extended for the two links only.
+- **Visible in production:** More tab, About, Advertise, Share App, Privacy. The top banner holds sample adverts only, so production shows none (OQ-044). Partner and Volunteers tiles show only where the web build's partners flag is on; this was not checked for the production build.
+- **Checks (actual output):** `npm run check` exit 0, 1,224 tests passed, 24 skipped (run in PowerShell; the same command in the Bash tool failed every test file with an internal runner error, even on a clean tree, cause not found). `npm run ship:production` gate passed before upload; `/healthz` 200 and home page 200 on pushkaramitra.app after each release.
+- **Rollback:** roll the Worker back to the previous version in the Cloudflare dashboard (`1f2ac5ce-...` for release 8, `b918bc59-a25e-4df1-81c0-4e41d833ed33` for release 7), or `npx wrangler rollback --env production`.
+- **Not verified:** no device check by the agent; the owner saw release 7 working on a phone and asked for the smaller tiles (release 8). Telugu and Hindi text for the new labels is the agent's draft and needs native review. The new screens' sign-in and apply paths were not run against production.
 
 ## Production release 6: live weather strip on — 2026-11-28 IST
 
