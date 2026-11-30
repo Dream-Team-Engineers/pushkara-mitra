@@ -22,6 +22,17 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
 
+## Production release 10: splash screen, Map layout, offline public lists — 2026-11-30 IST
+
+- **Who:** owner said "deploy to production" in chat; Claude Code (agent) deployed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
+- **Source and environment:** commit `04ee234`, production. App Worker `pushkara-mitra-production` version `f8a40ed1-9c88-4715-8d5c-c6b577a16c51`. Previous version `993c6e84-899e-4bba-a0bc-a0c5bc7aeda3`. No database change; admin Worker not redeployed.
+- **What changed:** new launch splash, earlier Map layout, offline copy of public lists, long-term asset caching, weather/news in-memory fallback, map archive `ETag`. The alerts route ships switched off.
+- **Checks (actual output):** `npm ci` (0 vulnerabilities), `npm run check` (1244 passed, 24 skipped; format clean), `npm run build:web`, then `npm run ship:production` (gate: 1244 passed, 24 skipped; 175 routing cases). After deploy: `/healthz` 200 `{"status":"ok"}`, home 200, both splash pictures 200 and identical to the repository files, weather 200, news 200, alerts 404, `/api/v1/partners/me` without session 401, geolocation still denied in Permissions-Policy, `/assets/` script sent as immutable.
+- **Open at release:** OQ-052 (rights to the splash pictures) was raised twice and not answered; the release went ahead on the owner's instruction. The owner confirmed the splash on an Android phone on staging; the Map and offline lists were not confirmed on a phone.
+- **Not verified:** no phone check of production. The agent's built-in browser captures (pane hidden) did not show the splash logo, on production and also on a repeat of staging; the page reported the logo loaded and visible.
+- **Seen, not changed:** the browser blocked a Cloudflare Web Analytics script (`static.cloudflareinsights.com`) on pushkaramitra.app under the Content Security Policy.
+- **Rollback:** `npx wrangler rollback 993c6e84-899e-4bba-a0bc-a0c5bc7aeda3 --env production`.
+
 ## Earlier map design, source caching, SACHET route and records cleanup (not deployed) — 2026-11-30 IST
 
 - **Who:** user chose "Aditya's 26 Nov design" and "Build those too" in chat; Claude Code (agent). Independent reviewer: NONE. **Legal sign-off: none.**
