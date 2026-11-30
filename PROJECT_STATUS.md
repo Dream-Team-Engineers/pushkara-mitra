@@ -22,6 +22,16 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
 
+## End of day 2026-11-30 — staging location test partly done, rate limit set
+
+- **Who:** owner ran the tests and set up Cloudflare; Claude Code (agent) recorded. Independent reviewer: NONE. **Legal sign-off: none (0 of 5).**
+- **Staging live-location test** ([plan](docs/operations/live-location-release-plan.md)): steps 1 to 7 passed (group create and join, consent, sharing on and off, pins on Map and Group, pin moves, sharing off hides the pin, a closed screen drops the position). Step 8 passed: a second group never saw the first group's pins or names, and the reverse (owner report, not independently checked). **Left for 2026-12-01:** step 9 (owner removes a member; the removed member must be disconnected and refused on rejoining), 10 (location permission denied), 11 (airplane mode), 12 (Growth tab counts). Production is unchanged and live location stays off.
+- **Rate limit:** owner added the Cloudflare rate-limiting rule on `/api/` (security finding S1); the exact numbers were not reported and the rule was not tested by the agent.
+- **UptimeRobot:** three monitors Up; second recipient, phone app and named responder still open.
+- **Production:** release 9 (sign-in timeout) is the newest; version `993c6e84-899e-4bba-a0bc-a0c5bc7aeda3`.
+- **Waiting on the owner:** staging test steps 9 to 12; counsel questionnaire answers (OQ-024); independent security test; Cloudflare usage notification; ghat coordinates (O7) and the official dates source (OQ-004).
+- **Before live location can go to production:** staging test finished; decisions P1 to P3 in the release plan (counsel view on minors, consent wording version, privacy notice); owner's explicit go.
+
 ## Production release 9: sign-in timeout — 2026-11-30 IST
 
 - **Who:** owner said "Yes" in chat; Claude Code (agent) deployed. Independent reviewer: NONE. **Legal sign-off: none.**
