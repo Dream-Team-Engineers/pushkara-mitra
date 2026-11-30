@@ -1,3 +1,4 @@
+import type { Store } from '../http/edgeCache';
 import { publicError } from '../http/errors';
 import { parseStrictQuery } from '../http/query';
 
@@ -33,6 +34,8 @@ export const NEWS_FEEDS: readonly NewsFeed[] = [
 const MAX_ITEMS = 10;
 const CACHE_SECONDS = 15 * 60;
 const FETCH_TIMEOUT_MS = 6000;
+/** The oldest headlines shown when every feed is failing. */
+const OUTAGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FEED_BYTES = 700_000;
 const MAX_LINK = 2000;
 /** Only items that mention the festival are kept (tag feeds and regional feeds carry other stories). */
@@ -126,17 +129,37 @@ async function readFeed(feed: NewsFeed, fetcher: FeedFetcher): Promise<readonly 
   return parseNewsFeed((await upstream.text()).slice(0, MAX_FEED_BYTES), feed.publisher);
 }
 
+function answer(items: readonly NewsItem[], fetchedAt: number): Response {
+  return Response.json(
+    { kind: 'news', fetchedAt: new Date(fetchedAt).toISOString(), items },
+    { headers: { 'Cache-Control': `public, max-age=${String(CACHE_SECONDS)}` } },
+  );
+}
+
 export async function handlePublicNews(
   url: URL,
   fetcher: FeedFetcher = (input, init) => fetch(input, init),
   feeds: readonly NewsFeed[] = NEWS_FEEDS,
+  store: Store<readonly NewsItem[]> | null = null,
+  now: () => number = Date.now,
 ): Promise<Response> {
   if (parseStrictQuery(url, []) === null) return publicError('INVALID_QUERY', 400);
+  // The merged list is kept, so the feeds are not fetched and parsed again for every reader.
+  const held = (await store?.read()) ?? null;
+  if (held !== null && now() < held.freshUntil) return answer(held.value, held.confirmedAt);
   const results = await Promise.allSettled(feeds.map((feed) => readFeed(feed, fetcher)));
   const items = mergeNews(results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : [])));
-  if (items.length === 0) return publicError('CONTENT_UNAVAILABLE', 404);
-  return Response.json(
-    { kind: 'news', fetchedAt: new Date().toISOString(), items },
-    { headers: { 'Cache-Control': `public, max-age=${String(CACHE_SECONDS)}` } },
-  );
+  const time = now();
+  if (items.length === 0) {
+    return held !== null && time - held.confirmedAt < OUTAGE_MS
+      ? answer(held.value, held.confirmedAt)
+      : publicError('CONTENT_UNAVAILABLE', 404);
+  }
+  await store?.write({
+    value: items,
+    confirmedAt: time,
+    freshUntil: time + CACHE_SECONDS * 1000,
+    lastModified: null,
+  });
+  return answer(items, time);
 }

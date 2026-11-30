@@ -1,9 +1,11 @@
 import { d1Repository, type Repository } from './db/repository';
 import { GroupLocation } from './durable-objects/GroupLocation';
+import { memoryStore } from './http/edgeCache';
+import { handlePublicAlerts, PUBLIC_ALERTS_PATH, type Alert } from './routes/alerts';
 import { AUTH_PREFIX, handleAuth } from './routes/googleAuth';
 import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
-import { handlePublicNews, PUBLIC_NEWS_PATH } from './routes/news';
-import { handlePublicWeather, PUBLIC_WEATHER_PATH } from './routes/weather';
+import { handlePublicNews, PUBLIC_NEWS_PATH, type NewsItem } from './routes/news';
+import { handlePublicWeather, PUBLIC_WEATHER_PATH, type Weather } from './routes/weather';
 import { handlePublicContent, PUBLIC_CONTENT_PREFIX } from './routes/publicContent';
 import { handlePublicInformation, PUBLIC_INFORMATION_PATH } from './routes/publicInformation';
 import { handleV1, V1_PREFIX } from './routes/v1';
@@ -12,6 +14,10 @@ import { PARTNER_RETENTION_ENDS_AT } from './retention';
 import { bindingRateLimiter, type RateLimitBinding } from './security/rateLimit';
 
 export { GroupLocation };
+
+const weatherStore = memoryStore<Weather>();
+const newsStore = memoryStore<readonly NewsItem[]>();
+const alertStore = memoryStore<readonly Alert[]>();
 
 export interface Env {
   ASSETS?: Fetcher;
@@ -47,8 +53,24 @@ export interface Env {
   FLAG_WEATHER?: string;
   /** Identifying agent MET Norway requires: a domain and a contact, chosen by the owner. */
   WEATHER_USER_AGENT?: string;
+  /** NDMA SACHET warnings (OQ-051): on only when exactly `enabled`. No screen reads them yet. */
+  FLAG_ALERTS?: string;
   /** Worker secret: the bearer token that may report crowd levels. Without it the ingest route answers 503. */
   CROWD_INGEST_TOKEN?: string;
+}
+
+/** Vite output: the file name carries a hash of the content, so a name never changes meaning. */
+const VERSIONED_ASSET = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|mjs|css)$/;
+const IMMUTABLE = 'public, max-age=31536000, immutable';
+
+/** Lets browsers keep a versioned build file without asking again. Failures are never marked. */
+async function serveAsset(request: Request, assets: Fetcher): Promise<Response> {
+  const response = await assets.fetch(request);
+  const found = response.status === 200 || response.status === 304;
+  if (!found || !VERSIONED_ASSET.test(new URL(request.url).pathname)) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', IMMUTABLE);
+  return new Response(response.body, { status: response.status, headers });
 }
 
 function repositoryFor(env: Env): Repository | undefined {
@@ -138,11 +160,15 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (pathname === PUBLIC_WEATHER_PATH) {
-    return handlePublicWeather(new URL(request.url), env);
+    return handlePublicWeather(new URL(request.url), env, undefined, weatherStore);
+  }
+
+  if (pathname === PUBLIC_ALERTS_PATH) {
+    return handlePublicAlerts(new URL(request.url), env, undefined, alertStore);
   }
 
   if (pathname === PUBLIC_NEWS_PATH) {
-    return handlePublicNews(new URL(request.url));
+    return handlePublicNews(new URL(request.url), undefined, undefined, newsStore);
   }
 
   if (pathname.startsWith(PUBLIC_CONTENT_PREFIX)) {
@@ -167,7 +193,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (env.ASSETS) {
-    return env.ASSETS.fetch(request);
+    return serveAsset(request, env.ASSETS);
   }
   return new Response('Not Found', { status: 404 });
 }

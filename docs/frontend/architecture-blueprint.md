@@ -75,6 +75,8 @@ Stale-while-revalidate: show cached data with its age, refresh in the background
 
 These thresholds are proposals; the owner must review them before they are treated as safety limits.
 
+**Saved on the phone (ADR 0003 amendment):** the public helpline, ghat and help-point lists only.
+
 **Never cached or queued:** `/api` responses with personal data, `/auth/*`, `/admin*`, tokens, location, photos, pass, group, SOS. No optimistic updates for SOS or the pass.
 
 Every screen has loading (skeleton), empty, error with retry, offline and stale states.

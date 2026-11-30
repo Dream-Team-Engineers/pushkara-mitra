@@ -1,4 +1,5 @@
 import { signal, type Signal } from '@preact/signals';
+import { savedAtOf } from './savedCopy';
 
 /**
  * Stale-while-revalidate holder for public, read-only content (docs/frontend/architecture-blueprint.md).
@@ -38,7 +39,13 @@ export function createResource<T>(
   const run = async (): Promise<void> => {
     try {
       const data = await loader();
-      state.value = { status: 'ready', data, fetchedAt: clock(), refreshFailed: false };
+      const savedAt = savedAtOf(data);
+      state.value = {
+        status: 'ready',
+        data,
+        fetchedAt: savedAt ?? clock(),
+        refreshFailed: savedAt !== undefined,
+      };
     } catch {
       const previous = state.value;
       state.value =

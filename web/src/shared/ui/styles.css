@@ -1693,20 +1693,16 @@ details.note summary {
   border-radius: var(--radius-card);
 }
 
-/* Splash (once per session) */
+/* Splash (once per session). The bridge picture is stretched to the screen so none of it is cut off. */
 .splash {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: flex;
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
-  gap: var(--space-3);
-  padding: var(--space-5);
   overflow: hidden;
-  background: radial-gradient(circle at 50% 38%, var(--accent) -40%, var(--header-bg) 62%);
-  color: var(--header-text);
+  background: #0e3a58;
+  color: #0d2f5c;
   text-align: center;
   transition: opacity 0.4s ease;
 }
@@ -1716,107 +1712,275 @@ details.note summary {
 }
 .splash .bi__sec {
   color: inherit;
-  opacity: 0.8;
 }
-.splash__card {
-  padding: 14px;
-  border-radius: 36px;
-  background: #fff;
-  box-shadow: 0 28px 56px -18px rgba(0, 0, 0, 0.6);
-  animation: splash-pop 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
+.splash__stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 30rem;
+  height: 100%;
+  overflow: hidden;
+}
+.splash__bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  animation: splash-fade 0.9s ease-out both;
+}
+.splash__top {
+  position: relative;
+  display: flex;
+  flex: 0 0 37%;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+  padding-top: env(safe-area-inset-top);
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.95) 55%, transparent);
+  animation: splash-pop 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.25) 0.15s both;
 }
 .splash__logo {
   display: block;
-  width: min(168px, 44vw);
-  height: auto;
+  width: auto;
+  max-width: 70%;
+  height: 88%;
+  object-fit: contain;
+  animation: splash-float 4s ease-in-out 1s infinite;
+}
+.splash .splash__tag {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100% - 3rem);
+  margin: var(--space-2) 0 0;
+  padding: 0.3rem 1.5rem;
+  overflow: hidden;
+  border: 2px solid #e8b84a;
+  border-radius: 99px;
+  background: #0d2f5c;
+  color: #fff;
+  font-size: var(--text-caption);
+  line-height: 1.4;
+  animation: splash-rise 0.6s ease-out 0.7s both;
+}
+.splash__tag::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4rem;
+  width: 3rem;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.4), transparent);
+  content: '';
+  animation: splash-shine 3.5s ease-in-out 1.4s infinite;
+}
+/* Keep the picture clear: the logo and footer already read in English, so drop the repeats. */
+.splash__tag .bi__sec,
+.splash__event .bi__sec {
+  display: none;
+}
+.splash__fine .bi__sec {
+  font-size: 0.65rem;
 }
 .splash__name {
-  margin: var(--space-3) 0 0;
-  font-size: 1.6rem;
-  font-weight: 800;
-  animation: splash-rise 0.8s 0.4s both;
+  font-size: var(--text-card-title);
 }
-.splash__tag {
+.splash .splash__tiles {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  margin: auto 0 0;
+  padding: 0 1rem;
+  list-style: none;
+}
+.splash__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  min-height: clamp(4.5rem, 11vh, 6rem);
+  padding: 0.35rem 0.2rem;
+  overflow-wrap: anywhere;
+  border: 1px solid #e8c987;
+  border-radius: 18px;
+  background: #fff7ea;
+  box-shadow: 0 6px 14px rgba(6, 30, 48, 0.28);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  animation: splash-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25) 0.95s both;
+}
+.splash__tile .bi__sec {
+  font-size: 0.65rem;
+  font-weight: 400;
+}
+.splash__tile:nth-child(2) {
+  animation-delay: 1.05s;
+}
+.splash__tile:nth-child(3) {
+  animation-delay: 1.15s;
+}
+.splash__tile:nth-child(4) {
+  animation-delay: 1.25s;
+}
+.splash__tile:nth-child(5) {
+  animation-delay: 1.35s;
+}
+.splash__tile:nth-child(6) {
+  animation-delay: 1.45s;
+}
+.splash__tile svg {
+  width: 2.25rem;
+  height: 1.9rem;
+}
+.splash__foot {
+  position: relative;
+  width: 100%;
+  margin-top: 0.6rem;
+  padding: 0.5rem 1rem calc(0.5rem + env(safe-area-inset-bottom));
+  border-top: 2px solid #e8b84a;
+  border-radius: 50% 50% 0 0 / 1.25rem 1.25rem 0 0;
+  background: #0b4660;
+  color: #fff;
+  animation: splash-rise 0.7s ease-out 0.5s both;
+}
+.splash .splash__event,
+.splash .splash__fine {
   margin: 0;
-  padding: 0 var(--space-4);
-  color: var(--header-text-muted);
-  animation: splash-rise 0.8s 0.55s both;
 }
-.splash__bar {
-  width: min(260px, 70vw);
-  height: 8px;
-  margin-top: var(--space-4);
-  overflow: hidden;
-  border-radius: 99px;
-  background: rgba(255, 255, 255, 0.18);
-}
-.splash__bar-fill {
-  display: block;
-  width: 0;
-  height: 100%;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #4ade80, #fde047, #fb923c);
-  animation: splash-fill 1.6s 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.splash__event {
+  font-weight: 700;
 }
 .splash__fine {
+  font-size: 0.75rem;
+}
+.splash__sun {
   position: absolute;
-  right: var(--space-4);
-  bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
-  left: var(--space-4);
-  margin: 0;
-  color: var(--header-text-muted);
-  font-size: var(--text-caption);
+  top: 42%;
+  left: 33%;
+  width: 24%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 236, 170, 0.95),
+    rgba(255, 190, 80, 0.45) 40%,
+    transparent 70%
+  );
+  animation: splash-sun 3s ease-in-out infinite;
+}
+.splash__bird {
+  position: absolute;
+  top: 50%;
+  left: -2rem;
+  width: 1.4rem;
+  fill: none;
+  stroke: #3a2418;
+  stroke-width: 2;
+  stroke-linecap: round;
+  animation: splash-fly 9s linear infinite both;
+}
+.splash__bird--2 {
+  top: 53%;
+  width: 1rem;
+  animation-delay: 0.7s;
+}
+.splash__bird--3 {
+  top: 48%;
+  width: 0.8rem;
+  animation-delay: 1.5s;
 }
 .splash__ripple {
   position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 220px;
-  height: 220px;
-  margin: -150px 0 0 -110px;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-radius: 50%;
-  animation: splash-ripple 3.6s ease-out infinite;
+  top: 70%;
+  left: 38%;
+  width: 24%;
+  height: 2px;
+  background: #ffd99a;
+  opacity: 0;
+  animation: splash-shimmer 3s ease-in-out infinite;
 }
 .splash__ripple--2 {
-  animation-delay: 1.2s;
+  top: 72%;
+  left: 8%;
+  width: 16%;
+  animation-delay: 1s;
 }
 .splash__ripple--3 {
-  animation-delay: 2.4s;
+  top: 69%;
+  left: 70%;
+  width: 18%;
+  animation-delay: 1.8s;
+}
+/* Short or sideways screens: the tiles would cover the logo and bridge, so leave them out. */
+@media (max-height: 34rem) {
+  .splash .splash__tiles {
+    display: none;
+  }
+  .splash__foot {
+    margin-top: auto;
+  }
+}
+@keyframes splash-fade {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes splash-pop {
   from {
     opacity: 0;
-    transform: scale(0.6) translateY(24px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(18px) scale(0.82);
   }
 }
 @keyframes splash-rise {
   from {
     opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(18px);
   }
 }
-@keyframes splash-fill {
-  to {
-    width: 100%;
+@keyframes splash-float {
+  50% {
+    transform: translateY(-5px);
   }
 }
-@keyframes splash-ripple {
-  from {
+@keyframes splash-shine {
+  45%,
+  100% {
+    transform: translateX(28rem);
+  }
+}
+@keyframes splash-sun {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
     opacity: 0.9;
-    transform: scale(0.7);
+    transform: scale(1.2);
   }
+}
+@keyframes splash-fly {
   to {
+    transform: translate(32rem, -4rem);
+  }
+}
+@keyframes splash-shimmer {
+  0%,
+  100% {
     opacity: 0;
-    transform: scale(2.4);
+    transform: translateX(-14px);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateX(14px);
   }
 }
 
@@ -1863,9 +2027,13 @@ details.note summary {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .splash__card,
-  .splash__name,
+  .splash__bg,
+  .splash__top,
+  .splash__logo,
   .splash__tag,
+  .splash__tile,
+  .splash__foot,
+  .splash__sun,
   .splash__ripple,
   .spinner,
   .skeleton__line::after,
@@ -1873,9 +2041,9 @@ details.note summary {
   .skeleton__pill::after {
     animation: none;
   }
-  .splash__bar-fill {
-    width: 100%;
-    animation: none;
+  .splash__tag::after,
+  .splash__bird {
+    display: none;
   }
 }
 
@@ -2823,23 +2991,31 @@ main > a.link-card {
   display: none;
 }
 
-/* Four chips must fit a phone width without scrolling: smaller type, icon and padding, and they share the row. */
+/* One row: the chips share it, and it swipes sideways when the labels (Telugu, Hindi) are too long. */
 .map-stage .place-chips {
   gap: var(--space-1);
-  overflow-x: visible;
+  overflow-x: auto;
   padding-inline: var(--space-2);
 }
 
 .map-stage .place-chip {
+  flex: 1 0 auto;
   justify-content: center;
-  min-width: 0;
+  min-height: 2.25rem;
+  white-space: nowrap;
   gap: 0.25rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
   border-width: 1px;
   background: var(--glass-card);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-edge);
   box-shadow: var(--glass-shadow);
+}
+
+.map-stage .place-chip .place-chip__count {
+  font-size: 0.75rem;
 }
 
 .map-stage .place-chip[aria-pressed='true'] {
@@ -2883,7 +3059,10 @@ main > a.link-card {
   padding: var(--space-1) var(--space-4) var(--space-3);
   background: var(--glass-card);
   -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-edge);
+  border-radius: 28px;
+  box-shadow: var(--glass-shadow);
 }
 
 .map-sheet__handle {
@@ -3858,29 +4037,6 @@ main > a.link-card {
   border-radius: 11px;
 }
 
-/* Map chips: wrap onto a second row instead of running off the edge, smaller type and icons */
-.map-stage .place-chips {
-  flex-wrap: wrap;
-  row-gap: 0.25rem;
-  max-width: calc(100% - 3.25rem);
-}
-
-.map-stage .place-chip {
-  flex: 0 1 auto;
-  min-height: 1.875rem;
-  padding: 0 0.5rem;
-  font-size: 0.6875rem;
-}
-
-.map-stage .place-chip .place-chip__count {
-  font-size: 0.625rem;
-}
-
-.map-stage .place-chip svg {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
 /* Group: the code ticket is about half its former height; names and members follow right below */
 .code-ticket {
   gap: 0.25rem 0.5rem;
@@ -4096,7 +4252,6 @@ main > a.link-card {
 .locate,
 .group-panel,
 .member-row,
-.map-sheet,
 .b-card {
   background-color: var(--surface);
   border-color: transparent;
@@ -4116,7 +4271,6 @@ main > a.link-card {
 [data-theme='outdoor'] .locate,
 [data-theme='outdoor'] .group-panel,
 [data-theme='outdoor'] .member-row,
-[data-theme='outdoor'] .map-sheet,
 [data-theme='outdoor'] .b-card {
   border: 1px solid var(--line-strong);
 }
@@ -4699,15 +4853,6 @@ a.qcard:hover {
 .locate {
   margin: var(--space-3) var(--space-4) 0;
   padding: var(--card-pad);
-}
-
-/* Map: the places sheet sits below the map and never covers its pins or labels. */
-.app[data-route='map'] .map-sheet {
-  margin-block-start: var(--space-2);
-}
-
-.map-sheet__title {
-  font-size: 1rem;
 }
 
 /* Group name: a small pen next to it; editing happens in place with a tick and a cross. */

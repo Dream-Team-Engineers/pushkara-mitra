@@ -1,3 +1,4 @@
+import type { Store } from '../http/edgeCache';
 import { publicError } from '../http/errors';
 import { parseStrictQuery } from '../http/query';
 import { envFlags } from '../flags';
@@ -12,7 +13,7 @@ import { envFlags } from '../flags';
  * 2026-11-28: send an identifying User-Agent with a domain and a contact; truncate coordinates to 4
  * decimals; cache and serve end users through our own server (done here); outside the Nordic area the
  * forecast changes every 6 hours, so wait at least 3 hours before asking again (the edge cache keeps it
- * for exactly that long); stay far below 20 requests a second; credit MET Norway under CC BY 4.0 (the
+ * at least that long, and asks again with If-Modified-Since); stay far below 20 requests a second; credit MET Norway under CC BY 4.0 (the
  * Home screen shows it). The position is the fixed city centre, never a user position; no user input
  * reaches the upstream request and nothing about the reader is sent or stored.
  */
@@ -24,6 +25,8 @@ const LAT = '17.0005';
 const LON = '81.8040';
 /** MET: outside the Nordic area the forecast updates every 6 hours; wait at least half of that. */
 const EDGE_CACHE_SECONDS = 3 * 60 * 60;
+/** The longest an Expires header can postpone asking, and the oldest answer that covers an outage. */
+const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const BROWSER_CACHE_SECONDS = 30 * 60;
 const FETCH_TIMEOUT_MS = 6000;
 const MAX_BYTES = 1_500_000;
@@ -116,29 +119,64 @@ export function validUserAgent(value: string | undefined): value is string {
 
 export type WeatherFetcher = (url: string, init: RequestInit) => Promise<Response>;
 
+function answer(weather: Weather): Response {
+  return Response.json(weather, {
+    headers: { 'Cache-Control': `public, max-age=${String(BROWSER_CACHE_SECONDS)}` },
+  });
+}
+
+/** Wait three hours, or until MET's Expires when that is later (their terms), but never past six. */
+function freshUntil(now: number, expires: string | null): number {
+  const stated = Date.parse(expires ?? '');
+  const least = now + EDGE_CACHE_SECONDS * 1000;
+  return Number.isNaN(stated) ? least : Math.min(Math.max(least, stated), now + MAX_AGE_MS);
+}
+
 export async function handlePublicWeather(
   url: URL,
   env: WeatherEnv,
   fetcher: WeatherFetcher = (input, init) => fetch(input, init),
+  store: Store<Weather> | null = null,
+  now: () => number = Date.now,
 ): Promise<Response> {
   if (parseStrictQuery(url, []) === null) return publicError('INVALID_QUERY', 400);
   // Fails closed until the owner has accepted MET's terms and set both values (OQ-049).
   if (!envFlags(env).isEnabled('weather') || !validUserAgent(env.WEATHER_USER_AGENT)) {
     return publicError('CONTENT_UNAVAILABLE', 404);
   }
+  const held = (await store?.read()) ?? null;
+  if (held !== null && now() < held.freshUntil) return answer(held.value);
+  const fallback = (): Response =>
+    held !== null && now() - held.confirmedAt < MAX_AGE_MS
+      ? answer(held.value)
+      : publicError('CONTENT_UNAVAILABLE', 404);
   try {
+    const since = held?.lastModified ?? null;
     const upstream = await fetcher(`${ENDPOINT}?lat=${LAT}&lon=${LON}`, {
-      headers: { 'User-Agent': env.WEATHER_USER_AGENT, Accept: 'application/json' },
+      headers: {
+        'User-Agent': env.WEATHER_USER_AGENT,
+        Accept: 'application/json',
+        ...(since === null ? {} : { 'If-Modified-Since': since }),
+      },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      cf: { cacheTtl: EDGE_CACHE_SECONDS, cacheEverything: true },
+      // A conditional request must reach MET; a first one may be answered by the edge cache.
+      ...(since === null ? { cf: { cacheTtl: EDGE_CACHE_SECONDS, cacheEverything: true } } : {}),
     });
-    if (!upstream.ok) return publicError('CONTENT_UNAVAILABLE', 404);
-    const weather = parseForecast(JSON.parse((await upstream.text()).slice(0, MAX_BYTES)));
-    if (weather === null) return publicError('CONTENT_UNAVAILABLE', 404);
-    return Response.json(weather, {
-      headers: { 'Cache-Control': `public, max-age=${String(BROWSER_CACHE_SECONDS)}` },
+    const unchanged = upstream.status === 304 && held !== null;
+    if (!unchanged && !upstream.ok) return fallback();
+    const weather = unchanged
+      ? held.value
+      : parseForecast(JSON.parse((await upstream.text()).slice(0, MAX_BYTES)));
+    if (weather === null) return fallback();
+    const time = now();
+    await store?.write({
+      value: weather,
+      confirmedAt: time,
+      freshUntil: freshUntil(time, upstream.headers.get('Expires')),
+      lastModified: upstream.headers.get('Last-Modified') ?? (unchanged ? since : null),
     });
+    return answer(weather);
   } catch {
-    return publicError('CONTENT_UNAVAILABLE', 404);
+    return fallback();
   }
 }

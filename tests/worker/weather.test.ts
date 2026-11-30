@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { Store, Stored } from '../../src/http/edgeCache';
 import {
   conditionFor,
   handlePublicWeather,
   parseForecast,
   validUserAgent,
+  type Weather,
   type WeatherFetcher,
 } from '../../src/routes/weather';
 
@@ -151,5 +153,51 @@ describe('GET /api/public/weather', () => {
     const broken: WeatherFetcher = () => Promise.reject(new Error('network'));
     expect((await handlePublicWeather(url(), ENV, broken)).status).toBe(404);
     expect((await handlePublicWeather(url(), ENV, okFetcher({ nope: 1 }))).status).toBe(404);
+  });
+});
+
+describe('asking MET again', () => {
+  const HOUR = 3_600_000;
+  const memory = (): Store<Weather> => {
+    let held: Stored<Weather> | null = null;
+    return {
+      read: () => Promise.resolve(held),
+      write: (entry) => {
+        held = entry;
+        return Promise.resolve();
+      },
+    };
+  };
+
+  it('waits three hours, then sends If-Modified-Since and keeps the data on 304', async () => {
+    const store = memory();
+    const seen: (string | undefined)[] = [];
+    let status = 200;
+    const fetcher: WeatherFetcher = (_url, init) => {
+      seen.push((init.headers as Record<string, string>)['If-Modified-Since']);
+      return Promise.resolve(
+        status === 200
+          ? Response.json(REPLY, {
+              headers: { 'Last-Modified': 'Sat, 28 Nov 2026 12:00:00 GMT' },
+            })
+          : new Response(null, { status }),
+      );
+    };
+    let time = 0;
+    const ask = () => handlePublicWeather(url(), ENV, fetcher, store, () => time);
+    await ask();
+    time = 2 * HOUR;
+    await ask();
+    expect(seen).toEqual([undefined]);
+    time = 4 * HOUR;
+    status = 304;
+    expect(await (await ask()).json()).toMatchObject({ tempC: 32 });
+    expect(seen).toEqual([undefined, 'Sat, 28 Nov 2026 12:00:00 GMT']);
+    // MET down: the last answer covers up to six hours, then the strip says unavailable.
+    status = 503;
+    time = 8 * HOUR;
+    expect((await ask()).status).toBe(200);
+    time = 11 * HOUR;
+    expect((await ask()).status).toBe(404);
   });
 });

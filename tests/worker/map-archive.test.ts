@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import worker from '../../src/index';
 import { handleMapArchive, MAP_ARCHIVE_KEY, parseRange } from '../../src/routes/mapArchive';
 
@@ -105,5 +105,25 @@ describe('handleMapArchive with an R2 bucket', () => {
     // Not served from R2 (no object there); the static path answers instead.
     expect([200, 206, 404]).toContain(response.status);
     expect(response.headers.get('Content-Range')).not.toBe('bytes 2-5/10');
+  });
+});
+
+describe('map archive revalidation', () => {
+  const tagged = {
+    fetch: () => Promise.resolve(new Response(BYTES, { headers: { ETag: 'W/"v1"' } })),
+  } as unknown as Fetcher;
+  it('sends the version tag and answers 304 to a reader who already has it', async () => {
+    // The module keeps the file once loaded, so start from a fresh copy of it.
+    vi.resetModules();
+    const fresh = await import('../../src/routes/mapArchive');
+    const get = (headers: Record<string, string>) =>
+      fresh.handleMapArchive(
+        new Request('https://x.test/maps/godavari.pmtiles', { headers }),
+        tagged,
+      );
+    expect((await get({})).headers.get('ETag')).toBe('W/"v1"');
+    expect((await get({ 'If-None-Match': '"v1"' })).status).toBe(304);
+    expect((await get({ 'If-None-Match': '"v0"' })).status).toBe(200);
+    expect((await get({ 'If-None-Match': '"v1"', Range: 'bytes=0-1' })).status).toBe(206);
   });
 });

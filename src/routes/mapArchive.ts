@@ -14,13 +14,28 @@ export const MAP_ARCHIVE_PATH = '/maps/godavari.pmtiles';
 const MAX_BYTES = 25 * 1024 * 1024;
 const CACHE_CONTROL = 'public, max-age=86400';
 
-let cached: Promise<ArrayBuffer | null> | null = null;
+interface Archive {
+  readonly bytes: ArrayBuffer;
+  readonly etag: string | null;
+}
 
-async function load(assets: Fetcher, origin: string): Promise<ArrayBuffer | null> {
+let cached: Promise<Archive | null> | null = null;
+
+/** True when the reader already holds this version, so only "304 Not Modified" needs sending. */
+function unchanged(request: Request, etag: string | null): boolean {
+  const held = request.headers.get('If-None-Match');
+  if (etag === null || held === null || request.headers.has('Range')) return false;
+  const bare = (value: string): string => value.trim().replace(/^W\//, '');
+  return held.split(',').some((value) => bare(value) === bare(etag));
+}
+
+async function load(assets: Fetcher, origin: string): Promise<Archive | null> {
   const response = await assets.fetch(new Request(`${origin}${MAP_ARCHIVE_PATH}`));
   if (!response.ok) return null;
   const bytes = await response.arrayBuffer();
-  return bytes.byteLength > 0 && bytes.byteLength <= MAX_BYTES ? bytes : null;
+  return bytes.byteLength > 0 && bytes.byteLength <= MAX_BYTES
+    ? { bytes, etag: response.headers.get('ETag') }
+    : null;
 }
 
 /** Parses one `bytes=start-end` range against a file size. Null when absent or not a single range. */
@@ -56,20 +71,22 @@ async function fromBucket(request: Request, bucket: R2Bucket): Promise<Response 
   const head = await bucket.head(MAP_ARCHIVE_KEY);
   if (head === null) return null;
   const size = head.size;
+  const headers = { ...R2_HEADERS, ETag: head.httpEtag };
+  if (unchanged(request, head.httpEtag)) return new Response(null, { status: 304, headers });
   const range = parseRange(request.headers.get('Range'), size);
   if (range === 'invalid') {
     return new Response(null, {
       status: 416,
-      headers: { ...R2_HEADERS, 'Content-Range': `bytes */${String(size)}` },
+      headers: { ...headers, 'Content-Range': `bytes */${String(size)}` },
     });
   }
   if (request.method === 'HEAD') {
-    return new Response(null, { headers: { ...R2_HEADERS, 'Content-Length': String(size) } });
+    return new Response(null, { headers: { ...headers, 'Content-Length': String(size) } });
   }
   if (range === null) {
     const whole = await bucket.get(MAP_ARCHIVE_KEY);
     if (whole === null) return null;
-    return new Response(whole.body, { headers: { ...R2_HEADERS, 'Content-Length': String(size) } });
+    return new Response(whole.body, { headers: { ...headers, 'Content-Length': String(size) } });
   }
   const [start, end] = range;
   const part = await bucket.get(MAP_ARCHIVE_KEY, {
@@ -79,7 +96,7 @@ async function fromBucket(request: Request, bucket: R2Bucket): Promise<Response 
   return new Response(part.body, {
     status: 206,
     headers: {
-      ...R2_HEADERS,
+      ...headers,
       'Content-Range': `bytes ${String(start)}-${String(end)}/${String(size)}`,
       'Content-Length': String(end - start + 1),
     },
@@ -97,16 +114,19 @@ export async function handleMapArchive(
   }
   const url = new URL(request.url);
   cached ??= load(assets, url.origin).catch(() => null);
-  const file = await cached;
-  if (file === null) {
+  const archive = await cached;
+  if (archive === null) {
     cached = null; // try again next time rather than remembering a failure
     return new Response('Not Found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   }
-  const base = {
+  const file = archive.bytes;
+  const base: Record<string, string> = {
     'Content-Type': 'application/octet-stream',
     'Accept-Ranges': 'bytes',
     'Cache-Control': CACHE_CONTROL,
+    ...(archive.etag === null ? {} : { ETag: archive.etag }),
   };
+  if (unchanged(request, archive.etag)) return new Response(null, { status: 304, headers: base });
   const range = parseRange(request.headers.get('Range'), file.byteLength);
   if (range === 'invalid') {
     return new Response(null, {

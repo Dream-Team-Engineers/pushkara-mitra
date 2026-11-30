@@ -129,6 +129,10 @@ function load(
     },
     Request,
     Response,
+    Headers,
+    Date,
+    setTimeout,
+    clearTimeout,
     URL,
     Set,
     Promise,
@@ -143,7 +147,11 @@ function fetchEvent(url: string, init: { method?: string; headers?: Record<strin
   let handled: Promise<Response> | null = null;
   const request = new Request(url, { method: init.method ?? 'GET', headers: init.headers ?? {} });
   return {
-    event: { request, respondWith: (p: Promise<Response>) => (handled = p) },
+    event: {
+      request,
+      respondWith: (p: Promise<Response>) => (handled = p),
+      waitUntil: () => undefined,
+    },
     result: () => handled,
   };
 }
@@ -221,7 +229,11 @@ describe('generated service worker', () => {
     let wait: Promise<unknown> = Promise.resolve();
     h.listeners.get('activate')?.({ waitUntil: (p: Promise<unknown>) => (wait = p) });
     await wait;
-    expect([...h.stores.keys()].sort()).toEqual(['pushkara-app-v1', 'unrelated-cache']);
+    expect([...h.stores.keys()].sort()).toEqual([
+      'pushkara-app-v1',
+      'pushkara-data-v1',
+      'unrelated-cache',
+    ]);
   });
 
   it('skips waiting only on the SKIP_WAITING message', () => {
@@ -357,9 +369,104 @@ describe('offline map', () => {
     let wait: Promise<unknown> = Promise.resolve();
     h.listeners.get('activate')?.({ waitUntil: (p: Promise<unknown>) => (wait = p) });
     await wait;
-    expect([...h.stores.keys()].sort()).toEqual(['pushkara-app-v1', 'unrelated-cache']);
+    expect([...h.stores.keys()].sort()).toEqual([
+      'pushkara-app-v1',
+      'pushkara-data-v1',
+      'unrelated-cache',
+    ]);
     expect(await command(h, 'CACHE_URL')).toBeUndefined();
     h.listeners.get('message')?.({ data: { type: 'MAP_DOWNLOAD' }, ports: [] });
     expect(h.fetched.some((url) => url.includes('/maps/'))).toBe(false);
+  });
+});
+
+describe('saved copy of the public lists', () => {
+  const HELPLINES = 'https://app.test/api/public/content/helplines';
+  const SAVED = '/api/public/content/helplines';
+
+  function start() {
+    const server = { status: 200, body: 'one', down: false };
+    const h = load(['/'], 'v1', (url) => {
+      if (!url.includes('/api/')) return new Response('x');
+      if (server.down) throw new Error('offline');
+      return new Response(server.body, { status: server.status });
+    });
+    return { h, server };
+  }
+
+  async function ask(h: Harness): Promise<Response | undefined> {
+    const item = fetchEvent(HELPLINES);
+    h.listeners.get('fetch')?.(item.event);
+    return (await item.result()) ?? undefined;
+  }
+
+  it('saves exactly three public lists at install and nothing else under /api', async () => {
+    const { h } = start();
+    await installed(h);
+    expect([...(h.stores.get('pushkara-data-v1')?.keys() ?? [])].sort()).toEqual([
+      '/api/public/content/ghats',
+      '/api/public/content/help-points',
+      SAVED,
+    ]);
+    for (const url of [
+      'https://app.test/api/public/content/updates',
+      'https://app.test/api/v1/groups',
+      'https://app.test/api/v1/partners/me',
+      'https://app.test/api/auth/session',
+      HELPLINES + '?x=1',
+    ]) {
+      const item = fetchEvent(url);
+      h.listeners.get('fetch')?.(item.event);
+      expect(item.result(), url).toBeNull();
+    }
+  });
+
+  it('installs even when the lists cannot be fetched', async () => {
+    const { h, server } = start();
+    server.down = true;
+    await installed(h);
+    await expect(ask(h)).rejects.toThrow('offline');
+  });
+
+  it('asks the server first and marks only the saved answer', async () => {
+    const { h, server } = start();
+    await installed(h);
+    server.body = 'two';
+    const live = await ask(h);
+    expect(await live?.text()).toBe('two');
+    expect(live?.headers.has('X-Saved-Copy')).toBe(false);
+    server.down = true;
+    const saved = await ask(h);
+    expect(await saved?.clone().text()).toBe('two');
+    expect(Number.isNaN(Date.parse(saved?.headers.get('X-Saved-Copy') ?? ''))).toBe(false);
+  });
+
+  it.each([429, 500, 503])(
+    'answers from the saved copy when the server says %i',
+    async (status) => {
+      const { h, server } = start();
+      await installed(h);
+      Object.assign(server, { status, body: 'error' });
+      expect(await (await ask(h))?.text()).toBe('one');
+    },
+  );
+
+  it('removes the saved copy when the list is withdrawn', async () => {
+    const { h, server } = start();
+    await installed(h);
+    server.status = 404;
+    expect((await ask(h))?.status).toBe(404);
+    expect(h.stores.get('pushkara-data-v1')?.has(SAVED)).toBe(false);
+  });
+
+  it('keeps the saved copy across an app update', async () => {
+    const stores = new Map<string, Map<string, Response>>([
+      ['pushkara-data-v1', new Map([[SAVED, new Response('kept')]])],
+    ]);
+    const h = load(['/'], 'v2', undefined, stores);
+    let wait: Promise<unknown> = Promise.resolve();
+    h.listeners.get('activate')?.({ waitUntil: (p: Promise<unknown>) => (wait = p) });
+    await wait;
+    expect(stores.has('pushkara-data-v1')).toBe(true);
   });
 });

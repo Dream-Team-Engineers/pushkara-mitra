@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fetchPublicContent, PUBLIC_CONTENT_PREFIX } from './publicContent';
 import type { RequestFn } from './publicInformation';
+import { createResource } from './resource';
 
 const ITEM = {
   source: 'Official portal',
@@ -46,5 +47,52 @@ describe('public content client', () => {
   ])('throws on %s instead of showing bad data', async (_label, status, body) => {
     const { request } = reply(status, body);
     await expect(fetchPublicContent('helplines', request)).rejects.toThrow();
+  });
+});
+
+describe('a saved copy from the service worker', () => {
+  const GHAT = {
+    source: ITEM.source,
+    sourceUrl: ITEM.sourceUrl,
+    updatedAt: ITEM.updatedAt,
+    status: 'verified',
+    synthetic: false,
+    id: 'g1',
+    name: 'Test Ghat',
+    nameTe: null,
+    nameHi: null,
+    district: 'east',
+    town: 'Test town',
+    crowd: 'low',
+    facilities: [],
+  };
+  const SAVED_AT = '2026-11-28T10:00:00.000Z';
+  const saved =
+    (kind: string, item: object): RequestFn =>
+    () =>
+      Promise.resolve(
+        Response.json(
+          { kind, revision: 'r1', items: [item] },
+          { headers: { 'X-Saved-Copy': SAVED_AT } },
+        ),
+      );
+
+  it('is shown with the time it was saved, as possibly out of date', async () => {
+    const resource = createResource(
+      () => fetchPublicContent('helplines', saved('helplines', ITEM)),
+      1000,
+    );
+    await resource.refresh();
+    expect(resource.state.value).toMatchObject({
+      status: 'ready',
+      data: [ITEM],
+      fetchedAt: Date.parse(SAVED_AT),
+      refreshFailed: true,
+    });
+  });
+
+  it('never carries an old crowd level', async () => {
+    const items = await fetchPublicContent<{ crowd: string }>('ghats', saved('ghats', GHAT));
+    expect(items?.map((item) => item.crowd)).toEqual(['noData']);
   });
 });

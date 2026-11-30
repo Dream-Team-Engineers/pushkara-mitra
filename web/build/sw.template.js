@@ -1,6 +1,7 @@
 // Pushkara Mitra service worker (generated at build time; placeholders are replaced by web/build/sw.ts).
-// Only exact, own, static GET resources are cached. No query strings, no Authorization requests, no
-// /api, /auth or /admin paths. Nothing user-specific, and never a location, is ever cached.
+// Only exact, own, static GET resources are cached, plus a last good copy of three public lists (DATA
+// below). No query strings, no Authorization requests, no other /api path, nothing under /auth or
+// /admin. Nothing user-specific, and never a location, is ever cached.
 const CACHE_PREFIX = 'pushkara-app-';
 // Caches written by the earlier public prototype worker; removed once this worker takes over.
 const LEGACY_PREFIX = 'pushkara-static-prototype-';
@@ -18,6 +19,21 @@ const MAP_DONE = '/__map-saved__';
 // The code that draws the map is stored too, so the map screen opens with no signal.
 const MAP_CODE = OPTIONAL.filter((path) => /^\/assets\/(?:LiveMap|maplibre-gl-worker)-/.test(path));
 
+// Emergency numbers, ghats and help points: public, the same for everyone, needed with no signal
+// (ADR 0003). The network is always asked first; the saved copy answers only when it cannot. The
+// cache is not named after the build, so an app update keeps it.
+const DATA_CACHE = 'pushkara-data-v1';
+const DATA = [
+  '/api/public/content/helplines',
+  '/api/public/content/ghats',
+  '/api/public/content/help-points',
+];
+const DATA_SET = new Set(DATA);
+// Set on the stored copy, so the page can say it is showing saved information.
+const SAVED_HEADER = 'X-Saved-Copy';
+// On a weak signal, answer from the saved copy before the page gives up (it waits 8 seconds).
+const DATA_WAIT_MS = 4000;
+
 const usable = (response) => response !== undefined && response.ok && response.type !== 'opaque';
 
 self.addEventListener('install', (event) => {
@@ -32,6 +48,13 @@ self.addEventListener('install', (event) => {
       for (const path of PRECACHE) {
         if (!usable(await cache.match(path))) throw new Error('Precache verification failed');
       }
+      // Best effort, so the numbers are there even if the screen was never opened. Never fails install.
+      await Promise.all(
+        DATA.map((path) => {
+          const url = new URL(path, self.location.origin).href;
+          return fetchData(path, new Request(url, { credentials: 'omit' })).catch(() => undefined);
+        }),
+      );
     }),
   );
 });
@@ -111,6 +134,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || request.headers.has('Authorization')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.search !== '') return;
+  if (DATA_SET.has(url.pathname)) {
+    event.respondWith(respondData(url.pathname, request, event));
+    return;
+  }
   if (MAP_SET.has(url.pathname)) {
     event.respondWith(respondMap(url.pathname, request));
     return;
@@ -118,6 +145,56 @@ self.addEventListener('fetch', (event) => {
   if (!ALLOWED.has(url.pathname)) return;
   event.respondWith(respond(url.pathname, request));
 });
+
+// Asks the network and keeps what it says: a good list is saved, a withdrawn one (404) is removed.
+async function fetchData(path, request) {
+  const fresh = await fetch(request);
+  try {
+    const cache = await caches.open(DATA_CACHE);
+    if (fresh.status === 200) {
+      const headers = new Headers(fresh.headers);
+      headers.set(SAVED_HEADER, new Date().toISOString());
+      await cache.put(path, new Response(await fresh.clone().text(), { status: 200, headers }));
+    } else if (fresh.status === 404) {
+      await cache.delete(path);
+    }
+  } catch {
+    // Storage refused (full or private mode): the answer still goes to the page.
+  }
+  return fresh;
+}
+
+async function savedData(path) {
+  try {
+    const saved = await (await caches.open(DATA_CACHE)).match(path);
+    return usable(saved) ? saved : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function respondData(path, request, event) {
+  // Both start at once, so the network request is not delayed by reading the cache.
+  const network = fetchData(path, request);
+  // A slow answer still updates the saved copy after the page has been served.
+  event.waitUntil(network.catch(() => undefined));
+  const saved = await savedData(path);
+  if (saved === undefined) return network;
+  let timer;
+  const slow = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(saved), DATA_WAIT_MS);
+  });
+  // A server that is failing or over its limit (429, 5xx) must not hide the numbers.
+  const answer = network.then(
+    (fresh) => (fresh.status === 429 || fresh.status >= 500 ? saved : fresh),
+    () => saved,
+  );
+  try {
+    return await Promise.race([answer, slow]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // Partner phone notifications (ADR 0020). The push is empty: the notification text is fixed here and
 // names no ghat, kind, person or place. These handlers make no network request and cache nothing.
