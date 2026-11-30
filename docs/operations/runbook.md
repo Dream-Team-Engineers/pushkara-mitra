@@ -119,3 +119,11 @@ Contact us emails are kept at least one year (owner decision 2026-11-27). Do not
 - Production domain, Google OAuth client and redirect URIs, and `SESSION_SECRET`.
 - Alert thresholds, uptime probe, load test and named responders.
 - One rehearsal of deploy, `/healthz` check and rollback on staging, with the result recorded here.
+
+## Rollback rehearsal on staging (2026-11-30)
+
+- **Who and when:** Claude Code (agent) at the owner's request, 2026-11-30, about 16:53 IST. Independent reviewer: none.
+- **Environment:** staging Worker `pushkara-mitra-staging` (production untouched).
+- **Steps and actual output:** `/healthz` 200 on version `62d7972b-599b-4605-92ad-4d1f5f971e51`; `npx wrangler rollback ebd6039a-53e6-4665-a19b-fe4e55d79238 --env staging -y` printed "Worker Version ebd6039a... has been deployed to 100% of traffic"; `/healthz` returned `{"status":"ok"}` 200 and home 200; rolled forward to `62d7972b...` (same command), `/healthz` 200, `/api/v1/partners/me` without session 401, weather 200.
+- **Result:** rollback and roll-forward worked; the whole round trip took under a minute. Secrets and variables were not touched, as documented above.
+- **Not done:** the kill-switch drill by deleting a secret flag on staging was blocked by the tool's permission check and was not run. Flag-off behaviour is covered by the Worker tests only. Deletion drill (account delete, post-event sweep) not run live.

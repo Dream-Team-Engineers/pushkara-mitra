@@ -66,6 +66,9 @@ export function isRealUser(value: unknown): value is SignedInUser {
   );
 }
 
+/** Poor event networks: a stalled sign-in call must fail with a visible error, not hang. */
+const AUTH_TIMEOUT_MS = 10_000;
+
 async function exchange(credential: string): Promise<void> {
   try {
     const response = await fetch('/api/auth/google', {
@@ -74,6 +77,7 @@ async function exchange(credential: string): Promise<void> {
       body: JSON.stringify({ credential }),
       cache: 'no-store',
       credentials: 'same-origin',
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     });
     const body: unknown = await response.json();
     if (response.ok && isRealUser(body)) {
@@ -95,6 +99,7 @@ export async function restoreSession(): Promise<void> {
     const response = await fetch('/api/auth/me', {
       cache: 'no-store',
       credentials: 'same-origin',
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     });
     if (!response.ok) return;
     const body: unknown = await response.json();
@@ -119,6 +124,7 @@ async function fetchNonce(): Promise<string | undefined> {
     const response = await fetch('/api/auth/nonce', {
       cache: 'no-store',
       credentials: 'same-origin',
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     });
     if (!response.ok) return undefined;
     const body: unknown = await response.json();
@@ -197,6 +203,7 @@ export async function signOut(): Promise<void> {
       method: 'POST',
       cache: 'no-store',
       credentials: 'same-origin',
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
     });
   } catch {
     // Offline: the cookie expires on its own; the screen is already signed out.

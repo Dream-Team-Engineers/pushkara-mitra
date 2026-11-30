@@ -22,6 +22,15 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
 
+## Owner decisions, rollback rehearsal, sign-in timeouts, legal sign-off pack — 2026-11-30 IST
+
+- **Who:** owner answered the open-items list in chat; Claude Code (agent) did the work. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates)**; this entry certifies no compliance.
+- **Owner decisions recorded:** phone check of groups, Partner and Volunteers tiles on production: working. Telugu and Hindi strings reviewed by GKM Raju 2026-11-30. OQ-028: stay on Workers Free until a paid plan is required. OQ-049: weather credit accepted. OQ-050: Advertise says rates are very nominal, contact by email or WhatsApp. Owner wants live group location and metrics switched on: **not done**, it needs its own release, the consent wording `group-1` to cover live location and OQ-035 answered first.
+- **Rollback rehearsal (staging):** done, evidence in the runbook. Kill-switch (secret deletion) and deletion drills not run.
+- **Slow-network audit:** budgets within (first visit 141.9 of 300 KB; initial JS and CSS 50.1 of 125 KB). Service worker and all data calls already time out and fall back; the four sign-in calls had no timeout and now have 10 s (`web/src/shared/auth/google.ts`). Not yet released to production.
+- **Legal:** [legal-signoff-pack](docs/operations/legal-signoff-pack.md) lists the evidence each gate needs.
+- **Check:** `npm run check` in PowerShell: 1,224 passed, 24 skipped; lint, typecheck, format clean.
+
 ## Production releases 7 and 8: More tab, Partner and Advertise screens, top banner, compact tiles — 2026-11-29 IST
 
 - **Who:** owner asked for the change in chat, agreed the plan (account via header avatar, banner never on SOS, Volunteers on More and Home, email first) and approved each production release in chat; Claude Code (agent) built and deployed. Independent reviewer: NONE. **Legal sign-off: none**; counsel review (OQ-024) still open.
