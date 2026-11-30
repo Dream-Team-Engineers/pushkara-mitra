@@ -29,7 +29,8 @@
 - **What changed:** new launch splash, earlier Map layout, offline copy of public lists, long-term asset caching, weather/news in-memory fallback, map archive `ETag`. The alerts route ships switched off.
 - **Checks (actual output):** `npm ci` (0 vulnerabilities), `npm run check` (1244 passed, 24 skipped; format clean), `npm run build:web`, then `npm run ship:production` (gate: 1244 passed, 24 skipped; 175 routing cases). After deploy: `/healthz` 200 `{"status":"ok"}`, home 200, both splash pictures 200 and identical to the repository files, weather 200, news 200, alerts 404, `/api/v1/partners/me` without session 401, geolocation still denied in Permissions-Policy, `/assets/` script sent as immutable.
 - **Open at release:** OQ-052 (rights to the splash pictures) was raised twice and not answered; the release went ahead on the owner's instruction. The owner confirmed the splash on an Android phone on staging; the Map and offline lists were not confirmed on a phone.
-- **Not verified:** no phone check of production. The agent's built-in browser captures (pane hidden) did not show the splash logo, on production and also on a repeat of staging; the page reported the logo loaded and visible.
+- **Owner phone check (after release):** the owner reported that the splash logo and bridge both show on an Android phone on production (owner report, not independently checked).
+- **Not verified:** the Map and offline lists were not checked on a phone. The agent's built-in browser captures (pane hidden) did not show the splash logo, on production and also on a repeat of staging; the page reported the logo loaded and visible.
 - **Seen, not changed:** the browser blocked a Cloudflare Web Analytics script (`static.cloudflareinsights.com`) on pushkaramitra.app under the Content Security Policy.
 - **Rollback:** `npx wrangler rollback 993c6e84-899e-4bba-a0bc-a0c5bc7aeda3 --env production`.
 
