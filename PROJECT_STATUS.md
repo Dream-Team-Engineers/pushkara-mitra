@@ -22,6 +22,12 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
 
+## UptimeRobot set up — 2026-11-30 IST
+
+- **Who:** owner created the account and monitors following the guide; Claude Code (agent) recorded it. Independent reviewer: NONE.
+- **Done:** three monitors, all Up at last owner screenshot: keyword `ok` on pushkaramitra.app/healthz, HTTP on pushkaramitra.app/, keyword `humidity` on /api/public/weather (alert when the keyword does not exist), 5-minute interval, email alert. An early mis-set dropdown raised two false Down alerts, which proved the email path; fixed by the owner.
+- **Still open:** second alert recipient and the phone app; Cloudflare usage notification and the one free rate-limit rule (security finding S1), not yet reported as done; error-rate alert and a named responder.
+
 ## Live-location plan, UptimeRobot guide, counsel questionnaire, security self-test — 2026-11-30 IST (later)
 
 - **Who:** owner asked in chat; Claude Code (agent). Independent reviewer: NONE. **Legal sign-off: none (0 of 5).**

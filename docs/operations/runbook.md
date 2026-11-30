@@ -102,22 +102,22 @@ Contact us emails are kept at least one year (owner decision 2026-11-27). Do not
 - Two named responders on call at all times. Contact details TBD.
 - Cloudflare budget alerts at 50, 80 and 100 percent for Workers, D1, Durable Objects and R2.
 
-## Monitoring (not set up yet)
+## Monitoring (uptime probe set up 2026-11-30)
 
-| Signal                                | Status                                                                                                  |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| External uptime probe on `/healthz`   | TBD                                                                                                     |
-| Error-rate alert                      | TBD                                                                                                     |
-| Request volume against the plan limit | TBD                                                                                                     |
-| Durable Object connection count       | TBD                                                                                                     |
-| Log sink                              | Deferred. v1 keeps no request logs of its own (OQ-017, decided 2026-11-15, counsel review NEEDS REVIEW) |
+| Signal                                | Status                                                                                                                                                                                                                                                   |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| External uptime probe on `/healthz`   | DONE 2026-11-30 (owner set up UptimeRobot free plan, 5-minute checks, email alert; three monitors all Up: keyword `ok` on `/healthz`, HTTP on `/`, keyword `humidity` on `/api/public/weather`; owner not yet added a second responder or the phone app) |
+| Error-rate alert                      | TBD                                                                                                                                                                                                                                                      |
+| Request volume against the plan limit | TBD                                                                                                                                                                                                                                                      |
+| Durable Object connection count       | TBD                                                                                                                                                                                                                                                      |
+| Log sink                              | Deferred. v1 keeps no request logs of its own (OQ-017, decided 2026-11-15, counsel review NEEDS REVIEW)                                                                                                                                                  |
 
 ## Open items before production
 
 - Workers Paid plan active (OQ-028).
 - Production deploy approval and review of the disabled production workflow.
 - Production domain, Google OAuth client and redirect URIs, and `SESSION_SECRET`.
-- Alert thresholds, uptime probe, load test and named responders.
+- Alert thresholds, load test and named responders (uptime probe done 2026-11-30).
 - One rehearsal of deploy, `/healthz` check and rollback on staging, with the result recorded here.
 
 ## Rollback rehearsal on staging (2026-11-30)
