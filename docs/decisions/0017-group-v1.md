@@ -17,6 +17,16 @@ The owner chose version 1 with Group, SOS and Pass. Group lets a family or party
 6. **Screen and roles (2026-11-23).** The Group screen shows a compact card first: the group name, the person's role (Group Owner for the owner, Member otherwise), the member count out of 10 and the number online, and the group code with a Share button. The live room labels the Group Owner in the member list (the Worker passes the role from D1).
 7. **Kill switches.** Worker variables `FLAG_GROUPS` (groups) and `FLAG_GROUP_LOCATION` (live room) must each be exactly `enabled`; the frontend `myGroup` flag is on only in the staging build. Production has none of them.
 
+## Amendment 2026-11-30: agreement enforced by the server, withdrawal, owner handover
+
+Built in the working tree on the owner's request; not deployed. Wording NEEDS REVIEW.
+
+1. The live room accepts a position only from a member whose latest `group` consent record for notice `group-1` is a grant (item 3 was enforced only by the screen). Members without one can still open the screen and see the group. Creating and joining a group do not need this agreement, which covers position sharing only.
+2. A person can withdraw the agreement on the Group or Map screen. It records `withdrawn`, drops their position from open rooms at once, and ends the sharing-on-by-default behaviour until they agree again. Switching sharing off is unchanged.
+3. When the Group Owner leaves or erases their account, the member who joined first becomes Group Owner. The Group screen says so before the owner confirms leaving.
+4. The new strings `group.live.withdraw` and `group.live.leaveOwnerNote` need native Telugu and Hindi review (OQ-047).
+5. Not decided here: any age rule for groups (OQ-030).
+
 ## Threat model (summary)
 
 | Threat                                     | Mitigation in this build                                                                                                                  | Still open                                                        |

@@ -227,6 +227,8 @@
     "group.live.consent": "I agree to share my position with the members of this group while the Group or Map screen is open. It is not saved, and I can stop at any time.",
     "group.live.sharingOn": "You are sharing your position",
     "group.live.sharingOff": "Sharing is off",
+    "group.live.withdraw": "Withdraw my agreement to share",
+    "group.live.leaveOwnerNote": "If you leave, the member who joined first becomes the Group Owner.",
     "group.live.shareNote": "Only your group sees it, only while the Group or Map screen is open. Once you have agreed, sharing starts when you open the screen; switch it off here at any time. Leaving the screen stops sharing.",
     "group.live.leaveConfirm": "Yes, leave the group",
     "group.live.cancel": "Cancel",

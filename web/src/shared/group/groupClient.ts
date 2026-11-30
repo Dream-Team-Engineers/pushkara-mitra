@@ -15,7 +15,8 @@ import {
  * - Members and positions received from the room live in memory and are cleared on disconnect.
  * - Sharing is on by default only for a person who already agreed (consent record, owner decision
  *   2026-11-27); the first time needs their tick and tap. Turning it off sends "stop" so the room
- *   forgets the position, and it stays off until the screen is opened again.
+ *   forgets the position, and it stays off until the screen is opened again. Withdrawing the
+ *   agreement ends the default: the person must tick and tap again.
  */
 export interface MemberPosition {
   readonly lat: number;
@@ -342,18 +343,33 @@ export async function loadGroupConsent(request: Fetch = defaultFetch): Promise<b
   }
 }
 
-/** Records the person's agreement to share their position with the group (append-only record). */
+/** Records the person's agreement to share their position with the group, or its withdrawal. */
 export async function recordGroupConsent(
   locale: 'te' | 'en' | 'hi',
   request: Fetch = defaultFetch,
+  decision: 'granted' | 'withdrawn' = 'granted',
 ): Promise<boolean> {
   const response = await send(request, '/api/v1/me/consents', 'POST', {
     purposeId: 'group',
     noticeVersion: GROUP_NOTICE_VERSION,
     locale,
-    decision: 'granted',
+    decision,
   });
   return response.status === 201;
+}
+
+/**
+ * Withdraws the agreement: sharing stops at once, and it stays off until the person ticks and
+ * switches it on again. False when the withdrawal could not be recorded.
+ */
+export async function withdrawGroupConsent(
+  locale: 'te' | 'en' | 'hi',
+  request: Fetch = defaultFetch,
+): Promise<boolean> {
+  stopSharing();
+  if (!(await recordGroupConsent(locale, request, 'withdrawn'))) return false;
+  groupConsentRecorded.value = false;
+  return true;
 }
 
 /** Parses one room message. Null for anything that does not match the contract exactly. */
@@ -456,10 +472,11 @@ function open(groupId: string): void {
     const members = parseRoomState(event.data);
     if (members === null) return;
     liveMembers.value = members;
-    // Somebody new is in the room: fetch the member list again so their name shows.
-    const known = new Set(roster.value.map((member) => member.id));
+    // Somebody new is in the room, or ownership moved: fetch the member list again.
+    const known = new Map(roster.value.map((member) => [member.id, member.role]));
     const now = Date.now();
-    if (members.some((member) => !known.has(member.id)) && now - lastRosterFetch > 15_000) {
+    const changed = members.some((member) => known.get(member.id) !== member.role);
+    if (changed && now - lastRosterFetch > 15_000) {
       lastRosterFetch = now;
       void refreshRoster(groupId);
     }

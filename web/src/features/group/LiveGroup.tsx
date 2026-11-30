@@ -131,6 +131,17 @@ export default function LiveGroup() {
     void refresh();
   }, [ended]);
 
+  // Ownership passed to this person while the screen was open: load the owner's view.
+  const promoted =
+    current.status === 'in' &&
+    current.group.role !== 'owner' &&
+    liveMembers.value.some((member) => member.you && member.role === 'owner');
+  useEffect(() => {
+    if (!promoted || groupId === null) return;
+    void refresh();
+    void refreshRoster(groupId);
+  }, [promoted]);
+
   // The small map loads only once somebody is sharing and the regional map is on this site.
   const anyoneSharing = liveMembers.value.some((member) => member.pos !== null);
   useEffect(() => {
@@ -600,6 +611,11 @@ export default function LiveGroup() {
           {isLeader ? <p>{t('group.live.removeNote')}</p> : null}
         </details>
 
+        {confirmLeave.value && isLeader && group.memberCount > 1 ? (
+          <p class="group-panel__hint" role="status">
+            {t('group.live.leaveOwnerNote')}
+          </p>
+        ) : null}
         <div class="group-actions">
           {confirmLeave.value ? (
             <>

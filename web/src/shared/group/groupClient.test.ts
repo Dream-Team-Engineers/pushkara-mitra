@@ -11,6 +11,8 @@ import {
   parseRoomState,
   positionMessage,
   recordGroupConsent,
+  groupConsentRecorded,
+  withdrawGroupConsent,
   removeMember,
   sharing,
 } from './groupClient';
@@ -250,5 +252,27 @@ describe('group client: live room', () => {
     const d = distanceM({ lat: 17.0, lng: 81.7 }, { lat: 17.01, lng: 81.7 });
     expect(d).toBeGreaterThan(1100);
     expect(d).toBeLessThan(1120);
+  });
+});
+
+describe('withdrawing the sharing agreement', () => {
+  it('records the withdrawal and asks again next time', async () => {
+    groupConsentRecorded.value = true;
+    const bodies: string[] = [];
+    const request: typeof fetch = (_input, init) => {
+      bodies.push(typeof init?.body === 'string' ? init.body : '');
+      return Promise.resolve(new Response(null, { status: 201 }));
+    };
+    expect(await withdrawGroupConsent('te', request)).toBe(true);
+    expect(JSON.parse(bodies[0] ?? '')).toMatchObject({ decision: 'withdrawn' });
+    expect(groupConsentRecorded.value).toBe(false);
+  });
+
+  it('keeps showing the agreement when the withdrawal is not recorded', async () => {
+    groupConsentRecorded.value = true;
+    const request: typeof fetch = () => Promise.resolve(new Response(null, { status: 503 }));
+    expect(await withdrawGroupConsent('en', request)).toBe(false);
+    expect(groupConsentRecorded.value).toBe(true);
+    groupConsentRecorded.value = false;
   });
 });

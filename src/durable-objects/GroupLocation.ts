@@ -1,12 +1,16 @@
 /**
- * Live group room (ADR 0004, ADR 0017). One object per group, reached only through the Worker route
- * `GET /api/v1/groups/{id}/live`, which has already checked sign-in and membership.
+ * Live group room (ADR 0004, ADR 0017). One object per group, reached only through the Worker: it
+ * opens `GET /api/v1/groups/{id}/live` after checking sign-in and membership, and tells the room when
+ * a member's sharing agreement or role changes.
  *
  * Privacy rules:
  * - Everything lives in the `peers` map in memory. Never call the storage API, never use the
  *   hibernation API or WebSocket attachments, never set alarms, never log coordinates or names.
+ * - A position is accepted only from a member with a recorded sharing agreement. Anyone else in the
+ *   group may still connect and see the room.
  * - A member's position exists only while they share and stay connected; it is dropped on "stop",
- *   on disconnect, when they leave the group, and is hidden from others after POSITION_TTL_MS.
+ *   on disconnect, when they leave the group or withdraw the agreement, and is hidden from others
+ *   after POSITION_TTL_MS.
  * - Positions are rounded to 5 decimals (about 1 m) and sent only to members of this group.
  */
 
@@ -27,7 +31,9 @@ interface Position {
 interface Peer {
   readonly handle: string;
   readonly name: string;
-  readonly role: 'owner' | 'member';
+  role: 'owner' | 'member';
+  /** The member's latest sharing record is a grant; without it no position is accepted. */
+  agreed: boolean;
   pos: Position | null;
   lastUpdate: number;
 }
@@ -98,6 +104,17 @@ export class GroupLocation implements DurableObject {
       this.kick(handle, removed ? 4002 : 4001, removed ? 'removed' : 'left');
       return new Response(null, { status: 204 });
     }
+    if (pathname === '/consent' && request.method === 'POST') {
+      this.setAgreed(handle, new URL(request.url).searchParams.get('agreed') === 'yes');
+      return new Response(null, { status: 204 });
+    }
+    if (pathname === '/owner' && request.method === 'POST') {
+      for (const peer of this.peers.values()) {
+        if (peer.handle === handle) peer.role = 'owner';
+      }
+      this.broadcast();
+      return new Response(null, { status: 204 });
+    }
     if (pathname !== '/live' || request.method !== 'GET') {
       return new Response('Not Found', { status: 404 });
     }
@@ -116,6 +133,7 @@ export class GroupLocation implements DurableObject {
       handle,
       name: cleanName(request.headers.get('X-PM-Name')),
       role: request.headers.get('X-PM-Role') === 'owner' ? 'owner' : 'member',
+      agreed: request.headers.get('X-PM-Agreed') === 'yes',
       pos: null,
       lastUpdate: 0,
     });
@@ -141,6 +159,7 @@ export class GroupLocation implements DurableObject {
     if (message.t === 'stop') {
       peer.pos = null;
     } else {
+      if (!peer.agreed) return;
       if (now - peer.lastUpdate < MIN_UPDATE_INTERVAL_MS) return;
       peer.lastUpdate = now;
       peer.pos = { lat: message.lat, lng: message.lng, acc: message.acc, at: now };
@@ -150,6 +169,15 @@ export class GroupLocation implements DurableObject {
 
   private drop(socket: WebSocket): void {
     if (this.peers.delete(socket)) this.broadcast();
+  }
+
+  private setAgreed(handle: string, agreed: boolean): void {
+    for (const peer of this.peers.values()) {
+      if (peer.handle !== handle) continue;
+      peer.agreed = agreed;
+      if (!agreed) peer.pos = null;
+    }
+    this.broadcast();
   }
 
   private kick(handle: string, code: number, reason: string): void {

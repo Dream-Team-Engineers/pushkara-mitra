@@ -100,6 +100,8 @@ const PURPOSES: readonly ConsentPurpose[] = [
   'notifications',
   'partner',
 ];
+/** The version of the location-sharing wording the app shows; an agreement to it allows sharing. */
+const GROUP_NOTICE_VERSION = 'group-1';
 const SOS_CATEGORIES: readonly SosCategory[] = ['medical', 'lost', 'crowd', 'other'];
 const LOCALES = ['te', 'en', 'hi'] as const;
 const CROWD_LEVELS: readonly CrowdLevel[] = ['low', 'moderate', 'high'];
@@ -313,7 +315,12 @@ async function me(
     }
     if (request.method === 'DELETE') {
       if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
+      const before = await repo.listGroups(signed.subjectRef, iso(now));
       const erased = await repo.eraseSubject(signed.subjectRef);
+      for (const group of before) {
+        await announceOwner(deps, repo, group.id);
+        await kickFromRoom(deps, group.id, await memberHandle(group.id, signed.subjectRef), 'left');
+      }
       const headers = new Headers(NO_STORE);
       headers.append('Set-Cookie', clearedSessionCookie());
       return Response.json({ erased }, { headers });
@@ -351,6 +358,13 @@ async function me(
       decision,
       at: iso(now),
     });
+    // Open live rooms learn of the change at once, so a withdrawal takes effect without a reconnect.
+    if (purposeId === 'group' && noticeVersion === GROUP_NOTICE_VERSION) {
+      const action = `consent?agreed=${decision === 'granted' ? 'yes' : 'no'}`;
+      for (const group of await repo.listGroups(signed.subjectRef, iso(now))) {
+        await tellRoom(deps, group.id, await memberHandle(group.id, signed.subjectRef), action);
+      }
+    }
     return ok({ recorded: true }, 201);
   }
   return fail('NOT_FOUND', 404);
@@ -365,23 +379,50 @@ function roomFor(ns: DurableObjectNamespace, groupId: string): DurableObjectStub
   return ns.get(ns.idFromName(groupId));
 }
 
-/** Closes a leaver's or removed member's live connections at once. Best effort: memory only. */
-async function kickFromRoom(
+/** Tells a group's live room about a change to one member. Best effort: memory only. */
+async function tellRoom(
   deps: V1Deps,
   groupId: string,
   handle: string,
-  reason: 'left' | 'removed',
+  action: string,
 ): Promise<void> {
   const ns = deps.groupLocation;
   if (ns === undefined) return;
   try {
-    await roomFor(ns, groupId).fetch(`https://room/kick?reason=${reason}`, {
+    await roomFor(ns, groupId).fetch(`https://room/${action}`, {
       method: 'POST',
       headers: { 'X-PM-Member': handle },
     });
   } catch {
     // The room may not exist; nothing is stored there either way.
   }
+}
+
+/** Closes a leaver's or removed member's live connections at once. */
+function kickFromRoom(
+  deps: V1Deps,
+  groupId: string,
+  handle: string,
+  reason: 'left' | 'removed',
+): Promise<void> {
+  return tellRoom(deps, groupId, handle, `kick?reason=${reason}`);
+}
+
+/** Labels the group's owner in its live room, after ownership may have passed to someone else. */
+async function announceOwner(deps: V1Deps, repo: Repository, groupId: string): Promise<void> {
+  const owner = await repo.ownerOf(groupId);
+  if (owner !== null) {
+    await tellRoom(deps, groupId, await memberHandle(groupId, owner), 'owner');
+  }
+}
+
+/** True when the person's latest location-sharing record for the current wording is a grant. */
+async function agreedToShare(repo: Repository, subjectRef: string): Promise<boolean> {
+  const records = await repo.listConsent(subjectRef);
+  const latest = records
+    .filter((r) => r.purposeId === 'group' && r.noticeVersion === GROUP_NOTICE_VERSION)
+    .at(-1);
+  return latest?.decision === 'granted';
 }
 
 /** Opens the WebSocket to the group's live room after sign-in and membership checks (ADR 0017). */
@@ -411,6 +452,7 @@ async function live(
       'X-PM-Member': await memberHandle(groupId, signed.subjectRef),
       'X-PM-Name': signed.name,
       'X-PM-Role': role,
+      'X-PM-Agreed': (await agreedToShare(repo, signed.subjectRef)) ? 'yes' : 'no',
     },
   });
 }
@@ -579,6 +621,8 @@ async function groups(
     if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
     if (match[2] === 'leave') {
       if (!(await repo.leaveGroup(signed.subjectRef, id))) return fail('NOT_FOUND', 404);
+      // The new owner is labelled first, so the others see it as the leaver drops out.
+      await announceOwner(deps, repo, id);
       await kickFromRoom(deps, id, await memberHandle(id, signed.subjectRef), 'left');
       return new Response(null, { status: 204, headers: NO_STORE });
     }

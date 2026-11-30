@@ -6,6 +6,7 @@ import {
   sharing,
   startSharing,
   stopSharing,
+  withdrawGroupConsent,
   type GroupMember,
 } from '../../shared/group/groupClient';
 import { formatNumber, locale, t } from '../../shared/i18n/i18n';
@@ -165,6 +166,30 @@ export function ShareControl({ id }: { readonly id: string }) {
           {t('group.live.shareNote')}
         </p>
       )}
+      {recorded ? (
+        <button
+          type="button"
+          class="button button--secondary button--compact"
+          disabled={busy.value}
+          onClick={() => {
+            busy.value = true;
+            failed.value = false;
+            // The tick starts empty again, so sharing needs a fresh agreement.
+            agreed.value = false;
+            void (async () => {
+              try {
+                failed.value = !(await withdrawGroupConsent(locale.value));
+              } catch {
+                failed.value = true;
+              } finally {
+                busy.value = false;
+              }
+            })();
+          }}
+        >
+          {t('group.live.withdraw')}
+        </button>
+      ) : null}
       {failed.value ? (
         <p class="notice" role="alert">
           {t('group.live.error')}

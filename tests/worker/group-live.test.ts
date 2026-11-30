@@ -122,6 +122,17 @@ async function connect(groupId: string, cookie: string) {
   return { socket, room: listen(socket) };
 }
 
+function decide(cookie: string, decision: 'granted' | 'withdrawn', noticeVersion = 'group-1') {
+  const body = { purposeId: 'group', noticeVersion, locale: 'en', decision };
+  return post('/api/v1/me/consents', body, cookie);
+}
+
+async function agree(cookie: string): Promise<void> {
+  expect((await decide(cookie, 'granted')).status).toBe(201);
+}
+
+const POSITION = JSON.stringify({ t: 'pos', lat: 17.0084123, lng: 81.7669456, acc: 12.4 });
+
 async function createGroup(cookie: string): Promise<{ id: string; joinCode: string }> {
   const response = await post('/api/v1/groups', { name: freshName() }, cookie);
   expect(response.status).toBe(201);
@@ -201,6 +212,7 @@ describe('live room sharing', () => {
     const joined = await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie);
     expect(joined.status).toBe(200);
 
+    await agree(memberCookie);
     const owner = await connect(group.id, ownerCookie);
     const first = await owner.room.next((rows) => rows.length === 1);
     expect(first[0]).toMatchObject({ name: 'Asha', role: 'owner', you: true, pos: null });
@@ -457,5 +469,109 @@ describe('room message parser', () => {
     ]) {
       expect(parseMessage(bad)).toBeNull();
     }
+  });
+});
+
+describe('sharing agreement', () => {
+  async function pair(tag: string) {
+    const ownerCookie = await signIn(`owner-${tag}`, 'Asha Rao');
+    const memberCookie = await signIn(`member-${tag}`, 'Ravi Kumar');
+    const group = await createGroup(ownerCookie);
+    await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie);
+    return { group, ownerCookie, memberCookie };
+  }
+  const shares = (name: string) => (rows: Row[]) =>
+    rows.some((row) => row.name === name && row.pos !== null);
+  const raviHidden = (rows: Row[]) => rows.some((row) => row.name === 'Ravi' && row.pos === null);
+
+  it('lets a member without an agreement watch, but relays no position from them', async () => {
+    const { group, ownerCookie, memberCookie } = await pair('noconsent');
+    await agree(ownerCookie);
+    // An agreement to other wording does not count.
+    expect((await decide(memberCookie, 'granted', 'group-0')).status).toBe(201);
+    const owner = await connect(group.id, ownerCookie);
+    const member = await connect(group.id, memberCookie);
+    await owner.room.next((rows) => rows.length === 2);
+    member.socket.send(POSITION);
+    // Leave time for the refused message, then have the owner share: that state must not carry Ravi's.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    owner.socket.send(POSITION);
+    const rows = await member.room.next(shares('Asha'));
+    expect(shares('Ravi')(rows)).toBe(false);
+    owner.socket.close(1000, 'done');
+    member.socket.close(1000, 'done');
+  });
+
+  it('applies a new agreement and a withdrawal to an open connection at once', async () => {
+    const { group, ownerCookie, memberCookie } = await pair('withdraw');
+    const owner = await connect(group.id, ownerCookie);
+    const member = await connect(group.id, memberCookie);
+    await owner.room.next((rows) => rows.length === 2);
+    await agree(memberCookie);
+    member.socket.send(POSITION);
+    await owner.room.next(shares('Ravi'));
+
+    const watcher = await connect(group.id, ownerCookie);
+    await watcher.room.next(shares('Ravi'));
+    expect((await decide(memberCookie, 'withdrawn')).status).toBe(201);
+    await watcher.room.next(raviHidden);
+
+    // Still refused on a fresh connection.
+    const again = await connect(group.id, memberCookie);
+    again.socket.send(POSITION);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    await agree(ownerCookie);
+    owner.socket.send(POSITION);
+    const rows = await again.room.next(shares('Asha'));
+    expect(shares('Ravi')(rows)).toBe(false);
+    for (const peer of [owner, watcher, member, again]) peer.socket.close(1000, 'done');
+  });
+});
+
+describe('owner leaving', () => {
+  async function rolesFor(cookie: string, groupId: string) {
+    const response = await call(`/api/v1/groups/${groupId}/members`, {
+      headers: { Cookie: cookie },
+    });
+    const body: { members: { name: string; role: string }[] } = await response.json();
+    return body.members.map((m) => `${m.name}:${m.role}`);
+  }
+
+  async function trio(tag: string) {
+    const ownerCookie = await signIn(`owner-${tag}`, 'Asha Rao');
+    const firstCookie = await signIn(`first-${tag}`, 'Ravi Kumar');
+    const secondCookie = await signIn(`second-${tag}`, 'Sita Devi');
+    const group = await createGroup(ownerCookie);
+    await post('/api/v1/groups/join', { code: group.joinCode }, firstCookie);
+    await post('/api/v1/groups/join', { code: group.joinCode }, secondCookie);
+    return { group, ownerCookie, firstCookie, secondCookie };
+  }
+
+  it('passes the group to the member who joined first, who can then manage it', async () => {
+    const { group, ownerCookie, firstCookie, secondCookie } = await trio('handover');
+    const first = await connect(group.id, firstCookie);
+    expect((await post(`/api/v1/groups/${group.id}/leave`, {}, ownerCookie)).status).toBe(204);
+    await first.room.next((rows) => rows.some((row) => row.you && row.role === 'owner'));
+    expect(await rolesFor(secondCookie, group.id)).toEqual(['Ravi:owner', 'Sita:member']);
+    const rename = `/api/v1/groups/${group.id}/rename`;
+    expect((await post(rename, { name: freshName() }, secondCookie)).status).toBe(404);
+    expect((await post(rename, { name: freshName() }, firstCookie)).status).toBe(204);
+    first.socket.close(1000, 'done');
+  });
+
+  it('does the same when the owner erases their account', async () => {
+    const { group, ownerCookie, secondCookie } = await trio('erase');
+    const erased = await call('/api/v1/me', {
+      method: 'DELETE',
+      headers: { Origin: ORIGIN, Cookie: ownerCookie },
+    });
+    expect(erased.status).toBe(200);
+    expect(await rolesFor(secondCookie, group.id)).toEqual(['Ravi:owner', 'Sita:member']);
+  });
+
+  it('keeps the owner when an ordinary member leaves', async () => {
+    const { group, ownerCookie, firstCookie } = await trio('memberleaves');
+    await post(`/api/v1/groups/${group.id}/leave`, {}, firstCookie);
+    expect(await rolesFor(ownerCookie, group.id)).toEqual(['Asha:owner', 'Sita:member']);
   });
 });

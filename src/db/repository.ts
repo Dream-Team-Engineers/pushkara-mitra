@@ -116,6 +116,8 @@ export interface Repository {
   ): Promise<void>;
   joinWithCode(subjectRef: string, codeHash: string, nowIso: string): Promise<JoinResult>;
   leaveGroup(subjectRef: string, groupId: string): Promise<boolean>;
+  /** The group owner's pseudonym, or null when the group does not exist. */
+  ownerOf(groupId: string): Promise<string | null>;
   /**
    * The pseudonyms of the other (non-owner) members, only when `ownerRef` owns this active,
    * unexpired group; otherwise null. Used to match a per-group handle for removal.
@@ -233,6 +235,13 @@ export interface Repository {
 interface Row {
   readonly [column: string]: unknown;
 }
+
+/** A group whose owner has gone passes to the member who joined first. */
+const PROMOTE_NEW_OWNERS = `UPDATE membership SET role = 'owner' WHERE rowid IN (
+  SELECT (SELECT m.rowid FROM membership m WHERE m.group_id = g.id
+          ORDER BY m.joined_at, m.rowid LIMIT 1)
+  FROM group_ g
+  WHERE NOT EXISTS (SELECT 1 FROM membership o WHERE o.group_id = g.id AND o.role = 'owner'))`;
 
 export function d1Repository(db: D1Database): Repository {
   const run = (sql: string, ...params: unknown[]) =>
@@ -414,12 +423,14 @@ export function d1Repository(db: D1Database): Repository {
     },
 
     async leaveGroup(subjectRef, groupId) {
-      const result = await run(
-        'DELETE FROM membership WHERE group_id = ? AND subject_ref = ?',
-        groupId,
-        subjectRef,
-      );
-      if (result.meta.changes !== 1) return false;
+      // One transaction: the group is never left without an owner.
+      const [result] = await db.batch([
+        db
+          .prepare('DELETE FROM membership WHERE group_id = ? AND subject_ref = ?')
+          .bind(groupId, subjectRef),
+        db.prepare(PROMOTE_NEW_OWNERS),
+      ]);
+      if (result?.meta.changes !== 1) return false;
       // A group with nobody left is removed (cascade removes its invitations).
       await run(
         'DELETE FROM group_ WHERE id = ? AND NOT EXISTS (SELECT 1 FROM membership WHERE group_id = ?)',
@@ -427,6 +438,14 @@ export function d1Repository(db: D1Database): Repository {
         groupId,
       );
       return true;
+    },
+
+    async ownerOf(groupId) {
+      const rows = await all<{ subject_ref: string }>(
+        "SELECT subject_ref FROM membership WHERE group_id = ? AND role = 'owner'",
+        groupId,
+      );
+      return rows[0]?.subject_ref ?? null;
     },
 
     async listMembersForOwner(ownerRef, groupId, nowIso) {
@@ -843,6 +862,7 @@ export function d1Repository(db: D1Database): Repository {
       await run(
         'DELETE FROM group_ WHERE NOT EXISTS (SELECT 1 FROM membership WHERE group_id = group_.id)',
       );
+      await run(PROMOTE_NEW_OWNERS);
       return {
         sessions: sessions?.meta.changes ?? 0,
         consents: consents?.meta.changes ?? 0,
