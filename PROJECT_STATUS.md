@@ -22,6 +22,15 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
 
+## Production release 9: sign-in timeout — 2026-11-30 IST
+
+- **Who:** owner said "Yes" in chat; Claude Code (agent) deployed. Independent reviewer: NONE. **Legal sign-off: none.**
+- **Source and environment:** commit `e997a25` (code change in `699eedc`), production. App Worker `pushkara-mitra-production` version `993c6e84-899e-4bba-a0bc-a0c5bc7aeda3`. No database change; admin Worker not redeployed. Previous version `e07e2f17-40a8-4623-b979-a6b68e6fae46`.
+- **What changed:** the four Google sign-in calls fail after 10 seconds instead of hanging on a stalled network.
+- **Checks (actual output):** `npm run ship:production` gate passed before upload. After deploy: `/healthz` 200 `{"status":"ok"}`, home 200, `/api/v1/partners/me` without session 401, weather 200, geolocation still denied in Permissions-Policy.
+- **Rollback:** `npx wrangler rollback e07e2f17-40a8-4623-b979-a6b68e6fae46 --env production`.
+- **Not verified:** a real sign-in on a slow connection was not run.
+
 ## UptimeRobot set up — 2026-11-30 IST
 
 - **Who:** owner created the account and monitors following the guide; Claude Code (agent) recorded it. Independent reviewer: NONE.
