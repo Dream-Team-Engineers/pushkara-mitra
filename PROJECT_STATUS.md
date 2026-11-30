@@ -22,6 +22,14 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Older entries below are shortened (long lines cut, long tables trimmed); the newest entries (2026-11-25 to 2026-11-27) are unchanged.
 
+## Live-location plan, UptimeRobot guide, counsel questionnaire, security self-test — 2026-11-30 IST (later)
+
+- **Who:** owner asked in chat; Claude Code (agent). Independent reviewer: NONE. **Legal sign-off: none (0 of 5).**
+- **Live location:** staging already has every location flag on; production is unchanged. [Release plan](docs/operations/live-location-release-plan.md): staging test for the owner, blocking decisions P1 to P5, exact production change list, rollback. Not deployed.
+- **UptimeRobot:** [guide](docs/operations/uptime-monitoring-guide.md). Not yet set up by the owner; runbook rows stay TBD.
+- **Counsel:** [questionnaire](docs/legal/counsel-questionnaire.md), 26 questions by gate plus facts for counsel. No answers yet.
+- **Security self-test (agent, not independent):** [report](docs/operations/security-test-2026-11-30.md). `npm audit` 0 production vulnerabilities; headers, unauthenticated routes, forged cookie, forged Access header, CORS, methods all as expected. Finding S1: no rate limit seen on sign-in (low). The independent test (M5) is still NOT STARTED; the report holds a ZAP command, a code-review prompt and a tester brief.
+
 ## Owner decisions, rollback rehearsal, sign-in timeouts, legal sign-off pack — 2026-11-30 IST
 
 - **Who:** owner answered the open-items list in chat; Claude Code (agent) did the work. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates)**; this entry certifies no compliance.
