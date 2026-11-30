@@ -22,6 +22,15 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
 
+## Staging: group sharing agreement and owner handover — 2026-12-01 IST
+
+- **Who:** owner chose "Push to main" in chat; Claude Code (agent) pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
+- **Source and environment:** commit `2f96d7f`, staging, by the `Deploy staging` workflow (run 46511694569), finished about 02:30 IST. App Worker version `a6aa38c1-6f30-40b8-b500-b682d7a1f0c1`, previous `3d1ecab2-3615-4fb9-9657-3098dde985a6`. Admin Worker version `b78ffba8-45ee-428e-90c9-e24c3ed095f6`, previous `e7f72d8e-d0ac-4296-902c-71a7ee79c5e9`. No database migration. **Production not changed.**
+- **What changed:** the live room accepts a position only with a recorded `group-1` agreement; a withdraw button; the member who joined first becomes Group Owner when the owner leaves or deletes the account (ADR 0017 amendment).
+- **Checks (actual output):** `npm run check` before commit (1251 passed, 24 skipped; format clean). On the commit, the `Deploy staging`, `CI`, `Security`, `Supply chain` and `Scorecard` runs all succeeded. After deploy: app `/healthz` 200 `{"status":"ok"}`, home 200, new English withdraw text served. Admin Worker URL not requested.
+- **Not verified:** two real phones, real position sharing, native review of the new Telugu and Hindi strings (OQ-047).
+- **Rollback:** `npx wrangler rollback 3d1ecab2-3615-4fb9-9657-3098dde985a6 --env staging` (not rehearsed). Group owners already promoted stay promoted.
+
 ## Production release 10: splash screen, Map layout, offline public lists — 2026-11-30 IST
 
 - **Who:** owner said "deploy to production" in chat; Claude Code (agent) deployed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
