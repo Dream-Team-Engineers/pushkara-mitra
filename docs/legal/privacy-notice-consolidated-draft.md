@@ -6,7 +6,7 @@ _Last updated: [date of publication]_
 
 ## Who runs this app
 
-Pushkara Mitra is an independent app, not an official service of any government, temple trust or the Pushkaralu organisers. It is run by Krishna Murthy Raju G, an individual (Dream Team Engineers), who decides how your information is used. Write to dreamteamtech@zohomail.in for any question, complaint or request. [Reply time and grievance contact: NEEDS REVIEW.]
+Pushkara Mitra is an independent app, not an official service of any government, temple trust or the Pushkaralu organisers. It is run by Dream Team Solutions, who decides how your information is used. Write to dreamteamtech@zohomail.in for any question, complaint or request. [Reply time and grievance contact: NEEDS REVIEW.]
 
 ## The short version
 
