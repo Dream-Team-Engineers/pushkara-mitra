@@ -105,6 +105,8 @@ describe('off switches', () => {
   it.each([
     ['stays', 'FLAG_STAYS'],
     ['travel', 'FLAG_TRAVEL'],
+    ['help-points', 'FLAG_HELP_POINTS'],
+    ['culture', 'FLAG_CULTURE'],
   ])('answers 404 for %s unless %s is exactly enabled', async (path, variable) => {
     const ask = (env: Record<string, string>, query = '') =>
       worker.fetch(new Request(`https://pushkaramitra.app/api/public/${path}${query}`), env);

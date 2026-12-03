@@ -91,6 +91,10 @@ export interface Env {
   FLAG_STAYS?: string;
   /** OpenStreetMap stations, bus stands and airport (OQ-054): on only when exactly `enabled`. */
   FLAG_TRAVEL?: string;
+  /** OpenStreetMap hospitals and police stations (OQ-054): on only when exactly `enabled`. */
+  FLAG_HELP_POINTS?: string;
+  /** Wikipedia culture summaries (OQ-054): on only when exactly `enabled`. */
+  FLAG_CULTURE?: string;
   /** Worker secret: the bearer token that may report crowd levels. Without it the ingest route answers 503. */
   CROWD_INGEST_TOKEN?: string;
 }
@@ -212,7 +216,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (pathname === PUBLIC_CULTURE_PATH) {
-    return handlePublicCulture(new URL(request.url), undefined, cultureStores);
+    return envFlags(env).isEnabled('culture')
+      ? handlePublicCulture(new URL(request.url), undefined, cultureStores)
+      : publicError('CONTENT_UNAVAILABLE', 404);
   }
 
   if (pathname === PUBLIC_STAYS_PATH) {
@@ -229,7 +235,9 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (pathname === PUBLIC_HELP_POINTS_PATH) {
-    return handlePublicHelpPoints(new URL(request.url), undefined, helpPointsStore);
+    return envFlags(env).isEnabled('help-points')
+      ? handlePublicHelpPoints(new URL(request.url), undefined, helpPointsStore)
+      : publicError('CONTENT_UNAVAILABLE', 404);
   }
 
   if (pathname.startsWith(PUBLIC_CONTENT_PREFIX)) {

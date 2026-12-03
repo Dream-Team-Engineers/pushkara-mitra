@@ -82,6 +82,7 @@ Contact us emails are kept at least one year (owner decision 2026-11-27). Do not
 - **Switch on (staging first):** `printf 'enabled' | npx wrangler secret put FLAG_WEATHER --env staging` and `printf 'pushkaramitra.app <contact email>' | npx wrangler secret put WEATHER_USER_AGENT --env staging` (a domain plus a non-personal email; never a generic name). Same with `--env production` when released.
 - **Off switch:** delete or change `FLAG_WEATHER`; the strip then says "Weather unavailable right now".
 - **Stay and transport lists:** `FLAG_STAYS` and `FLAG_TRAVEL` (OQ-054). Anything but `enabled` turns the list off and leaves the official links open.
+- **Help points and culture summaries:** `FLAG_HELP_POINTS` and `FLAG_CULTURE` (OQ-054). Keep help points off in production until the list is limited to places that can treat emergencies.
 - **Symptom: strip says unavailable though switched on:** check `/api/public/weather` (404 means flag or agent missing or invalid, or MET answered an error); a 403 from MET in the logs of a cached miss means the agent string was refused.
 
 ## Partner phone notifications (ADR 0020)

@@ -61,6 +61,9 @@ FLAG_PARTNERS = "enabled"
 # OpenStreetMap stay and transport lists (OQ-054). Staging only until reviewed.
 FLAG_STAYS = "enabled"
 FLAG_TRAVEL = "enabled"
+# Help points and culture summaries (OQ-054). Staging only: the help points list needs fixing first.
+FLAG_HELP_POINTS = "enabled"
+FLAG_CULTURE = "enabled"
 # Daily sweep (03:30 UTC) that deletes ended groups and the first names on them. No location involved.
 [env.staging.triggers]
 crons = ["30 3 * * *"]
