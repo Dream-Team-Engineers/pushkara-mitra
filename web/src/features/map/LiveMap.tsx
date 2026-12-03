@@ -14,6 +14,7 @@ import { Protocol } from 'pmtiles';
 import { render } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { Place } from '../../shared/data/places';
+import type { MapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
 import { PLACE_ICON } from './placeIcons';
 import type { DevicePosition } from '../../shared/location/deviceLocation';
@@ -89,6 +90,8 @@ export interface LiveMapProps {
   readonly onSelect?: (id: string) => void;
   /** Group members who are sharing. The map fits them into view the first time they appear. */
   readonly people?: readonly MapPerson[];
+  /** Optional focused stay/station/hub chosen from another screen. */
+  readonly focus?: MapFocus | null;
 }
 
 export function LiveMap({
@@ -100,10 +103,12 @@ export function LiveMap({
   selectedId = null,
   onSelect,
   people = [],
+  focus = null,
 }: LiveMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const dot = useRef<Marker | null>(null);
+  const focusPin = useRef<Marker | null>(null);
   const pins = useRef<Map<string, { marker: Marker; element: HTMLButtonElement }>>(new Map());
   const centred = useRef(false);
   const personMarkers = useRef<Map<string, { marker: Marker; element: HTMLDivElement }>>(new Map());
@@ -243,6 +248,8 @@ export function LiveMap({
     return () => {
       dot.current?.remove();
       dot.current = null;
+      focusPin.current?.remove();
+      focusPin.current = null;
       for (const pin of pins.current.values()) pin.marker.remove();
       pins.current.clear();
       for (const person of personMarkers.current.values()) person.marker.remove();
@@ -372,6 +379,30 @@ export function LiveMap({
       });
     }
   }, [selectedId, places]);
+
+  // Focused Stay or Transit Hub from another screen: drop a highlighted pin and fly to it.
+  useEffect(() => {
+    const instance = map.current;
+    if (instance === null) return;
+    focusPin.current?.remove();
+    focusPin.current = null;
+    if (focus === null) return;
+    const element = document.createElement('div');
+    element.className = 'map-pin map-pin--ghat is-selected';
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', focus.name);
+    render(<Icon name="map" size={18} />, element);
+    const holder = document.createElement('div');
+    holder.className = 'map-pin-holder';
+    holder.append(element);
+    focusPin.current = new Marker({ element: holder, anchor: 'bottom' })
+      .setLngLat([focus.lng, focus.lat])
+      .addTo(instance);
+    instance.flyTo({
+      center: [focus.lng, focus.lat],
+      zoom: Math.max(instance.getZoom(), SINGLE_ZOOM),
+    });
+  }, [focus]);
 
   return (
     <div

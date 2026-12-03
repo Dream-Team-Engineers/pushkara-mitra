@@ -1,4 +1,7 @@
+import { useLiveAlerts } from '../../shared/data/alerts';
 import { useLiveCrowd } from '../../shared/data/crowd';
+import { useLiveRiver, type LiveRiver } from '../../shared/data/river';
+import { useLiveWeather, type WeatherCondition } from '../../shared/data/weather';
 import { crowdResource } from '../../shared/data/resources';
 import { FLAGS } from '../../shared/flags/flags';
 import { ageMinutes } from '../../shared/partners/partnersClient';
@@ -9,15 +12,29 @@ import {
   VolunteerUpdatesLoader,
 } from '../partners/VolunteerStrip';
 import { favourites, favouritesFirst } from '../../shared/prefs/favourites';
+import { AlertBanner } from '../../shared/ui/AlertBanner';
 import { GhatThumb } from '../../shared/ui/GhatThumb';
 import { StarButton } from '../../shared/ui/StarButton';
 import { Bi } from '../../shared/ui/Bi';
-import { t, type MessageKey } from '../../shared/i18n/i18n';
+import { formatClock, formatNumber, t, type MessageKey } from '../../shared/i18n/i18n';
 import { ScreenHeader } from '../../shared/ui/Layout';
+import { CountUp } from '../../shared/ui/motion/CountUp';
+import { FlipList } from '../../shared/ui/motion/FlipList';
+import { RiverWave } from '../../shared/ui/motion/RiverWave';
+import { WeatherGlyph } from '../../shared/ui/motion/WeatherGlyph';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { SourceStamp } from '../../shared/ui/Status';
 import type { GhatFixture } from '../../shared/data/fixtures';
 import type { LiveCrowd } from '../../shared/data/crowd';
+
+const WEATHER_LABELS: Readonly<Record<WeatherCondition, MessageKey>> = {
+  clear: 'weather.cond.clear',
+  partly: 'weather.cond.partly',
+  cloudy: 'weather.cond.cloudy',
+  rain: 'weather.cond.rain',
+  thunder: 'weather.cond.thunder',
+  fog: 'weather.cond.fog',
+};
 
 const TILES: readonly { readonly id: string; readonly title: MessageKey }[] = [
   { id: 'weather', title: 'conditions.weather' },
@@ -66,6 +83,40 @@ const RIVER_LEVEL: Readonly<Record<string, Level>> = {
   high: 'high',
 };
 
+/** The three-step river word for an official reading, in the same words volunteers use. */
+const GAUGE_WORDS: Readonly<Record<LiveRiver['status'], MessageKey>> = {
+  low: 'pv.river.normal',
+  moderate: 'pv.river.rising',
+  high: 'pv.river.high',
+};
+
+/**
+ * Official gauge readings for the two Godavari stations (not per ghat: a gauge is one place on the
+ * river). The level word comes from the gauge's own warning and danger levels and is information only.
+ */
+function RiverGauge({ items }: { readonly items: readonly LiveRiver[] }) {
+  return (
+    <div class="tile__gauges">
+      {items.map((item) => (
+        <div key={item.id} class="tile__gauge">
+          <RiverWave level={item.status} />
+          <p class="tile__val">
+            {t('conditions.riverGauge', {
+              station: item.name,
+              level: formatNumber(item.levelM),
+            })}
+          </p>
+          <p class="tile__sub">
+            {t(GAUGE_WORDS[item.status])} ·{' '}
+            {t('conditions.riverGaugeAsOf', { time: formatClock(Date.parse(item.observedAt)) })}
+          </p>
+        </div>
+      ))}
+      <p class="tile__sub">{t('conditions.riverGaugeNote')}</p>
+    </div>
+  );
+}
+
 function GhatConditions({
   ghat,
   live,
@@ -91,7 +142,7 @@ function GhatConditions({
     .flatMap((update) => (update === null ? [] : [Date.parse(update.reportedAt)]))
     .sort((x, y) => y - x)[0];
   return (
-    <li class="card cond-card">
+    <li class="card cond-card" data-flip-id={ghat.id}>
       <div class="ghat-card__top">
         <GhatThumb ghatId={ghat.id} />
         <h3 class="card__title ghat-card__name">{ghat.name}</h3>
@@ -105,6 +156,7 @@ function GhatConditions({
           {...(riverText === null ? {} : { text: riverText })}
         />
       </div>
+      <RiverWave level={river} />
       {newest === undefined ? null : (
         <p class="cond-card__note">
           {t('pv.strip.title')} ·{' '}
@@ -126,6 +178,9 @@ function GhatConditions({
  */
 export default function ConditionsScreen() {
   const live = useLiveCrowd();
+  const weather = useLiveWeather();
+  const gauges = useLiveRiver();
+  const alerts = useLiveAlerts();
   return (
     <>
       <ScreenHeader titleKey="module.conditions.title" subtitleKey="module.conditions.subtitle" />
@@ -136,24 +191,44 @@ export default function ConditionsScreen() {
         </h2>
         <ResourceView
           resource={crowdResource}
-          render={(items) => (
-            <>
-              <ul class="card-list">
-                {favouritesFirst(items, favourites.value).map((ghat) => (
-                  <GhatConditions key={ghat.id} ghat={ghat} live={live} />
-                ))}
-              </ul>
-              <p class="note note--flush">{t('conditions.crowdNote')}</p>
-              {FLAGS.partners ? <VolunteerDisclaimer /> : null}
-            </>
-          )}
+          render={(items) => {
+            const ordered = favouritesFirst(items, favourites.value);
+            return (
+              <>
+                <FlipList orderKey={ordered.map((ghat) => ghat.id).join(',')}>
+                  {ordered.map((ghat) => (
+                    <GhatConditions key={ghat.id} ghat={ghat} live={live} />
+                  ))}
+                </FlipList>
+                <p class="note note--flush">{t('conditions.crowdNote')}</p>
+                {FLAGS.partners ? <VolunteerDisclaimer /> : null}
+              </>
+            );
+          }}
         />
       </section>
       <ul class="tile-grid">
         {TILES.map((tile) => (
           <li key={tile.id} class="tile">
             <h2 class="tile__title">{t(tile.title)}</h2>
-            <p>{t('crowd.noData')}</p>
+            {tile.id === 'weather' && weather !== null ? (
+              <div class="tile__live">
+                <WeatherGlyph condition={weather.condition} />
+                <div>
+                  <p class="tile__val">
+                    <CountUp value={weather.tempC} suffix="°C" />
+                  </p>
+                  <p class="tile__sub">
+                    {weather.condition === null ? '' : `${t(WEATHER_LABELS[weather.condition])} · `}
+                    {t('home.weather.humidity')} <CountUp value={weather.humidity} suffix="%" />
+                  </p>
+                </div>
+              </div>
+            ) : tile.id === 'river' && gauges !== null ? (
+              <RiverGauge items={gauges} />
+            ) : (
+              <p>{t('crowd.noData')}</p>
+            )}
           </li>
         ))}
       </ul>
@@ -161,7 +236,11 @@ export default function ConditionsScreen() {
         <h2 id="safety-title" class="section__title">
           <Bi k="conditions.safety" />
         </h2>
-        <p class="note note--flush">{t('conditions.noneVerified')}</p>
+        {alerts !== null && alerts.length > 0 ? (
+          <AlertBanner alerts={alerts} flush />
+        ) : (
+          <p class="note note--flush">{t('conditions.noneVerified')}</p>
+        )}
         <p class="note note--flush">{t('conditions.safetyNote')}</p>
       </section>
     </>

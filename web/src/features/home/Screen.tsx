@@ -1,3 +1,4 @@
+import { useLiveAlerts } from '../../shared/data/alerts';
 import { useLiveNews } from '../../shared/data/news';
 import {
   useLiveWeather,
@@ -9,9 +10,12 @@ import { ADS, HEADLINES } from '../../shared/data/fixtures-home';
 import { countdown, EVENT, now } from '../../shared/data/time';
 import { formatNumber, pair, t, type MessageKey } from '../../shared/i18n/i18n';
 import { hrefFor, type RouteId } from '../../app/router';
+import { AlertBanner } from '../../shared/ui/AlertBanner';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { Bi } from '../../shared/ui/Bi';
 import { Marquee } from '../../shared/ui/Marquee';
+import { CountUp } from '../../shared/ui/motion/CountUp';
+import { WeatherGlyph } from '../../shared/ui/motion/WeatherGlyph';
 
 interface QuickCard {
   readonly id: RouteId;
@@ -219,29 +223,42 @@ const CONDITION_TEXT: Readonly<Record<WeatherCondition, MessageKey>> = {
 /** The weather now, from MET Norway through our own server; "unavailable" when it is not switched on. */
 function WeatherStrip({ live }: { readonly live: ReturnType<typeof useLiveWeather> }) {
   return (
-    <section class="weather" aria-labelledby="weather-title">
-      <Icon name="cloud" />
-      <div>
-        <h2 id="weather-title" class="weather__city">
-          <Bi k="home.city" />
-        </h2>
-        <p class="weather__status">
-          {live === null
-            ? t('home.weather.unavailable')
-            : [
-                t('home.weather.line', {
-                  temp: live.tempC,
-                  condition: live.condition === null ? '' : t(CONDITION_TEXT[live.condition]),
-                  humidity: live.humidity,
-                  wind: live.windKmh,
-                }),
-                live.rainMm !== null && live.rainMm > 0
-                  ? t('home.weather.rainMm', { mm: live.rainMm })
-                  : '',
-              ]
-                .filter((part) => part !== '')
-                .join(' · ')}
-        </p>
+    <section
+      class="weather"
+      data-weather-live={live === null ? undefined : 'true'}
+      data-cond={live?.condition ?? undefined}
+      aria-labelledby="weather-title"
+    >
+      {live === null ? <Icon name="cloud" /> : <WeatherGlyph condition={live.condition} />}
+      <div class="weather__body">
+        <div class="weather__top">
+          <h2 id="weather-title" class="weather__city">
+            <Bi k="home.city" />
+          </h2>
+          {live === null ? null : (
+            <span class="weather__hero">
+              <CountUp value={live.tempC} suffix="°C" className="weather__temp" />
+              {live.condition === null ? null : (
+                <span class="weather__cond">{t(CONDITION_TEXT[live.condition])}</span>
+              )}
+            </span>
+          )}
+        </div>
+        {live === null ? (
+          <p class="weather__status">{t('home.weather.unavailable')}</p>
+        ) : (
+          <p class="weather__pills">
+            <span class="weather__pill">
+              {t('home.weather.humidity')} <CountUp value={live.humidity} suffix="%" />
+            </span>
+            <span class="weather__pill">
+              {t('home.weather.wind')} <CountUp value={live.windKmh} /> {t('home.weather.kmh')}
+            </span>
+            {live.rainMm !== null && live.rainMm > 0 ? (
+              <span class="weather__pill">{t('home.weather.rainMm', { mm: live.rainMm })}</span>
+            ) : null}
+          </p>
+        )}
       </div>
     </section>
   );
@@ -260,11 +277,13 @@ function headlineItems(live: ReturnType<typeof useLiveNews>) {
 }
 
 export default function HomeScreen() {
+  const alerts = useLiveAlerts();
   const live = useLiveNews();
   const weather = useLiveWeather();
   const headlines = headlineItems(live);
   return (
     <>
+      <AlertBanner alerts={alerts} />
       <WeatherStrip live={weather} />
       {headlines.length > 0 ? (
         <Marquee

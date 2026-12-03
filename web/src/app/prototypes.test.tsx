@@ -13,6 +13,7 @@ import PassScreen from '../features/pass/Screen';
 import ComingSoonScreen from '../features/status/ComingSoonScreen';
 import { FLAGS, isEnabled, type FlagName } from '../shared/flags/flags';
 import { HELPLINES, type HelplineFixture } from '../shared/data/fixtures';
+import { helpPointsLiveResource } from '../shared/data/helpPoints';
 import { HelplineList, dialTarget } from '../features/help/HelplineList';
 import { helplinesResource, helpPointsResource } from '../shared/data/resources';
 import { LOCALES, setLocale, t } from '../shared/i18n/i18n';
@@ -177,6 +178,37 @@ describe('Emergency / Help', () => {
     expect(calls).toHaveLength(12);
     for (const call of calls) expect(call).toContain('aria-haspopup="dialog"');
     expect(html).toContain(t('help.kin.note'));
+  });
+
+  it('shows live OpenStreetMap medical and police points with in-app map links when ready', async () => {
+    await setLocale('en');
+    await load();
+    helpPointsLiveResource.state.value = {
+      status: 'ready',
+      data: [
+        {
+          id: 'help-node-1',
+          name: 'Aruna Hospital',
+          kind: 'firstAid',
+          distanceKm: 1.9,
+          area: 'Main Road',
+          lat: 16.9937,
+          lng: 81.7765,
+          source: 'OpenStreetMap (ODbL)',
+        },
+      ],
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    try {
+      const html = render(<HelpScreen />);
+      expect(html).toContain('Aruna Hospital');
+      expect(html).toContain('1.9 km');
+      expect(html).toContain('href="#/map"');
+      expect(accessibilityIssues(html)).toEqual([]);
+    } finally {
+      helpPointsLiveResource.state.value = { status: 'loading' };
+    }
   });
 
   it('a line without a number says so and its button is disabled', () => {

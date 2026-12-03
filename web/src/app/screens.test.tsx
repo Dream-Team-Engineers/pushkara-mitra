@@ -4,7 +4,9 @@ import HomeScreen, { QUICK_CARDS } from '../features/home/Screen';
 import SettingsScreen from '../features/settings/Screen';
 import ComingSoonScreen from '../features/status/ComingSoonScreen';
 import NotFoundScreen from '../features/status/NotFoundScreen';
+import { alertsResource } from '../shared/data/alerts';
 import { ADS, HEADLINES } from '../shared/data/fixtures-home';
+import { weatherResource } from '../shared/data/weather';
 import { LOCALES, setLocale, t } from '../shared/i18n/i18n';
 import { accessibilityIssues, countTag } from '../shared/testing/html';
 import { App } from './App';
@@ -74,6 +76,48 @@ describe('Home screen', () => {
 
   it('drops the "not confirmed" note once the owner confirmed the dates (OQ-004)', () => {
     expect(render(<HomeScreen />)).not.toContain(t('home.countdown.pending'));
+  });
+
+  it('renders live weather and SACHET alerts accessibly when ready', async () => {
+    await setLocale('en');
+    weatherResource.state.value = {
+      status: 'ready',
+      data: {
+        updatedAt: '2026-11-30T10:00:00.000Z',
+        tempC: 33,
+        humidity: 64,
+        windKmh: 11,
+        condition: 'partly',
+        rainMm: 0.4,
+      },
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    alertsResource.state.value = {
+      status: 'ready',
+      data: [
+        {
+          id: 'al-1',
+          title: 'Thunderstorm warning for East Godavari',
+          source: 'Andhra Pradesh SDMA (NDMA SACHET)',
+          url: 'https://sachet.ndma.gov.in/cap/al-1.xml',
+          issuedAt: '2026-11-30T10:00:00.000Z',
+        },
+      ],
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    try {
+      const html = render(<HomeScreen />);
+      expect(html).toContain('33°C');
+      expect(html).toContain('wglyph--partly');
+      expect(html).toContain('Thunderstorm warning for East Godavari');
+      expect(html).toContain(t('home.weather.credit'));
+      expect(accessibilityIssues(html)).toEqual([]);
+    } finally {
+      weatherResource.state.value = { status: 'loading' };
+      alertsResource.state.value = { status: 'loading' };
+    }
   });
 });
 

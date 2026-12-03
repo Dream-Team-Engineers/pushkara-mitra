@@ -1,13 +1,18 @@
+import { helpPointsLiveResource, type LiveHelpPoint } from '../../shared/data/helpPoints';
 import { helplinesResource, helpPointsResource } from '../../shared/data/resources';
+import { useResource } from '../../shared/data/useResource';
 import type { HelpPointKind } from '../../shared/data/fixtures';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
+import { mapFocus } from '../../shared/map/focusTarget';
 import { hrefFor } from '../../app/router';
 import { Bi } from '../../shared/ui/Bi';
 import { Icon } from '../../shared/ui/Icon';
 import { EmergencyCall, HelplineList } from './HelplineList';
 import { PrototypeBanner, ScreenHeader } from '../../shared/ui/Layout';
+import { CountUp } from '../../shared/ui/motion/CountUp';
+import { RevealList } from '../../shared/ui/motion/RevealList';
 import { ResourceView } from '../../shared/ui/ResourceView';
-import { SourceStamp } from '../../shared/ui/Status';
+import { Skeleton, SourceStamp } from '../../shared/ui/Status';
 
 /**
  * Emergency / Help (flag `sosDispatch` is off). The SOS control is inert and nothing is dispatched.
@@ -21,7 +26,51 @@ const POINT_LABELS = {
   lost: 'help.point.lost',
 } as const satisfies Record<HelpPointKind, MessageKey>;
 
+function LivePointCard({ point }: { readonly point: LiveHelpPoint }) {
+  const subtitle = `${t(POINT_LABELS[point.kind])}${point.area === null ? '' : ` · ${point.area}`} · ${point.distanceKm.toFixed(1)} km`;
+  return (
+    <li class="card">
+      <div class="weather__top">
+        <span class="ghat-card__top">
+          <span class="link-card__icon link-card__icon--navy">
+            <Icon name={point.kind === 'police' ? 'shield' : 'hospital'} />
+          </span>
+          <h3 class="card__title">{point.name}</h3>
+        </span>
+        <span class="weather__pill">
+          <CountUp value={point.distanceKm} decimals={1} suffix=" km" />
+        </span>
+      </div>
+      <p class="card__meta">
+        {t(POINT_LABELS[point.kind])}
+        {point.area === null ? '' : ` · ${point.area}`}
+      </p>
+      <p class="stamp">
+        <span>{t('state.source', { source: point.source })}</span>
+      </p>
+      <a
+        class="button button--secondary"
+        href={hrefFor('map')}
+        onClick={() => {
+          mapFocus.value = {
+            id: point.id,
+            name: point.name,
+            subtitle,
+            lat: point.lat,
+            lng: point.lng,
+          };
+        }}
+      >
+        <Icon name="map" size={18} />
+        <span>{t('stay.osm.viewMap')}</span>
+      </a>
+    </li>
+  );
+}
+
 export default function HelpScreen() {
+  const liveState = useResource(helpPointsLiveResource);
+  const livePoints = liveState.status === 'ready' ? (liveState.data ?? []) : [];
   return (
     <>
       <ScreenHeader titleKey="module.help.title" subtitleKey="module.help.subtitle" />
@@ -88,21 +137,35 @@ export default function HelpScreen() {
         <h2 id="points-title" class="section__title">
           <Bi k="help.points.title" />
         </h2>
+        {livePoints.length > 0 ? (
+          <>
+            <p class="note note--flush">{t('help.osm.note')}</p>
+            <RevealList class="card-list card-list--flush">
+              {livePoints.map((point) => (
+                <LivePointCard key={point.id} point={point} />
+              ))}
+            </RevealList>
+          </>
+        ) : liveState.status === 'loading' ? (
+          <Skeleton rows={3} />
+        ) : null}
         <ResourceView
           resource={helpPointsResource}
-          render={(points) => (
-            <ul class="card-list card-list--flush">
-              {points.map((point) => (
-                <li key={point.id} class="card">
-                  <p class="card__title">{t(POINT_LABELS[point.kind])}</p>
-                  <p class="card__meta">
-                    {point.ghat} · {point.distance}
-                  </p>
-                  <SourceStamp meta={point} />
-                </li>
-              ))}
-            </ul>
-          )}
+          render={(points) =>
+            points.length === 0 && livePoints.length > 0 ? null : (
+              <ul class="card-list card-list--flush">
+                {points.map((point) => (
+                  <li key={point.id} class="card">
+                    <p class="card__title">{t(POINT_LABELS[point.kind])}</p>
+                    <p class="card__meta">
+                      {point.ghat} · {point.distance}
+                    </p>
+                    <SourceStamp meta={point} />
+                  </li>
+                ))}
+              </ul>
+            )
+          }
         />
       </section>
       <p class="disclaimer">

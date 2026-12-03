@@ -1,11 +1,13 @@
 import { useSignal } from '@preact/signals';
-import { Bi } from '../../shared/ui/Bi';
+import { useEffect } from 'preact/hooks';
 import { hrefFor } from '../../app/router';
 import { useLiveCrowd, type LiveCrowd } from '../../shared/data/crowd';
 import type { District, Facility, GhatFixture } from '../../shared/data/fixtures';
+import { loadPlaces, type Place } from '../../shared/data/places';
 import { FLAGS } from '../../shared/flags/flags';
-import { osmSearchUrl } from '../../shared/data/sourceLinks';
 import { ghatsResource } from '../../shared/data/resources';
+import { mapFocus } from '../../shared/map/focusTarget';
+import { Icon } from '../../shared/ui/Icon';
 import {
   VolunteerDisclaimer,
   VolunteerStrip,
@@ -17,6 +19,8 @@ import { StarButton } from '../../shared/ui/StarButton';
 import { locale, t, type MessageKey } from '../../shared/i18n/i18n';
 import { ChipGroup, CrowdChip, type ChipOption } from '../../shared/ui/Chips';
 import { ScreenHeader } from '../../shared/ui/Layout';
+import { FlipList } from '../../shared/ui/motion/FlipList';
+import { GhatsHero } from './GhatsHero';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { SourceStamp } from '../../shared/ui/Status';
 
@@ -63,13 +67,31 @@ function localName(ghat: GhatFixture): string | null {
   return null;
 }
 
-function GhatCard({ ghat, live }: { readonly ghat: GhatFixture; readonly live: LiveCrowd | null }) {
+function matchPlace(ghat: GhatFixture, places: readonly Place[]): Place | undefined {
+  const byId = places.find((p) => p.id === ghat.id || p.id === `ghat-${ghat.id}`);
+  if (byId !== undefined) return byId;
+  const needle = ghat.name
+    .toLowerCase()
+    .replace(/\s+ghat$/i, '')
+    .trim();
+  return places.find((p) => p.category === 'ghat' && p.name.toLowerCase().includes(needle));
+}
+
+function GhatCard({
+  ghat,
+  live,
+  place,
+}: {
+  readonly ghat: GhatFixture;
+  readonly live: LiveCrowd | null;
+  readonly place: Place | undefined;
+}) {
   const local = localName(ghat);
   // A fresh staff report wins; otherwise the record's own level, which is "No data" for approved ghats.
   const crowd = live?.[ghat.id] ?? ghat.crowd;
   // Compact by default so four or five ghats fit on a screen; tap a card for facilities, source and directions.
   return (
-    <li>
+    <li data-flip-id={ghat.id}>
       <details class="card ghat-card">
         <summary class="ghat-card__summary">
           <span class="ghat-card__top">
@@ -105,20 +127,24 @@ function GhatCard({ ghat, live }: { readonly ghat: GhatFixture; readonly live: L
             </ul>
           )}
           <SourceStamp meta={ghat} />
-          {ghat.synthetic ? (
-            <a class="card__link" href={hrefFor('map')}>
-              <Bi k="action.directions" />
-            </a>
-          ) : (
-            <a
-              class="card__link"
-              href={osmSearchUrl(`${ghat.name}, ${ghat.town}, Andhra Pradesh`)}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <Bi k="action.directions" />
-            </a>
-          )}
+          <a
+            class="button button--secondary"
+            href={hrefFor('map')}
+            onClick={() => {
+              if (place !== undefined) {
+                mapFocus.value = {
+                  id: place.id,
+                  name: local ?? ghat.name,
+                  subtitle: `${t(DISTRICT_LABELS[ghat.district])} · ${ghat.town}`,
+                  lat: place.lat,
+                  lng: place.lng,
+                };
+              }
+            }}
+          >
+            <Icon name="map" size={18} />
+            <span>{t('stay.osm.viewMap')}</span>
+          </a>
         </div>
       </details>
     </li>
@@ -127,7 +153,17 @@ function GhatCard({ ghat, live }: { readonly ghat: GhatFixture; readonly live: L
 
 export default function GhatsScreen() {
   const filter = useSignal<Filter>('all');
+  const places = useSignal<readonly Place[]>([]);
   const live = useLiveCrowd();
+  useEffect(() => {
+    let active = true;
+    void loadPlaces().then((list) => {
+      if (active) places.value = list;
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   return (
     <>
       <ScreenHeader titleKey="module.ghats.title" subtitleKey="module.ghats.subtitle" />
@@ -144,32 +180,49 @@ export default function GhatsScreen() {
         resource={ghatsResource}
         render={(items) => {
           if (items.length === 0) return <p class="note">{t('state.empty')}</p>;
-          const visible = favouritesFirst(
-            filterGhats(items, filter.value, [...favourites.value]),
-            favourites.value,
-          );
-          // Samples say they are samples; approved data says what the source does not cover.
-          const note = items.some((item) => item.synthetic) ? 'ghats.note' : 'ghats.noteVerified';
           return (
             <>
-              {visible.length === 0 ? (
-                <p class="note">{t('state.empty')}</p>
-              ) : (
-                <ul class="card-list">
-                  {visible.map((ghat) => (
-                    <GhatCard key={ghat.id} ghat={ghat} live={live} />
-                  ))}
-                </ul>
-              )}
-              <p class="note">{t(note)}</p>
-              <p class="note">
-                {t('crowd.estimate')} {t('ghats.snanamPending')}
-              </p>
-              <p class="note">{t('ghats.photoNote')}</p>
-              {items.some((item) => item.nameTe !== null || item.nameHi !== null) ? (
-                <p class="note">{t('ghats.namesUnverified')}</p>
-              ) : null}
-              {FLAGS.partners ? <VolunteerDisclaimer /> : null}
+              <GhatsHero ghats={items} />
+              {(() => {
+                const visible = favouritesFirst(
+                  filterGhats(items, filter.value, [...favourites.value]),
+                  favourites.value,
+                );
+                // Samples say they are samples; approved data says what the source does not cover.
+                const note = items.some((item) => item.synthetic)
+                  ? 'ghats.note'
+                  : 'ghats.noteVerified';
+                return (
+                  <>
+                    {visible.length === 0 ? (
+                      <p class="note">{t('state.empty')}</p>
+                    ) : (
+                      <FlipList
+                        key={filter.value}
+                        orderKey={visible.map((ghat) => ghat.id).join(',')}
+                      >
+                        {visible.map((ghat) => (
+                          <GhatCard
+                            key={ghat.id}
+                            ghat={ghat}
+                            live={live}
+                            place={matchPlace(ghat, places.value)}
+                          />
+                        ))}
+                      </FlipList>
+                    )}
+                    <p class="note">{t(note)}</p>
+                    <p class="note">
+                      {t('crowd.estimate')} {t('ghats.snanamPending')}
+                    </p>
+                    <p class="note">{t('ghats.photoNote')}</p>
+                    {items.some((item) => item.nameTe !== null || item.nameHi !== null) ? (
+                      <p class="note">{t('ghats.namesUnverified')}</p>
+                    ) : null}
+                    {FLAGS.partners ? <VolunteerDisclaimer /> : null}
+                  </>
+                );
+              })()}
             </>
           );
         }}

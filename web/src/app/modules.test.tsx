@@ -4,9 +4,15 @@ import ConditionsScreen from '../features/conditions/Screen';
 import GhatsScreen, { filterGhats } from '../features/ghats/Screen';
 import StayScreen, { rankStays } from '../features/stay/Screen';
 import TravelScreen, { filterTravel } from '../features/travel/Screen';
-import UpdatesScreen, { filterUpdates } from '../features/updates/Screen';
+import UpdatesScreen, { Culture, filterUpdates } from '../features/updates/Screen';
+import { alertsResource } from '../shared/data/alerts';
 import { crowdLiveResource } from '../shared/data/crowd';
+import { cultureResources } from '../shared/data/culture';
 import { GHATS, STAYS, TRAVEL, UPDATES } from '../shared/data/fixtures';
+import { riverResource } from '../shared/data/river';
+import { staysLiveResource } from '../shared/data/stays';
+import { travelLiveResource } from '../shared/data/travel';
+import { weatherResource } from '../shared/data/weather';
 import {
   crowdResource,
   ghatsResource,
@@ -162,5 +168,178 @@ describe('public module screens', () => {
     await load();
     const html = render(<ConditionsScreen />);
     expect(html.match(new RegExp(t('crowd.noData'), 'g'))?.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('shows live weather tile and SACHET alerts on Conditions when ready', async () => {
+    await setLocale('en');
+    await load();
+    weatherResource.state.value = {
+      status: 'ready',
+      data: {
+        updatedAt: '2026-11-30T10:00:00.000Z',
+        tempC: 31,
+        humidity: 70,
+        windKmh: 9,
+        condition: 'rain',
+        rainMm: 1.2,
+      },
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    alertsResource.state.value = {
+      status: 'ready',
+      data: [
+        {
+          id: 'al-cond',
+          title: 'Heavy rain alert in East Godavari',
+          source: 'Andhra Pradesh SDMA (NDMA SACHET)',
+          url: 'https://sachet.ndma.gov.in/cap/al-cond.xml',
+          issuedAt: '2026-11-30T10:00:00.000Z',
+        },
+      ],
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    try {
+      const html = render(<ConditionsScreen />);
+      expect(html).toContain('31°C');
+      expect(html).toContain('wglyph--rain');
+      expect(html).toContain('rwave--noData');
+      expect(html).toContain('Heavy rain alert in East Godavari');
+      expect(html).not.toContain(t('conditions.noneVerified'));
+      expect(accessibilityIssues(html)).toEqual([]);
+    } finally {
+      weatherResource.state.value = { status: 'loading' };
+      alertsResource.state.value = { status: 'loading' };
+    }
+  });
+
+  it('shows the official river gauge on the Conditions river tile when ready', async () => {
+    await setLocale('en');
+    await load();
+    riverResource.state.value = {
+      status: 'ready',
+      data: [
+        {
+          id: 'rajahmundry',
+          name: 'Rajahmundry (Godavari)',
+          levelM: 18.2,
+          warningM: 17.5,
+          dangerM: 19.5,
+          trend: 'rising',
+          observedAt: '2026-12-03T03:00:00.000Z',
+          status: 'moderate',
+        },
+      ],
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    try {
+      const html = render(<ConditionsScreen />);
+      expect(html).toContain('Rajahmundry (Godavari): 18.2 m');
+      expect(html).toContain(t('pv.river.rising'));
+      expect(html).toContain('rwave--moderate');
+      expect(html).toContain(t('conditions.riverGaugeNote'));
+      expect(accessibilityIssues(html)).toEqual([]);
+    } finally {
+      riverResource.state.value = { status: 'loading' };
+    }
+  });
+
+  it('shows live OpenStreetMap stays on StayScreen when ready', async () => {
+    await setLocale('en');
+    await load();
+    staysLiveResource.state.value = {
+      status: 'ready',
+      data: [
+        {
+          id: 'osm-node-1',
+          name: 'River Bay Resort',
+          kind: 'hotel',
+          distanceKm: 0.4,
+          lat: 17.01,
+          lng: 81.77,
+          area: 'Beach Road',
+          source: 'OpenStreetMap (ODbL)',
+          mapUrl:
+            'https://www.openstreetmap.org/?mlat=17.01000&mlon=81.77000#map=16/17.01000/81.77000',
+        },
+      ],
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    try {
+      const html = render(<StayScreen />);
+      expect(html).toContain(t('stay.osm.heading'));
+      expect(html).toContain('River Bay Resort');
+      expect(html).toContain('0.4 km');
+      expect(html).toContain('href="#/map"');
+      expect(html).toContain('OpenStreetMap (ODbL)');
+      expect(accessibilityIssues(html)).toEqual([]);
+    } finally {
+      staysLiveResource.state.value = { status: 'loading' };
+    }
+  });
+
+  it('shows live OpenStreetMap transit hubs on TravelScreen with in-app map links', async () => {
+    await setLocale('en');
+    await load();
+    travelLiveResource.state.value = {
+      status: 'ready',
+      data: [
+        {
+          id: 'transit-node-1',
+          name: 'Rajahmundry',
+          mode: 'train',
+          code: 'RJY',
+          distanceKm: 3.2,
+          lat: 16.98404,
+          lng: 81.78396,
+          source: 'OpenStreetMap (ODbL)',
+        },
+      ],
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    try {
+      const html = render(<TravelScreen />);
+      expect(html).toContain(t('travel.hubs.heading'));
+      expect(html).toContain('Rajahmundry');
+      expect(html).toContain('RJY');
+      expect(html).toContain('3.2 km');
+      expect(html).toContain('href="#/map"');
+      expect(accessibilityIssues(html)).toEqual([]);
+    } finally {
+      travelLiveResource.state.value = { status: 'loading' };
+    }
+  });
+
+  it('shows live Wikipedia culture cards in Culture when ready', async () => {
+    await setLocale('en');
+    cultureResources.en.state.value = {
+      status: 'ready',
+      data: [
+        {
+          id: 'en-pushkaram',
+          lang: 'en',
+          title: 'Godavari Pushkaram',
+          description: 'Festival on the Godavari',
+          extract: 'Held once every 12 years.',
+          source: 'Wikipedia (CC BY-SA 4.0)',
+          url: 'https://en.wikipedia.org/wiki/Godavari_Pushkaram',
+        },
+      ],
+      fetchedAt: Date.now(),
+      refreshFailed: false,
+    };
+    try {
+      const html = render(<Culture />);
+      expect(html).toContain(t('culture.wiki.heading'));
+      expect(html).toContain('Godavari Pushkaram');
+      expect(html).toContain('Wikipedia (CC BY-SA 4.0)');
+      expect(accessibilityIssues(html)).toEqual([]);
+    } finally {
+      cultureResources.en.state.value = { status: 'loading' };
+    }
   });
 });

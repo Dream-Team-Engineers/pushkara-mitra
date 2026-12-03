@@ -39,6 +39,7 @@ import {
   type LocationFailure,
 } from '../../shared/location/deviceLocation';
 import { Bi } from '../../shared/ui/Bi';
+import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
 import { PrototypeBanner, ScreenHeader } from '../../shared/ui/Layout';
 import { Spinner } from '../../shared/ui/Status';
@@ -565,6 +566,7 @@ export default function MapScreen() {
   }, []);
 
   const position = deviceLocation.value.status === 'on' ? deviceLocation.value.position : null;
+  const focused = mapFocus.value;
   const LiveMap = live.value;
   const visible =
     filter.value === 'all'
@@ -606,6 +608,7 @@ export default function MapScreen() {
                 outside.value = value;
               }}
               people={people}
+              focus={focused}
             />
             {places.value.length > 0 ? (
               <CategoryChips
@@ -619,6 +622,24 @@ export default function MapScreen() {
             ) : null}
             {FLAGS.geolocation ? <LocateFab /> : null}
           </div>
+          {focused === null ? null : (
+            <section class="card map-sheet" aria-label={focused.name}>
+              <div class="weather__top">
+                <h2 class="card__title">{focused.name}</h2>
+                <button
+                  type="button"
+                  class="icon-button"
+                  aria-label={t('more.close')}
+                  onClick={() => {
+                    mapFocus.value = null;
+                  }}
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+              <p class="card__meta">{focused.subtitle}</p>
+            </section>
+          )}
           {places.value.length > 0 ? (
             <MapSheet
               places={visible}
