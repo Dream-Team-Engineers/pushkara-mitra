@@ -22,6 +22,15 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
 
+## Staging: off-switches for help points and culture — 2026-12-03 IST
+
+- **Who:** owner chose "Commit and push" in chat; Claude Code (agent) pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
+- **Source and environment:** commit `d8fabad`, staging (run 47158727221). App Worker version `1e355ba5-a101-438f-a9ec-43c16c36a7e7`, previous `50d03500-233b-4c4d-9efc-2fb13c0b9a46`. **Production not changed.**
+- **What changed:** `/api/public/help-points` and `/api/public/culture` are off unless `FLAG_HELP_POINTS` / `FLAG_CULTURE` are `enabled` (on for staging only, OQ-054).
+- **Checks (actual output):** `npm run gate` (1354 passed, 24 skipped; 175 routing cases). All five workflows succeeded; `/healthz`, stays, travel, help-points and culture 200 on staging.
+- **Before a production release:** call 1800-425-3077, phone check of Home, Emergency, Group, Ghats, Stay and Travel, and the owner approval. The help points list is still wrong and stays off.
+- **Rollback:** `npx wrangler rollback 50d03500-233b-4c4d-9efc-2fb13c0b9a46 --env staging` (not rehearsed).
+
 ## Staging: helplines from the district page — 2026-12-03 IST
 
 - **Who:** owner chose "Yes, record and push" in chat; Claude Code (agent) pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
