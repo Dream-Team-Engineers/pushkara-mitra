@@ -393,11 +393,11 @@ const HELPLINES_ENTRY: ContentEntry = {
   },
   review: {
     status: 'approved',
-    reviewer: 'gkmraju',
-    reviewedRevision: '92a74c4',
-    reviewedOn: '2026-11-15',
+    reviewer: 'amruthamudunuru39',
+    reviewedRevision: 'e57ec60',
+    reviewedOn: '2026-12-03',
     scope:
-      'Approved by the owner on 2026-11-15 against the sources named in each item. Emergency 112 and child 1098 cite official pages; every other number was supplied by the owner and is shown as unverified. The two provisional Pushkaralu control-room numbers were removed as directed by the owner on 2026-11-21; the owner re-confirmed the remaining items the same day. The owner will recheck all numbers on the last day before the event.',
+      'Owner approved in chat on 2026-12-03: police 100, fire 101, medical 108 and the Collectorate control room 1800-425-3077 as listed on https://eastgodavari.ap.gov.in/helpline/, compared with that page by Claude Code (agent). No number was test-called and no person other than the agent compared them. 1100 is not added. Other items are unchanged from the approval of 2026-11-15 (reviewer gkmraju, revision 92a74c4). The owner will recheck all numbers on the last day before the event.',
   },
 };
 
