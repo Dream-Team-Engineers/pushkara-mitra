@@ -4974,3 +4974,510 @@ a.qcard:hover {
   width: 1rem;
   height: 1rem;
 }
+
+/* ---- Live API UI & zero-dep motion (weather card, SACHET alerts, river wave) ---- */
+.weather__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.weather__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.weather__hero {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.weather__temp,
+.tile__val {
+  color: var(--primary);
+  font-size: var(--text-screen-title);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather__cond {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.weather__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.weather__pill {
+  padding: 2px var(--space-2);
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-radius: 999px;
+  font-size: var(--text-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather[data-weather-live='true'] {
+  border-color: var(--primary);
+}
+
+.wglyph {
+  flex: none;
+  color: var(--primary);
+}
+
+.wglyph__sun {
+  transform-origin: 16px 16px;
+  animation: w-spin 22s linear infinite;
+}
+
+.wglyph__cloud {
+  animation: w-drift 5s ease-in-out infinite;
+}
+
+.wglyph__drop {
+  animation: w-drop 1.4s linear infinite;
+}
+
+.wglyph__bolt {
+  color: var(--accent-text);
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+
+.alert-banner {
+  margin: var(--space-2) var(--space-3) 0;
+  padding: var(--space-3);
+  background: var(--danger-soft);
+  color: var(--text);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-card);
+}
+
+.alert-banner--flush {
+  margin: var(--space-2) 0;
+}
+
+.alert-banner__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.alert-banner__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--danger);
+}
+
+.alert-banner__badge::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--danger);
+  border-radius: 50%;
+  content: '';
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+
+.alert-banner__title {
+  font-size: var(--text-body);
+  color: var(--danger);
+}
+
+.alert-banner__toggle {
+  min-height: var(--target-min);
+  padding: 0 var(--space-3);
+  background: var(--surface);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.alert-banner__item {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.alert-banner__text {
+  font-weight: 600;
+}
+
+.alert-banner__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
+.alert-banner__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.alert-banner__note {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
+.tile__live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.tile__sub {
+  color: var(--text-muted);
+  font-size: var(--text-caption);
+}
+
+.rwave {
+  display: block;
+  width: 100%;
+  height: 1.5rem;
+  margin-top: var(--space-2);
+  border-radius: 8px;
+  background: var(--primary-soft);
+  overflow: hidden;
+}
+
+.rwave__crest {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  opacity: 0.32;
+  animation: rwave-flow 5s linear infinite;
+}
+
+.rwave--noData {
+  color: var(--line-strong);
+}
+
+.rwave--noData .rwave__crest {
+  fill: none;
+  animation: none;
+}
+
+.rwave--low {
+  color: #2e8b57;
+}
+
+.rwave--moderate {
+  color: #b8740a;
+}
+
+.rwave--high {
+  color: var(--danger);
+}
+
+a.qcard:active,
+.choice:active {
+  transform: scale(0.97);
+}
+
+@keyframes w-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes w-drift {
+  50% {
+    transform: translateX(2.5px);
+  }
+}
+
+@keyframes w-drop {
+  0% {
+    transform: translateY(-2px);
+    opacity: 0.2;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(3px);
+    opacity: 0.2;
+  }
+}
+
+@keyframes rwave-flow {
+  to {
+    transform: translateX(-48px);
+  }
+}
+
+[data-theme='outdoor'] .wglyph__sun,
+[data-theme='outdoor'] .wglyph__cloud,
+[data-theme='outdoor'] .wglyph__drop,
+[data-theme='outdoor'] .wglyph__bolt,
+[data-theme='outdoor'] .rwave__crest,
+[data-theme='outdoor'] .alert-banner__badge::before {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wglyph__sun,
+  .wglyph__cloud,
+  .wglyph__drop,
+  .wglyph__bolt,
+  .rwave__crest,
+  .alert-banner__badge::before {
+    animation: none;
+  }
+  a.qcard:active,
+  .choice:active {
+    transform: none;
+  }
+}
+
+.tile__gauges {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+}
+
+.tile__gauge .rwave {
+  width: 100%;
+  height: 1.25rem;
+}
+
+/* ---- Redesigned My Group hero, reunion radar & Godavari photo guide ---- */
+.group-hero {
+  position: relative;
+  overflow: hidden;
+  margin: 0 var(--space-3) var(--space-3);
+  border-radius: var(--radius-feature);
+  background: var(--header-bg);
+  color: var(--header-text);
+}
+
+.group-hero__bg,
+.group-hero__shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.group-hero__bg {
+  object-fit: cover;
+  opacity: 0.42;
+}
+
+.group-hero__shade {
+  background: linear-gradient(135deg, var(--header-bg) 15%, rgb(15 110 110 / 0.55));
+}
+
+.group-hero__content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.group-hero--compact .group-hero__content {
+  padding: var(--space-3) var(--space-4);
+}
+
+.group-hero__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.group-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--header-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.group-hero__title {
+  margin-top: var(--space-1);
+  font-size: var(--text-screen-title);
+  line-height: 1.25;
+}
+
+.group-hero__sub {
+  margin-top: var(--space-1);
+  color: var(--header-text-muted);
+  font-size: var(--text-caption);
+}
+
+.group-hero__stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.group-hero__avatars {
+  display: inline-flex;
+}
+
+.group-hero__avatars .member-row__avatar {
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 2px solid var(--header-bg);
+  font-size: 0.75rem;
+}
+
+.group-hero__avatars .member-row__avatar + .member-row__avatar {
+  margin-inline-start: -0.45rem;
+}
+
+.group-hero__pill {
+  padding: 2px var(--space-2);
+  background: rgb(255 255 255 / 0.16);
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 999px;
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.group-radar {
+  flex: none;
+  width: 5.25rem;
+  height: 5.25rem;
+}
+
+/* The Ghats hero river wave sits beside the copy like the group radar, not full width. */
+.group-hero .rwave {
+  flex: none;
+  align-self: center;
+  width: 6.5rem;
+  margin-top: 0;
+  opacity: 0.9;
+}
+
+/* Phones: drop the wave, the copy and stat pills need the full width. */
+@media (max-width: 26rem) {
+  .group-hero .rwave,
+  .group-hero .group-radar {
+    display: none;
+  }
+  .group-hero__content {
+    padding: var(--space-3);
+  }
+  .group-hero__title {
+    font-size: var(--text-body);
+  }
+}
+
+.group-radar__ring {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.45);
+  stroke-width: 1.5;
+  animation: live-pulse 2.4s ease-in-out infinite;
+}
+
+.group-radar__ring--2 {
+  animation-delay: 0.6s;
+}
+
+.group-radar__ring--3 {
+  animation-delay: 1.2s;
+}
+
+.group-radar__dot {
+  animation: home-float 3.4s ease-in-out infinite;
+}
+
+.group-radar__dot--b {
+  animation-delay: 0.8s;
+}
+
+.group-radar__dot--c {
+  animation-delay: 1.6s;
+}
+
+.group-steps {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+}
+
+.group-step {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-2);
+}
+
+.group-step__media {
+  position: relative;
+  flex: none;
+  width: 5.5rem;
+  height: 4.5rem;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.group-step__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.group-step__icon {
+  position: absolute;
+  inset-inline-end: 0.35rem;
+  inset-block-end: 0.35rem;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  background: var(--surface);
+  color: var(--primary);
+  border-radius: 50%;
+}
+
+.group-step__body {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-theme='outdoor'] .group-hero__bg,
+[data-theme='outdoor'] .group-hero__shade {
+  display: none;
+}
+
+[data-theme='outdoor'] .group-radar__ring,
+[data-theme='outdoor'] .group-radar__dot {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .group-radar__ring,
+  .group-radar__dot {
+    animation: none;
+  }
+}

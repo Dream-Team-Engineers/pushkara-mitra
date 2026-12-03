@@ -1,5 +1,6 @@
 import { t, type MessageKey } from '../i18n/i18n';
 import { Bi } from './Bi';
+import { animateEl } from './motion/motion';
 
 export interface ChipOption<V extends string> {
   readonly value: V;
@@ -27,7 +28,12 @@ export function ChipGroup<V extends string>({
           type="button"
           class="choice"
           aria-pressed={selected === option.value}
-          onClick={() => {
+          onClick={(event) => {
+            animateEl(
+              event.currentTarget,
+              [{ transform: 'scale(0.94)' }, { transform: 'scale(1)' }],
+              { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+            );
             onSelect(option.value);
           }}
         >
