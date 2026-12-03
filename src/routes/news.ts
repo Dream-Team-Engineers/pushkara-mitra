@@ -41,9 +41,12 @@ const MAX_LINK = 2000;
 /** Only items that mention the festival are kept (tag feeds and regional feeds carry other stories). */
 const TOPIC = /pushkar/i;
 
+const MAX_SUMMARY = 240;
+
 export interface NewsItem {
   readonly id: string;
   readonly title: string;
+  readonly summary?: string | null;
   readonly source: string;
   readonly url: string;
   /** ISO 8601 UTC. */
@@ -90,10 +93,16 @@ export function parseNewsFeed(xml: string, publisher: string): readonly NewsItem
     // A cut link is a broken link, so links are never truncated, only dropped when absurd.
     if (Number.isNaN(time) || !link.startsWith('https://') || link.length > MAX_LINK) continue;
     if (title.length === 0 || title.length > 200) continue;
-    if (!TOPIC.test(`${title} ${tag(block, 'description') ?? ''} ${link}`)) continue;
+    const rawSummary = tag(block, 'description');
+    if (!TOPIC.test(`${title} ${rawSummary ?? ''} ${link}`)) continue;
+    const summary =
+      rawSummary !== null && rawSummary !== '' && rawSummary !== title
+        ? rawSummary.slice(0, MAX_SUMMARY)
+        : null;
     items.push({
       id: `n${String(time)}-${String(link.length)}-${String(items.length)}`,
       title,
+      ...(summary === null ? {} : { summary }),
       source: publisher,
       url: link,
       publishedAt: new Date(time).toISOString(),

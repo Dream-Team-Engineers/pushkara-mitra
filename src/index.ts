@@ -2,9 +2,23 @@ import { d1Repository, type Repository } from './db/repository';
 import { GroupLocation } from './durable-objects/GroupLocation';
 import { memoryStore } from './http/edgeCache';
 import { handlePublicAlerts, PUBLIC_ALERTS_PATH, type Alert } from './routes/alerts';
+import {
+  handlePublicCulture,
+  PUBLIC_CULTURE_PATH,
+  type CultureArticle,
+  type CultureLocale,
+} from './routes/culture';
 import { AUTH_PREFIX, handleAuth } from './routes/googleAuth';
+import {
+  handlePublicHelpPoints,
+  PUBLIC_HELP_POINTS_PATH,
+  type LiveHelpPoint,
+} from './routes/helpPoints';
 import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
 import { handlePublicNews, PUBLIC_NEWS_PATH, type NewsItem } from './routes/news';
+import { handlePublicRiver, PUBLIC_RIVER_PATH, type RiverReading } from './routes/river';
+import { handlePublicStays, PUBLIC_STAYS_PATH, type LiveStay } from './routes/stays';
+import { handlePublicTravel, PUBLIC_TRAVEL_PATH, type TransitHub } from './routes/travel';
 import { handlePublicWeather, PUBLIC_WEATHER_PATH, type Weather } from './routes/weather';
 import { handlePublicContent, PUBLIC_CONTENT_PREFIX } from './routes/publicContent';
 import { handlePublicInformation, PUBLIC_INFORMATION_PATH } from './routes/publicInformation';
@@ -18,6 +32,18 @@ export { GroupLocation };
 const weatherStore = memoryStore<Weather>();
 const newsStore = memoryStore<readonly NewsItem[]>();
 const alertStore = memoryStore<readonly Alert[]>();
+const staysStore = memoryStore<readonly LiveStay[]>();
+const travelStore = memoryStore<readonly TransitHub[]>();
+const helpPointsStore = memoryStore<readonly LiveHelpPoint[]>();
+const riverStore = memoryStore<readonly RiverReading[]>();
+const cultureStores: Record<
+  CultureLocale,
+  ReturnType<typeof memoryStore<readonly CultureArticle[]>>
+> = {
+  en: memoryStore<readonly CultureArticle[]>(),
+  te: memoryStore<readonly CultureArticle[]>(),
+  hi: memoryStore<readonly CultureArticle[]>(),
+};
 
 export interface Env {
   ASSETS?: Fetcher;
@@ -55,6 +81,10 @@ export interface Env {
   WEATHER_USER_AGENT?: string;
   /** NDMA SACHET warnings (OQ-051): on only when exactly `enabled`. No screen reads them yet. */
   FLAG_ALERTS?: string;
+  /** Official river gauge readings (OQ-053): on only when exactly `enabled` and the feed address below is set. */
+  FLAG_RIVER?: string;
+  /** https address of the JSON feed of Rajahmundry and Dowleswaram gauge readings, chosen by the owner. */
+  RIVER_FEED_URL?: string;
   /** Worker secret: the bearer token that may report crowd levels. Without it the ingest route answers 503. */
   CROWD_INGEST_TOKEN?: string;
 }
@@ -169,6 +199,26 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   if (pathname === PUBLIC_NEWS_PATH) {
     return handlePublicNews(new URL(request.url), undefined, undefined, newsStore);
+  }
+
+  if (pathname === PUBLIC_RIVER_PATH) {
+    return handlePublicRiver(new URL(request.url), env, undefined, riverStore);
+  }
+
+  if (pathname === PUBLIC_CULTURE_PATH) {
+    return handlePublicCulture(new URL(request.url), undefined, cultureStores);
+  }
+
+  if (pathname === PUBLIC_STAYS_PATH) {
+    return handlePublicStays(new URL(request.url), undefined, staysStore);
+  }
+
+  if (pathname === PUBLIC_TRAVEL_PATH) {
+    return handlePublicTravel(new URL(request.url), undefined, travelStore);
+  }
+
+  if (pathname === PUBLIC_HELP_POINTS_PATH) {
+    return handlePublicHelpPoints(new URL(request.url), undefined, helpPointsStore);
   }
 
   if (pathname.startsWith(PUBLIC_CONTENT_PREFIX)) {

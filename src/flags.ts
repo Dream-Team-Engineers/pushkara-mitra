@@ -17,7 +17,8 @@ export type KillSwitch =
   | 'partners'
   | 'partner-push'
   | 'weather'
-  | 'alerts';
+  | 'alerts'
+  | 'river';
 
 export interface FlagProvider {
   isEnabled(flag: KillSwitch): boolean;
@@ -39,6 +40,7 @@ export const FLAG_VARIABLES: Readonly<Record<KillSwitch, string>> = {
   'partner-push': 'FLAG_PARTNER_PUSH',
   weather: 'FLAG_WEATHER',
   alerts: 'FLAG_ALERTS',
+  river: 'FLAG_RIVER',
 };
 
 /** Fails closed: every risky feature is off. */
