@@ -194,3 +194,26 @@ describe('item shapes', () => {
     expect(isPublishedDataset({ ...good, items: [] }, 'ghats')).toBe(false);
   });
 });
+
+describe('helplines from the district page', () => {
+  const lines = () => approvedDataset('helplines')?.items ?? [];
+
+  it.each([
+    ['police-100', '100'],
+    ['fire-101', '101'],
+    ['medical-108', '108'],
+    ['collectorate-control', '1800-425-3077'],
+  ])('cites the page for %s', (id, number) => {
+    expect(lines().find((line) => line['id'] === id)).toMatchObject({
+      number,
+      status: 'verified',
+      sourceUrl: 'https://eastgodavari.ap.gov.in/helpline/',
+    });
+  });
+
+  it('keeps numbers the page does not list as unverified', () => {
+    for (const id of ['ambulance-102', 'disaster-108', 'women-181']) {
+      expect(lines().find((line) => line['id'] === id)?.['status']).toBe('unverified');
+    }
+  });
+});

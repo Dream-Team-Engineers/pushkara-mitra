@@ -320,6 +320,10 @@ const GHATS_ENTRY: ContentEntry = {
  * provisional Pushkaralu control-room numbers were removed by the owner on 2026-11-21 (they looked
  * like placeholders); add them back only from an official district page. The owner will recheck
  * every number on the last day before the event.
+ *
+ * 2026-12-03: 100, 101, 108 (medical) and the Collectorate control room are as listed on the East
+ * Godavari district "Helpline" page. The page's State Call Centre (1100) is not added: no helpline
+ * kind fits it, and a new kind would make installed older apps reject the whole list.
  */
 const HELPLINES_CANDIDATE = {
   updatedAt: '2026-11-15T10:00:00+05:30',
@@ -341,10 +345,21 @@ const ownerLine = (id: string, kind: string, number: string) => ({
   sourceUrl: null,
 });
 
+const districtLine = (id: string, kind: string, number: string) => ({
+  updatedAt: '2026-12-03T18:40:00+05:30',
+  status: 'verified',
+  synthetic: false,
+  id,
+  kind,
+  number,
+  source: 'East Godavari District, Govt. of Andhra Pradesh: Helpline',
+  sourceUrl: 'https://eastgodavari.ap.gov.in/helpline/',
+});
+
 const HELPLINES_ENTRY: ContentEntry = {
   dataset: {
     kind: 'helplines',
-    revision: 'helplines-1',
+    revision: 'helplines-2',
     items: [
       {
         ...HELPLINES_CANDIDATE,
@@ -363,10 +378,11 @@ const HELPLINES_ENTRY: ContentEntry = {
         source: 'Ministry of Women and Child Development: Child Helpline 1098',
         sourceUrl: 'https://www.spniwcd.wcd.gov.in/child-helpline',
       },
-      ownerLine('police-100', 'police', '100'),
-      ownerLine('fire-101', 'fire', '101'),
+      districtLine('police-100', 'police', '100'),
+      districtLine('fire-101', 'fire', '101'),
       ownerLine('ambulance-102', 'ambulance', '102'),
-      ownerLine('medical-108', 'medical', '108'),
+      districtLine('medical-108', 'medical', '108'),
+      districtLine('collectorate-control', 'localControl', '1800-425-3077'),
       ownerLine('road-1073', 'road', '1073'),
       ownerLine('disaster-108', 'disaster', '108'),
       ownerLine('ndrf-delhi', 'ndrf', '011-24363260'),
