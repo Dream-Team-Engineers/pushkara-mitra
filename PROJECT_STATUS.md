@@ -22,6 +22,15 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
 
+## Staging: helplines from the district page — 2026-12-03 IST
+
+- **Who:** owner chose "Yes, record and push" in chat; Claude Code (agent) pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
+- **Source and environment:** commits `e57ec60`, `97ab8c9`, staging (run 47154667957). App Worker version `c80d47dd-5186-4a38-98f8-95058dddf304`, previous `ddc2c530-1552-483a-9d53-3764691f8b3f`. **Production not changed** (still serves `helplines-1`).
+- **What changed:** 100, 101 and 108 cite the East Godavari district Helpline page; 1800-425-3077 added as the Rajamahendravaram control room; 1100 not added.
+- **Checks (actual output):** `npm run gate` (1352 passed, 24 skipped; 175 routing cases); one earlier run failed on a 15 s timeout in `pr-checklist.test.ts` and passed on rerun. All five workflows succeeded; `/healthz` 200; staging serves `helplines-2`.
+- **Not verified:** no number was called; the district copyright policy position needs counsel.
+- **Rollback:** `npx wrangler rollback ddc2c530-1552-483a-9d53-3764691f8b3f --env staging` (not rehearsed).
+
 ## Staging: Stay and Travel list fixes and off-switches — 2026-12-03 IST
 
 - **Who:** owner chose "Commit and push" in chat; Claude Code (agent) pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
