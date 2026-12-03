@@ -22,6 +22,16 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
 
+## Staging: Stay and Travel list fixes and off-switches — 2026-12-03 IST
+
+- **Who:** owner chose "Commit and push" in chat; Claude Code (agent) pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
+- **Source and environment:** commit `213ea3c`, staging, by the `Deploy staging` workflow (run 47072029067). App Worker version `d5a0e2d4-9ced-463c-8ae8-7f98a85e6b0a`, previous `5537ac09-12d4-4d4b-9b13-a19afb4222cc`. Admin Worker version `1fb03aee-fb98-420f-9ef3-1de2e18984b1`, previous `7686931e-c766-4189-8003-b94629a6614d`. **Production not changed.**
+- **What changed:** officials' guest and rest houses are no longer listed; guest houses have their own kind; `FLAG_STAYS` and `FLAG_TRAVEL` off-switches (on for staging only, OQ-054).
+- **Checks (actual output):** `npm run gate` before commit (1347 passed, 24 skipped; 175 routing cases). On the commit, `Deploy staging`, `CI`, `Security`, `Supply chain` and `Scorecard` succeeded. After deploy: `/healthz` 200, stays 200 with 10 entries (17 before), travel 200 with 19; production stays and travel 404.
+- **Not verified:** the staging screens, whether each listed place takes pilgrims, a phone, native review of the new te/hi label.
+- **Noted:** GitHub reported 5 Dependabot alerts on `main` (4 high, 1 moderate) at push time; not examined.
+- **Rollback:** `npx wrangler rollback 5537ac09-12d4-4d4b-9b13-a19afb4222cc --env staging` (not rehearsed).
+
 ## Staging: group sharing agreement and owner handover — 2026-12-01 IST
 
 - **Who:** owner chose "Push to main" in chat; Claude Code (agent) pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
