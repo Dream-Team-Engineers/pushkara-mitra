@@ -7,6 +7,7 @@ import {
   type LiveStay,
   type StaysFetcher,
 } from '../../src/routes/stays';
+import worker from '../../src/index';
 
 const NOW = Date.parse('2026-12-03T10:00:00Z');
 const OVERPASS_REPLY = {
@@ -60,6 +61,57 @@ describe('parseOverpassStays', () => {
     expect(stays[1]?.area).toBe('Beach Road');
     expect(stays[0]?.mapUrl).toMatch(/^https:\/\/www\.openstreetmap\.org\/\?mlat=/);
     expect(distanceFromGhatKm(17.0084, 81.76695)).toBe(0);
+  });
+});
+
+describe('lodging kept for officials', () => {
+  const named = (name: string, tags: Record<string, string> = {}) =>
+    parseOverpassStays({
+      elements: [
+        {
+          type: 'node',
+          id: 9,
+          lat: 17.009,
+          lon: 81.768,
+          tags: { name, tourism: 'guest_house', ...tags },
+        },
+      ],
+    });
+
+  it.each([
+    'Railway Guest House (chitrangi Palace)',
+    "District Collector's, Guest House",
+    'Police Guest House',
+    'Panchayti Guest House',
+    'R & B Guest House',
+    'South Central Railway Officers Rest House',
+    'Ttd-endoment Camp House',
+    'Circuit House',
+  ])('leaves out %s', (name) => {
+    expect(named(name)).toEqual([]);
+  });
+
+  it('leaves out places mapped as private', () => {
+    expect(named('Quiet Rooms', { access: 'private' })).toEqual([]);
+  });
+
+  it('calls an ordinary guest house a guest house, not a dharmashala', () => {
+    expect(named('siri guest house')[0]?.kind).toBe('guesthouse');
+    expect(named('Railway Station View Lodge')[0]?.kind).toBe('guesthouse');
+  });
+});
+
+describe('off switches', () => {
+  it.each([
+    ['stays', 'FLAG_STAYS'],
+    ['travel', 'FLAG_TRAVEL'],
+  ])('answers 404 for %s unless %s is exactly enabled', async (path, variable) => {
+    const ask = (env: Record<string, string>, query = '') =>
+      worker.fetch(new Request(`https://pushkaramitra.app/api/public/${path}${query}`), env);
+    expect((await ask({})).status).toBe(404);
+    expect((await ask({ [variable]: 'true' })).status).toBe(404);
+    // Switched on, the route itself answers (a query is refused before anything is fetched).
+    expect((await ask({ [variable]: 'enabled' }, '?x=1')).status).toBe(400);
   });
 });
 

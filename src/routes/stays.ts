@@ -15,7 +15,7 @@ import { parseStrictQuery } from '../http/query';
  */
 export const PUBLIC_STAYS_PATH = '/api/public/stays';
 
-export type StayKind = 'hotel' | 'dharmashala' | 'govt';
+export type StayKind = 'hotel' | 'guesthouse' | 'dharmashala' | 'govt';
 
 export interface LiveStay {
   readonly id: string;
@@ -52,8 +52,17 @@ const MAX_ITEMS = 25;
 const MAX_NAME = 140;
 const MAX_AREA = 120;
 
-const GOVT_PATTERN =
-  /\b(aptdc|haritha|govt|government|railway|police|collector|panchayat|panchayti|r\s*&\s*b|circuit\s+house|rest\s+house)\b/i;
+/** State tourism lodging, which the public can book. */
+const GOVT_PATTERN = /\b(aptdc|haritha|tourism)\b/i;
+/**
+ * Lodging kept for officials (police, collector, railway, roads and similar guest or rest houses)
+ * is not listed: a pilgrim sent there would likely be turned away.
+ */
+const OFFICIAL_BODY =
+  /\b(police|collector['’]?s?|railway|r\s*&\s*b|panchay\w*|govt|government|endow?ment|officers?['’]?|irrigation|forest)\b/i;
+const OFFICIAL_FACILITY = /\b(guest\s*house|rest\s*house|camp\s+house|quarters|bungalow)\b/i;
+const ALWAYS_OFFICIAL = /\b(circuit\s+house|inspection\s+bungalow)\b/i;
+const RESTRICTED_ACCESS = new Set(['private', 'no', 'permit']);
 const DHARMASHALA_PATTERN =
   /\b(dharmashala|dharamshala|choultry|satram|chhatram|ashram|mutt|matham)\b/i;
 const EXCLUDE_PATTERN =
@@ -82,8 +91,16 @@ export function distanceFromGhatKm(lat: number, lon: number): number {
 
 function classifyStay(name: string, tourism: string): StayKind {
   if (GOVT_PATTERN.test(name)) return 'govt';
-  if (DHARMASHALA_PATTERN.test(name) || tourism === 'guest_house') return 'dharmashala';
-  return 'hotel';
+  if (DHARMASHALA_PATTERN.test(name)) return 'dharmashala';
+  return tourism === 'guest_house' ? 'guesthouse' : 'hotel';
+}
+
+function isOfficialOnly(name: string, access: string): boolean {
+  return (
+    RESTRICTED_ACCESS.has(access) ||
+    ALWAYS_OFFICIAL.test(name) ||
+    (OFFICIAL_BODY.test(name) && OFFICIAL_FACILITY.test(name))
+  );
 }
 
 function areaFromTags(tags: Record<string, unknown>): string | null {
@@ -112,6 +129,7 @@ export function parseOverpassStays(body: unknown): readonly LiveStay[] {
     const name = clean(tags['name'], MAX_NAME);
     const tourism = clean(tags['tourism'], 40);
     if (name === '' || EXCLUDE_PATTERN.test(name)) continue;
+    if (isOfficialOnly(name, clean(tags['access'], 20))) continue;
 
     const dedupeKey = name.toLowerCase();
     if (seenNames.has(dedupeKey)) continue;

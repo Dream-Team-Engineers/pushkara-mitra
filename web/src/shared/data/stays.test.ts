@@ -22,6 +22,7 @@ describe('live stays client', () => {
   it('validates OpenStreetMap stay records strictly', () => {
     expect(isLiveStay(STAY)).toBe(true);
     expect(isLiveStay({ ...STAY, area: null })).toBe(true);
+    expect(isLiveStay({ ...STAY, kind: 'guesthouse' })).toBe(true);
     expect(isLiveStay({ ...STAY, distanceKm: -1 })).toBe(false);
     expect(isLiveStay({ ...STAY, kind: 'resort' })).toBe(false);
     expect(isLiveStay({ ...STAY, mapUrl: 'http://openstreetmap.org' })).toBe(false);

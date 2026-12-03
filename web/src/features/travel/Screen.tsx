@@ -112,28 +112,32 @@ export default function TravelScreen() {
   return (
     <>
       <ScreenHeader titleKey="module.travel.title" subtitleKey="module.travel.subtitle" />
-      <ChipGroup
-        legend="travel.mode.legend"
-        options={MODES}
-        selected={mode.value}
-        onSelect={(value) => {
-          mode.value = value;
-        }}
-      />
-      <div class="field">
-        <label for="travel-from">
-          <Bi k="travel.hubs.search" />
-        </label>
-        <input
-          id="travel-from"
-          type="text"
-          autocomplete="off"
-          value={from.value}
-          onInput={(event) => {
-            from.value = event.currentTarget.value;
-          }}
-        />
-      </div>
+      {liveHubs !== null || SHOW_SAMPLES ? (
+        <>
+          <ChipGroup
+            legend="travel.mode.legend"
+            options={MODES}
+            selected={mode.value}
+            onSelect={(value) => {
+              mode.value = value;
+            }}
+          />
+          <div class="field">
+            <label for="travel-from">
+              <Bi k="travel.hubs.search" />
+            </label>
+            <input
+              id="travel-from"
+              type="text"
+              autocomplete="off"
+              value={from.value}
+              onInput={(event) => {
+                from.value = event.currentTarget.value;
+              }}
+            />
+          </div>
+        </>
+      ) : null}
       {liveHubs !== null && liveHubs.length > 0 ? (
         <section class="section" aria-labelledby="travel-hubs-title">
           <h2 id="travel-hubs-title" class="section__title">
@@ -203,7 +207,7 @@ export default function TravelScreen() {
           <Bi k="travel.routeOnMap" />
         </a>
       </section>
-      <details class="note">
+      <details class="note" open={liveState.status !== 'loading' && liveHubs === null}>
         <summary>
           <Bi k="links.travel.heading" />
         </summary>

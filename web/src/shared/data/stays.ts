@@ -6,10 +6,12 @@ import { useResource } from './useResource';
  * Client for GET /api/public/stays (OpenStreetMap accommodations near Rajamahendravaram ghats,
  * fetched via Overpass and cached by the Worker under ODbL). Returns null on 404.
  */
+export type LiveStayKind = StayKind | 'guesthouse';
+
 export interface LiveStay {
   readonly id: string;
   readonly name: string;
-  readonly kind: StayKind;
+  readonly kind: LiveStayKind;
   readonly distanceKm: number;
   readonly lat: number;
   readonly lng: number;
@@ -38,7 +40,10 @@ export function isLiveStay(value: unknown): value is LiveStay {
     r['id'] !== '' &&
     typeof r['name'] === 'string' &&
     r['name'] !== '' &&
-    (r['kind'] === 'hotel' || r['kind'] === 'dharmashala' || r['kind'] === 'govt') &&
+    (r['kind'] === 'hotel' ||
+      r['kind'] === 'guesthouse' ||
+      r['kind'] === 'dharmashala' ||
+      r['kind'] === 'govt') &&
     typeof r['distanceKm'] === 'number' &&
     Number.isFinite(r['distanceKm']) &&
     r['distanceKm'] >= 0 &&

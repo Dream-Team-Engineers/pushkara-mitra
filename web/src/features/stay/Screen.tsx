@@ -1,10 +1,11 @@
 import { useSignal } from '@preact/signals';
 import { hrefFor } from '../../app/router';
+import { SHOW_SAMPLES } from '../../shared/flags/flags';
 import { Bi } from '../../shared/ui/Bi';
-import type { StayFixture, StayKind } from '../../shared/data/fixtures';
+import type { StayFixture } from '../../shared/data/fixtures';
 import { stayResource } from '../../shared/data/resources';
 import { STAY_LINKS } from '../../shared/data/sourceLinks';
-import { staysLiveResource, type LiveStay } from '../../shared/data/stays';
+import { staysLiveResource, type LiveStay, type LiveStayKind } from '../../shared/data/stays';
 import { useResource } from '../../shared/data/useResource';
 import { formatNumber, t, type MessageKey } from '../../shared/i18n/i18n';
 import { mapFocus } from '../../shared/map/focusTarget';
@@ -18,20 +19,22 @@ import { RevealList } from '../../shared/ui/motion/RevealList';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { Skeleton, SourceStamp } from '../../shared/ui/Status';
 
-type Filter = 'all' | StayKind;
+type Filter = 'all' | LiveStayKind;
 
 const FILTERS: readonly ChipOption<Filter>[] = [
   { value: 'all', label: 'action.all' },
   { value: 'hotel', label: 'stay.cat.hotel' },
+  { value: 'guesthouse', label: 'stay.cat.guesthouse' },
   { value: 'dharmashala', label: 'stay.cat.dharmashala' },
   { value: 'govt', label: 'stay.cat.govt' },
 ];
 
 const KIND_LABELS = {
   hotel: 'stay.cat.hotel',
+  guesthouse: 'stay.cat.guesthouse',
   dharmashala: 'stay.cat.dharmashala',
   govt: 'stay.cat.govt',
-} as const satisfies Record<StayKind, MessageKey>;
+} as const satisfies Record<LiveStayKind, MessageKey>;
 
 /**
  * Distance from the ghat is the only ranking key. Sponsored entries are labelled but never
@@ -111,14 +114,16 @@ export default function StayScreen() {
     <>
       <ScreenHeader titleKey="module.stay.title" subtitleKey="module.stay.subtitle" />
       <p class="note">{t('stay.note')}</p>
-      <ChipGroup
-        legend="stay.filter"
-        options={FILTERS}
-        selected={filter.value}
-        onSelect={(value) => {
-          filter.value = value;
-        }}
-      />
+      {liveStays !== null || SHOW_SAMPLES ? (
+        <ChipGroup
+          legend="stay.filter"
+          options={FILTERS}
+          selected={filter.value}
+          onSelect={(value) => {
+            filter.value = value;
+          }}
+        />
+      ) : null}
       {visibleLive.length > 0 ? (
         <section class="section" aria-labelledby="stay-osm-title">
           <h2 id="stay-osm-title" class="section__title">
@@ -156,7 +161,8 @@ export default function StayScreen() {
         </summary>
         <p>{t('stay.rank.body')}</p>
       </details>
-      <details class="note">
+      {/* Without a list the official links are the screen, so they start open. */}
+      <details class="note" open={liveState.status !== 'loading' && liveStays === null}>
         <summary>
           <Bi k="links.stay.heading" />
         </summary>

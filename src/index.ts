@@ -1,6 +1,8 @@
 import { d1Repository, type Repository } from './db/repository';
 import { GroupLocation } from './durable-objects/GroupLocation';
 import { memoryStore } from './http/edgeCache';
+import { envFlags } from './flags';
+import { publicError } from './http/errors';
 import { handlePublicAlerts, PUBLIC_ALERTS_PATH, type Alert } from './routes/alerts';
 import {
   handlePublicCulture,
@@ -85,6 +87,10 @@ export interface Env {
   FLAG_RIVER?: string;
   /** https address of the JSON feed of Rajahmundry and Dowleswaram gauge readings, chosen by the owner. */
   RIVER_FEED_URL?: string;
+  /** OpenStreetMap stay list (OQ-054): on only when exactly `enabled`. */
+  FLAG_STAYS?: string;
+  /** OpenStreetMap stations, bus stands and airport (OQ-054): on only when exactly `enabled`. */
+  FLAG_TRAVEL?: string;
   /** Worker secret: the bearer token that may report crowd levels. Without it the ingest route answers 503. */
   CROWD_INGEST_TOKEN?: string;
 }
@@ -210,11 +216,16 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (pathname === PUBLIC_STAYS_PATH) {
-    return handlePublicStays(new URL(request.url), undefined, staysStore);
+    // Off: nothing is asked of the map server and the screen shows no list.
+    return envFlags(env).isEnabled('stays')
+      ? handlePublicStays(new URL(request.url), undefined, staysStore)
+      : publicError('CONTENT_UNAVAILABLE', 404);
   }
 
   if (pathname === PUBLIC_TRAVEL_PATH) {
-    return handlePublicTravel(new URL(request.url), undefined, travelStore);
+    return envFlags(env).isEnabled('travel')
+      ? handlePublicTravel(new URL(request.url), undefined, travelStore)
+      : publicError('CONTENT_UNAVAILABLE', 404);
   }
 
   if (pathname === PUBLIC_HELP_POINTS_PATH) {
