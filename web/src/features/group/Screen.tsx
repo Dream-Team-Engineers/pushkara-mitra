@@ -7,6 +7,9 @@ import { user } from '../../shared/auth/google';
 import { formatNumber, t } from '../../shared/i18n/i18n';
 import { ChipGroup, type ChipOption } from '../../shared/ui/Chips';
 import { PrototypeBanner, ScreenHeader } from '../../shared/ui/Layout';
+import { FlipList } from '../../shared/ui/motion/FlipList';
+import { GroupHero, GroupStoryGrid } from './GroupHero';
+import { memberTone } from './members';
 
 /**
  * My Group prototype (flags `myGroup` and `geolocation` are off). Sample members only, held in
@@ -94,6 +97,7 @@ function PrototypeGroup() {
     <>
       <ScreenHeader titleKey="module.group.title" subtitleKey="module.group.subtitle" />
       <PrototypeBanner />
+      <GroupHero compact memberCount={members.value.length} />
       <ChipGroup
         legend="group.tab.legend"
         options={TABS}
@@ -187,58 +191,74 @@ function PrototypeGroup() {
         <h2 id="members-title" class="section__title">
           {t('group.members', { count: formatNumber(members.value.length) })}
         </h2>
-        <ul class="card-list card-list--flush">
-          {members.value.map((member) => (
-            <li key={member.id} class="card member">
-              <div>
-                <p class="card__title">{member.name ?? t('group.you')}</p>
-                <p class="card__meta">
-                  {member.status === 'waiting' ? t('group.status.waiting') : t('group.status.off')}
-                </p>
-              </div>
-              {member.id === 'me' ? null : (
-                <div class="member__actions">
-                  {member.status === 'waiting' ? (
+        <FlipList
+          class="card-list card-list--flush"
+          orderKey={members.value.map((member) => member.id).join(',')}
+        >
+          {members.value.map((member) => {
+            const label = member.name ?? t('group.you');
+            return (
+              <li key={member.id} data-flip-id={member.id} class="card member">
+                <div class="ghat-card__top">
+                  <span
+                    class={`member-row__avatar tone-${String(memberTone(member.id))}`}
+                    aria-hidden="true"
+                  >
+                    {label.slice(0, 1).toUpperCase()}
+                  </span>
+                  <div>
+                    <p class="card__title">{label}</p>
+                    <p class="card__meta">
+                      {member.status === 'waiting'
+                        ? t('group.status.waiting')
+                        : t('group.status.off')}
+                    </p>
+                  </div>
+                </div>
+                {member.id === 'me' ? null : (
+                  <div class="member__actions">
+                    {member.status === 'waiting' ? (
+                      <button
+                        type="button"
+                        class="button button--secondary"
+                        onClick={() => {
+                          members.value = approveMember(members.value, member.id);
+                        }}
+                      >
+                        {t('group.approve')}
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       class="button button--secondary"
+                      aria-label={`${t('group.remove')}: ${member.name ?? ''}`}
                       onClick={() => {
-                        members.value = approveMember(members.value, member.id);
+                        members.value = removeMember(members.value, member.id);
                       }}
                     >
-                      {t('group.approve')}
+                      {/* SVG, not the "×" character: no bundled font has that glyph. */}
+                      <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 14 14"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path
+                          d="M2 2l10 10M12 2L2 12"
+                          stroke="currentColor"
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          fill="none"
+                        />
+                      </svg>
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    class="button button--secondary"
-                    aria-label={`${t('group.remove')}: ${member.name ?? ''}`}
-                    onClick={() => {
-                      members.value = removeMember(members.value, member.id);
-                    }}
-                  >
-                    {/* SVG, not the "×" character: no bundled font has that glyph. */}
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <path
-                        d="M2 2l10 10M12 2L2 12"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        fill="none"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </FlipList>
         {user.value === null ? (
           <p class="notice member-add">
             {t('group.add.signin')} <a href={hrefFor('pass')}>{t('nav.me')}</a>
@@ -334,6 +354,7 @@ function PrototypeGroup() {
           {t('group.leave')}
         </button>
       </div>
+      <GroupStoryGrid />
       <p class="note">{t('proto.notSent')}</p>
     </>
   );

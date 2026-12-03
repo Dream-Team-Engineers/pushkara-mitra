@@ -30,9 +30,11 @@ import { formatNumber, t } from '../../shared/i18n/i18n';
 import { stopDeviceLocation } from '../../shared/location/deviceLocation';
 import { Icon } from '../../shared/ui/Icon';
 import { ScreenHeader } from '../../shared/ui/Layout';
+import { FlipList } from '../../shared/ui/motion/FlipList';
 import { theme } from '../../shared/ui/theme';
 import type { LiveMapProps } from '../map/LiveMap';
 import { flavorFor } from '../map/mapStyle';
+import { GroupHero, GroupStoryGrid } from './GroupHero';
 import { mapPeople, MemberAvatar, memberLabel, memberLine, ordered, ShareControl } from './members';
 
 /**
@@ -188,9 +190,17 @@ export default function LiveGroup() {
     return (
       <>
         {header}
-        <p class="notice">
-          {t('group.live.signin')} <a href={hrefFor('pass')}>{t('nav.me')}</a>
-        </p>
+        <GroupHero />
+        <div class="group-compact">
+          <section class="group-panel" aria-label={t('group.live.signin')}>
+            <p class="note">{t('group.live.signin')}</p>
+            <a class="button" href={hrefFor('pass')}>
+              <Icon name="person" size={18} />
+              <span>{t('group.hero.signinCta')}</span>
+            </a>
+          </section>
+        </div>
+        <GroupStoryGrid />
       </>
     );
   }
@@ -198,9 +208,13 @@ export default function LiveGroup() {
     return (
       <>
         {header}
-        <p class="notice">
-          {t(current.status === 'error' ? 'group.live.error' : 'group.live.unavailable')}
-        </p>
+        <GroupHero compact />
+        <div class="group-compact">
+          <p class="notice">
+            {t(current.status === 'error' ? 'group.live.error' : 'group.live.unavailable')}
+          </p>
+        </div>
+        <GroupStoryGrid />
       </>
     );
   }
@@ -209,6 +223,7 @@ export default function LiveGroup() {
     return (
       <>
         {header}
+        <GroupHero compact />
         <div class="group-compact">
           {wasRemoved.value ? (
             <p class="notice" role="status">
@@ -333,6 +348,7 @@ export default function LiveGroup() {
           ) : null}
           <p class="note">{t('group.live.privacy')}</p>
         </div>
+        <GroupStoryGrid />
       </>
     );
   }
@@ -350,6 +366,12 @@ export default function LiveGroup() {
   return (
     <>
       {header}
+      <GroupHero
+        compact
+        title={groupTitle}
+        memberCount={group.memberCount}
+        onlineCount={onlineCount}
+      />
       <div class="group-compact">
         <section class="group-panel" aria-labelledby="group-title">
           <div class="group-panel__row">
@@ -504,10 +526,11 @@ export default function LiveGroup() {
               {t(`group.live.status.${liveStatus.value}`)}
             </span>
           </div>
-          <ul class="member-list">
+          <FlipList class="member-list" orderKey={members.map((m) => m.id).join(',')}>
             {members.map((member) => (
               <li
                 key={member.id}
+                data-flip-id={member.id}
                 class={[
                   'member-row',
                   member.role === 'owner' ? 'member-row--owner' : '',
@@ -575,7 +598,7 @@ export default function LiveGroup() {
                 ) : null}
               </li>
             ))}
-          </ul>
+          </FlipList>
           {GroupMap !== null && people.length > 0 ? (
             <div class="group-map">
               <GroupMap
