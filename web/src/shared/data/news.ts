@@ -10,6 +10,7 @@ import { useResource } from './useResource';
 export interface NewsItem {
   readonly id: string;
   readonly title: string;
+  readonly summary?: string | null;
   readonly source: string;
   readonly url: string;
   readonly publishedAt: string;
@@ -34,6 +35,7 @@ export function isNewsItem(value: unknown): value is NewsItem {
     typeof r['id'] === 'string' &&
     typeof r['title'] === 'string' &&
     r['title'] !== '' &&
+    (r['summary'] === undefined || r['summary'] === null || typeof r['summary'] === 'string') &&
     typeof r['source'] === 'string' &&
     typeof r['url'] === 'string' &&
     isHttps(r['url']) &&
