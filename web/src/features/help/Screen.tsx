@@ -8,14 +8,15 @@ import { hrefFor } from '../../app/router';
 import { Bi } from '../../shared/ui/Bi';
 import { Icon } from '../../shared/ui/Icon';
 import { EmergencyCall, HelplineList } from './HelplineList';
-import { PrototypeBanner, ScreenHeader } from '../../shared/ui/Layout';
+import { ScreenHeader } from '../../shared/ui/Layout';
 import { CountUp } from '../../shared/ui/motion/CountUp';
 import { RevealList } from '../../shared/ui/motion/RevealList';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { Skeleton, SourceStamp } from '../../shared/ui/Status';
 
 /**
- * Emergency / Help (flag `sosDispatch` is off). The SOS control is inert and nothing is dispatched.
+ * Emergency / Help (flag `sosDispatch` is off): there is no SOS button because nothing is dispatched.
+ * The screen offers confirmed one-tap calls, the helpline list, the group link and help points.
  * Helpline numbers appear only from owner-approved, officially sourced data; each can be called
  * only after an explicit confirmation (HelplineList). The app never replaces police, ambulance or
  * any government service.
@@ -74,18 +75,11 @@ export default function HelpScreen() {
   return (
     <>
       <ScreenHeader titleKey="module.help.title" subtitleKey="module.help.subtitle" />
-      <PrototypeBanner />
       <section class="sos" aria-labelledby="sos-title">
         <h2 id="sos-title" class="visually-hidden">
-          SOS
+          {t('module.help.title')}
         </h2>
-        <button type="button" class="sos__button" disabled aria-describedby="sos-note">
-          <Bi k="help.sos.button" />
-        </button>
         <EmergencyCall />
-        <p id="sos-note" class="note note--flush">
-          {t('help.sos.inactive')}
-        </p>
       </section>
       <ul class="card-list card-list--flush help-rows">
         <li>

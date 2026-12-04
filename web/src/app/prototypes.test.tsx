@@ -7,7 +7,7 @@ import GroupScreen, {
   SAMPLE_MEMBERS,
 } from '../features/group/Screen';
 import HelpScreen from '../features/help/Screen';
-import MapScreen from '../features/map/Screen';
+import MapScreen, { MapUnavailable } from '../features/map/Screen';
 import PartnersScreen, { PartnerPanel, VolunteerPanel } from '../features/partners/Screen';
 import PassScreen from '../features/pass/Screen';
 import ComingSoonScreen from '../features/status/ComingSoonScreen';
@@ -49,17 +49,24 @@ describe('prototype screens', () => {
     },
   );
 
-  it.each(LOCALES)('all five render accessibly with the prototype banner in %s', async (code) => {
-    await setLocale(code);
-    await load();
-    for (const [name, Screen] of PROTOTYPES) {
-      const html = render(<Screen />);
-      expect(countTag(html, 'h1'), name).toBe(1);
-      expect(accessibilityIssues(html), name).toEqual([]);
-      expect(html, name).toContain(t('app.prototypeBanner'));
-      expect(html, name).not.toMatch(/<form|type="file"|capture=|href="(?:tel|sms|mailto):/);
-    }
-  });
+  it.each(LOCALES)(
+    'all six render accessibly in %s; Help and Map carry no prototype banner',
+    async (code) => {
+      await setLocale(code);
+      await load();
+      for (const [name, Screen] of PROTOTYPES) {
+        const html = render(<Screen />);
+        expect(countTag(html, 'h1'), name).toBe(1);
+        expect(accessibilityIssues(html), name).toEqual([]);
+        if (name === 'help' || name === 'map') {
+          expect(html, name).not.toContain(t('app.prototypeBanner'));
+        } else {
+          expect(html, name).toContain(t('app.prototypeBanner'));
+        }
+        expect(html, name).not.toMatch(/<form|type="file"|capture=|href="(?:tel|sms|mailto):/);
+      }
+    },
+  );
 
   it('every one of the twelve routes now has a real screen', async () => {
     const placeholder = ComingSoonScreen;
@@ -138,29 +145,30 @@ describe('My Group', () => {
 });
 
 describe('Maps', () => {
-  it('describes the picture in text, says sharing is off and names no real place data', () => {
+  it('shows a loading state, no prototype banner and no sample drawing before the live map is ready', () => {
     const html = render(<MapScreen />);
-    expect(html).toContain('role="img"');
-    expect(html).toContain(t('map.alt'));
-    expect(html).toContain(t('map.sharing.off'));
+    expect(html).not.toContain(t('app.prototypeBanner'));
+    expect(html).not.toContain('role="img"');
+    expect(html).toContain('map-skeleton');
     expect(html).toContain(t('map.noHistory'));
-    expect(html).toContain(t('map.legend.live'));
-    expect(html).toContain(t('map.legend.stale'));
     expect(html).not.toMatch(/<img|tile/i);
-    // The only outside reference is a plain link to OpenStreetMap search, opened in a new tab.
-    expect(html).toContain('href="https://www.openstreetmap.org/search?query=');
-    expect(html).toContain('rel="noopener noreferrer"');
+  });
+
+  it('says honestly when the map cannot load and offers a retry', () => {
+    const html = render(<MapUnavailable onRetry={() => undefined} />);
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(t('map.unavailable'));
+    expect(html).toContain(t('state.retry'));
+    expect(accessibilityIssues(html)).toEqual([]);
   });
 });
 
 describe('Emergency / Help', () => {
-  it('has an inert SOS control and says the app dispatches no one', async () => {
+  it('has no prototype banner or inactive SOS button and says the app dispatches no one', async () => {
     await load();
     const html = render(<HelpScreen />);
-    expect(html).toMatch(
-      /<button[^>]*class="sos__button"[^>]*disabled|<button[^>]*disabled[^>]*class="sos__button"/,
-    );
-    expect(html).toContain(t('help.sos.inactive'));
+    expect(html).not.toContain(t('app.prototypeBanner'));
+    expect(html).not.toContain('sos__button');
     expect(html).toContain(t('module.help.noDispatch'));
   });
 
