@@ -31,7 +31,6 @@ const PROTOTYPES = [
   ['pass', PassScreen, 'googleSignIn'],
   ['group', GroupScreen, 'myGroup'],
   ['map', MapScreen, 'liveMap'],
-  ['help', HelpScreen, 'sosDispatch'],
   ['partners', PartnersScreen, 'partnerContact'],
   ['partner', PartnerScreen, 'partnerContact'],
 ] as const satisfies readonly (readonly [string, () => unknown, FlagName])[];
@@ -49,17 +48,20 @@ describe('prototype screens', () => {
     },
   );
 
-  it.each(LOCALES)('all five render accessibly with the prototype banner in %s', async (code) => {
-    await setLocale(code);
-    await load();
-    for (const [name, Screen] of PROTOTYPES) {
-      const html = render(<Screen />);
-      expect(countTag(html, 'h1'), name).toBe(1);
-      expect(accessibilityIssues(html), name).toEqual([]);
-      expect(html, name).toContain(t('app.prototypeBanner'));
-      expect(html, name).not.toMatch(/<form|type="file"|capture=|href="(?:tel|sms|mailto):/);
-    }
-  });
+  it.each(LOCALES)(
+    'all of them render accessibly with the prototype banner in %s',
+    async (code) => {
+      await setLocale(code);
+      await load();
+      for (const [name, Screen] of PROTOTYPES) {
+        const html = render(<Screen />);
+        expect(countTag(html, 'h1'), name).toBe(1);
+        expect(accessibilityIssues(html), name).toEqual([]);
+        expect(html, name).toContain(t('app.prototypeBanner'));
+        expect(html, name).not.toMatch(/<form|type="file"|capture=|href="(?:tel|sms|mailto):/);
+      }
+    },
+  );
 
   it('every one of the twelve routes now has a real screen', async () => {
     const placeholder = ComingSoonScreen;
@@ -80,7 +82,8 @@ describe('Me tab', () => {
     const html = render(<PassScreen />);
     expect(html).toContain(t('account.intro'));
     expect(html).toContain(t('account.age.adult'));
-    expect(html).toContain(t('account.age.minor'));
+    expect(html).toContain(t('account.adultsOnly'));
+    expect(html).not.toContain('me-parent');
     expect(html).toContain(t('account.pending'));
     // Sign-in never asks for a phone; Contact us moved to About (owner request 2026-11-29).
     expect(html).not.toContain('type="tel"');
@@ -154,13 +157,13 @@ describe('Maps', () => {
 });
 
 describe('Emergency / Help', () => {
-  it('has an inert SOS control and says the app dispatches no one', async () => {
+  it('has no SOS control or prototype banner, offers 112, and says no one is dispatched', async () => {
     await load();
     const html = render(<HelpScreen />);
-    expect(html).toMatch(
-      /<button[^>]*class="sos__button"[^>]*disabled|<button[^>]*disabled[^>]*class="sos__button"/,
-    );
-    expect(html).toContain(t('help.sos.inactive'));
+    expect(FLAGS.sosDispatch).toBe(false);
+    expect(html).not.toContain('sos__button');
+    expect(html).not.toContain(t('app.prototypeBanner'));
+    expect(html).toContain('sos__call');
     expect(html).toContain(t('module.help.noDispatch'));
   });
 

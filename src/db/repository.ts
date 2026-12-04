@@ -35,6 +35,8 @@ export interface GroupSummary {
   readonly state: 'active' | 'closed';
   readonly expiresAt: string;
   readonly memberCount: number;
+  /** How many times the leader has replaced the join code. */
+  readonly codeVersion: number;
 }
 
 export interface GroupMemberRow {
@@ -130,6 +132,11 @@ export interface Repository {
   /** Removes a non-owner member and blocks them from joining this group again with its code. */
   removeMember(groupId: string, subjectRef: string, nowIso: string): Promise<boolean>;
   listGroups(subjectRef: string, nowIso: string): Promise<readonly GroupSummary[]>;
+  /**
+   * Owner only: moves the group to its next code version and drops the old code. Returns the new
+   * version, or null when the person does not own this active, unexpired group.
+   */
+  replaceInvitation(subjectRef: string, groupId: string, nowIso: string): Promise<number | null>;
   /** Keeps the member's first name (from sign-in) on their membership row, shown to the group only. */
   setMemberName(groupId: string, subjectRef: string, name: string | null): Promise<void>;
   /**
@@ -490,8 +497,9 @@ export function d1Repository(db: D1Database): Repository {
         state: 'active' | 'closed';
         expires_at: string;
         member_count: number;
+        code_version: number;
       }>(
-        `SELECT g.id, g.name, m.role, g.state, g.expires_at,
+        `SELECT g.id, g.name, m.role, g.state, g.expires_at, g.code_version,
                 (SELECT COUNT(*) FROM membership x WHERE x.group_id = g.id) AS member_count
          FROM membership m JOIN group_ g ON g.id = m.group_id
          WHERE m.subject_ref = ? AND g.expires_at > ? ORDER BY g.created_at, g.id`,
@@ -505,7 +513,24 @@ export function d1Repository(db: D1Database): Repository {
         state: r.state,
         expiresAt: r.expires_at,
         memberCount: r.member_count,
+        codeVersion: r.code_version,
       }));
+    },
+
+    async replaceInvitation(subjectRef, groupId, nowIso) {
+      const rows = await all<{ code_version: number }>(
+        `UPDATE group_ SET code_version = code_version + 1
+         WHERE id = ? AND state = 'active' AND expires_at > ? AND EXISTS
+           (SELECT 1 FROM membership WHERE group_id = group_.id AND subject_ref = ? AND role = 'owner')
+         RETURNING code_version`,
+        groupId,
+        nowIso,
+        subjectRef,
+      );
+      const version = rows[0]?.code_version;
+      if (version === undefined) return null;
+      await run('DELETE FROM invitation WHERE group_id = ?', groupId);
+      return version;
     },
 
     async setMemberName(groupId, subjectRef, name) {

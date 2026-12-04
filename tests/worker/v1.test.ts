@@ -6,6 +6,7 @@ import groupBlock from '../../migrations/0005_group_block.sql?raw';
 import partnersMigration from '../../migrations/0007_partners.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
 import memberName from '../../migrations/0009_member_name.sql?raw';
+import codeVersion from '../../migrations/0012_group_code_version.sql?raw';
 import { sha256Hex } from '../../src/db/ids';
 import { d1Repository } from '../../src/db/repository';
 import worker, { type Env } from '../../src/index';
@@ -77,6 +78,7 @@ beforeAll(async () => {
     groupBlock,
     partnersMigration,
     memberName,
+    codeVersion,
     pushMigration,
   ].join('\n\n');
   for (const statement of migration.split(/;\s*\n\s*\n/)) {

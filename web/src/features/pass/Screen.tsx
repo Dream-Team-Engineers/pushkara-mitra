@@ -19,10 +19,8 @@ import { PrototypeBanner, ScreenHeader } from '../../shared/ui/Layout';
  * Me tab: the one place to sign in, with the Google account on the phone (the one used for the Play
  * Store), so there is no password and no OTP. Sign-in exists only where the build has a Google client ID
  * (staging first, flag `googleSignIn`); elsewhere the screen says it is not switched on (ADR 0008, OQ-030).
- * The age and consent choices live in component memory only. The signed-in person lives in memory only.
+ * Adults only: the Google button appears after the age and consent boxes, and the server records the consent. The signed-in person lives in memory only.
  */
-type Age = 'adult' | 'minor';
-
 /** One menu row (Design B): icon tile, label with an optional second line, chevron. */
 function MenuRow({
   href,
@@ -109,13 +107,12 @@ function SignedIn() {
 }
 
 export default function MeScreen() {
-  const age = useSignal<Age | null>(null);
+  const adult = useSignal(false);
   const consent = useSignal(false);
-  const parent = useSignal(false);
   const loadFailed = useSignal(false);
   const slot = useRef<HTMLDivElement>(null);
   const live = isEnabled('googleSignIn');
-  const ready = age.value !== null && consent.value && (age.value === 'adult' || parent.value);
+  const ready = adult.value && consent.value;
   const signedIn = user.value !== null;
 
   useEffect(() => {
@@ -145,44 +142,18 @@ export default function MeScreen() {
       <ScreenHeader titleKey="nav.me" />
       {live ? null : <PrototypeBanner />}
       <p class="note">{t('account.intro')}</p>
-      <fieldset class="choice-group">
-        <legend>{t('account.age.legend')}</legend>
-        {(
-          [
-            ['adult', 'account.age.adult'],
-            ['minor', 'account.age.minor'],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            class="choice"
-            aria-pressed={age.value === value}
-            onClick={() => {
-              age.value = value;
-              parent.value = false;
-            }}
-          >
-            {t(label)}
-          </button>
-        ))}
-      </fieldset>
-      {age.value === 'minor' ? (
-        <>
-          <p class="note">{t('account.minor.note')}</p>
-          <div class="field field--check">
-            <input
-              id="me-parent"
-              type="checkbox"
-              checked={parent.value}
-              onChange={(event) => {
-                parent.value = event.currentTarget.checked;
-              }}
-            />
-            <label for="me-parent">{t('account.parent.consent')}</label>
-          </div>
-        </>
-      ) : null}
+      <div class="field field--check">
+        <input
+          id="me-adult"
+          type="checkbox"
+          checked={adult.value}
+          onChange={(event) => {
+            adult.value = event.currentTarget.checked;
+          }}
+        />
+        <label for="me-adult">{t('account.age.adult')}</label>
+      </div>
+      <p class="note">{t('account.adultsOnly')}</p>
       <div class="field field--check">
         <input
           id="me-consent"

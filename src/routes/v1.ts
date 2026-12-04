@@ -22,7 +22,8 @@ import {
  *   GET    /api/v1/groups              groups the person belongs to           [flag FLAG_GROUPS]
  *   POST   /api/v1/groups              create a group (optional name), code   [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/join         join with a code                       [flag FLAG_GROUPS]
- *   POST   /api/v1/groups/{id}/invite  owner gets the group's (permanent) code [flag FLAG_GROUPS]
+ *   POST   /api/v1/groups/{id}/invite  owner gets the group's current code     [flag FLAG_GROUPS]
+ *   POST   /api/v1/groups/{id}/newcode owner replaces the code; old one stops  [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/leave   leave a group                          [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/remove  owner removes a member by handle       [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/rename  owner changes the (required, unique) name [flag FLAG_GROUPS]
@@ -44,11 +45,17 @@ export const V1_PREFIX = '/api/v1/';
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 const MAX_BODY_BYTES = 2048;
-const GROUP_LIFETIME_SECONDS = 14 * 24 * 60 * 60; // PROPOSAL: should match the event window (BF-08).
-/** One code per group for its whole life (owner decision 2026-11-23); the 10-member limit caps joins. */
-const INVITE_USES = 10_000;
+const GROUP_MIN_LIFETIME_SECONDS = 14 * 24 * 60 * 60;
+/** A week after the Pushkaralu (26 June to 7 July 2027, OQ-004): midnight IST starting 15 July. */
+const GROUP_EVENT_END_SECONDS = Date.parse('2027-07-15T00:00:00+05:30') / 1000;
+/** Groups last until just after the event, and never less than 14 days. */
+export function groupExpirySeconds(now: number): number {
+  return Math.max(now + GROUP_MIN_LIFETIME_SECONDS, GROUP_EVENT_END_SECONDS);
+}
+/** Joins allowed on one code, counting people who leave and rejoin; the leader can replace it. */
+const INVITE_USES = 50;
 const GROUP_ID = /^[a-z2-7]{26}$/;
-const GROUP_ACTION = /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|members|rename)$/;
+const GROUP_ACTION = /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|members|rename|newcode)$/;
 /** Longest first name kept for a member (ADR 0017, migration 0009). */
 const MEMBER_NAME_MAX = 20;
 
@@ -525,8 +532,8 @@ async function groups(
 
   const secret = deps.sessionSecret ?? '';
   /** The group's permanent code, made acceptable to the join route if it is not yet. */
-  const codeFor = async (groupId: string, expiresIso: string): Promise<string> => {
-    const code = await groupJoinCode(secret, groupId);
+  const codeFor = async (groupId: string, expiresIso: string, version: number): Promise<string> => {
+    const code = await groupJoinCode(secret, groupId, version);
     await repo.ensureInvitation(
       groupId,
       await sha256Hex(`join.v1|${code}`),
@@ -543,10 +550,11 @@ async function groups(
       const list = await repo.listGroups(signed.subjectRef, iso(now));
       const withCodes = await Promise.all(
         list.map(async (group) => {
-          if (group.state !== 'active') return group;
+          const { codeVersion, ...shown } = group;
+          if (group.state !== 'active') return shown;
           // Keeps the person's first name current for the member list (and fills it for older groups).
           await repo.setMemberName(group.id, signed.subjectRef, firstName);
-          return { ...group, joinCode: await codeFor(group.id, group.expiresAt) };
+          return { ...shown, joinCode: await codeFor(group.id, group.expiresAt, codeVersion) };
         }),
       );
       return ok({ groups: withCodes });
@@ -566,7 +574,7 @@ async function groups(
     if (await repo.groupNameTaken(name)) return fail('NAME_TAKEN', 409);
     const id = randomId();
     const code = await groupJoinCode(secret, id);
-    const expires = iso(now + GROUP_LIFETIME_SECONDS);
+    const expires = iso(groupExpirySeconds(now));
     try {
       await repo.createGroup(
         id,
@@ -611,7 +619,7 @@ async function groups(
     return fail('INVALID_CODE', 400);
   }
 
-  const match = /^\/([a-z2-7]{26})\/(invite|leave|live|remove|members|rename)$/.exec(rest);
+  const match = /^\/([a-z2-7]{26})\/(invite|leave|live|remove|members|rename|newcode)$/.exec(rest);
   if (match !== null) {
     const id = match[1] ?? '';
     if (!GROUP_ID.test(id)) return fail('NOT_FOUND', 404);
@@ -625,6 +633,13 @@ async function groups(
       await announceOwner(deps, repo, id);
       await kickFromRoom(deps, id, await memberHandle(id, signed.subjectRef), 'left');
       return new Response(null, { status: 204, headers: NO_STORE });
+    }
+    if (match[2] === 'newcode') {
+      const version = await repo.replaceInvitation(signed.subjectRef, id, iso(now));
+      if (version === null) return fail('NOT_FOUND', 404);
+      const group = (await repo.listGroups(signed.subjectRef, iso(now))).find((g) => g.id === id);
+      if (group === undefined) return fail('NOT_FOUND', 404);
+      return ok({ joinCode: await codeFor(id, group.expiresAt, version) }, 201);
     }
     if (match[2] === 'remove') return removeMember(request, deps, repo, now, signed, id);
     if (match[2] === 'rename') {
@@ -653,7 +668,7 @@ async function groups(
     const groups = await repo.listGroups(signed.subjectRef, iso(now));
     const mine = groups.find((g) => g.id === id && g.role === 'owner' && g.state === 'active');
     if (mine === undefined) return fail('NOT_FOUND', 404);
-    return ok({ joinCode: await codeFor(id, mine.expiresAt) }, 201);
+    return ok({ joinCode: await codeFor(id, mine.expiresAt, mine.codeVersion) }, 201);
   }
   return fail('NOT_FOUND', 404);
 }

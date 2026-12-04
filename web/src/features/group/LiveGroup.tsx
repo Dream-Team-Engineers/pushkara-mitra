@@ -10,6 +10,7 @@ import {
   connectLive,
   createGroup,
   renameGroup,
+  replaceJoinCode,
   disconnectLive,
   GROUP_NAME_MAX,
   joinGroup,
@@ -515,6 +516,22 @@ export default function LiveGroup() {
                   ? ''
                   : t('group.live.codeNote')}
           </p>
+          {isLeader && shownCode !== null ? (
+            <button
+              type="button"
+              class="pill-button"
+              disabled={busy.value}
+              onClick={() =>
+                void run(async () => {
+                  const replaced = await replaceJoinCode(group.id);
+                  if (replaced) await refresh();
+                  return replaced;
+                })
+              }
+            >
+              {t('group.live.newCode')}
+            </button>
+          ) : null}
         </section>
 
         <section class="group-section" aria-labelledby="members-title">

@@ -140,7 +140,15 @@ function post(body: unknown, headers: Record<string, string> = {}): Request {
   return new Request('https://app.test/api/auth/google', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: 'https://app.test', ...headers },
-    body: typeof body === 'string' ? body : JSON.stringify(body),
+    body:
+      typeof body === 'string'
+        ? body
+        : JSON.stringify({
+            adult: true,
+            noticeVersion: 'signin-1',
+            locale: 'te',
+            ...(body as object),
+          }),
   });
 }
 

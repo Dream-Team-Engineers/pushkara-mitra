@@ -905,19 +905,6 @@ details.note summary {
   margin: var(--space-4);
 }
 
-.sos__button {
-  width: 100%;
-  min-height: 5rem;
-  padding: var(--space-3);
-  background: var(--danger-soft);
-  color: var(--danger);
-  border: 3px dashed var(--danger);
-  border-radius: var(--radius-feature);
-  font: inherit;
-  font-size: var(--text-card-title);
-  font-weight: 700;
-}
-
 .about {
   margin-block: var(--space-6);
 }

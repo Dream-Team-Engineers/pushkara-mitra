@@ -87,7 +87,7 @@ function signIn(credential: string, cookie?: string): Request {
       Origin: 'https://app.test',
       ...(cookie === undefined ? {} : { Cookie: cookie }),
     },
-    body: JSON.stringify({ credential }),
+    body: JSON.stringify({ credential, adult: true, noticeVersion: 'signin-1', locale: 'te' }),
   });
 }
 
@@ -147,6 +147,29 @@ describe('M2: nonce replay protection', () => {
       await verifyGoogleIdToken(await sign(), { ...options, expectedNonce: 'n-1' }),
     ).toBeNull();
     expect(await verifyGoogleIdToken(await sign({ sub: undefined }), options)).toBeNull();
+  });
+});
+
+describe('sign-in consent (adults only)', () => {
+  it.each([
+    ['no age statement', { adult: false }],
+    ['old wording', { noticeVersion: 'signin-0' }],
+    ['unknown language', { locale: 'fr' }],
+  ])('refuses a sign-in with %s', async (_label, change) => {
+    const request = new Request('https://app.test/api/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'https://app.test' },
+      body: JSON.stringify({
+        credential: 'x',
+        adult: true,
+        noticeVersion: 'signin-1',
+        locale: 'te',
+        ...change,
+      }),
+    });
+    const res = await handleAuth(request, deps());
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'consent_required' });
   });
 });
 

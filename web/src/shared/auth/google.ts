@@ -1,5 +1,9 @@
 import { signal } from '@preact/signals';
 import { GOOGLE_CLIENT_ID } from '../flags/flags';
+import { locale } from '../i18n/i18n';
+
+/** Must match the Worker's SIGN_IN_NOTICE_VERSION: the wording in message `account.consent`. */
+const SIGN_IN_NOTICE_VERSION = 'signin-1';
 
 /**
  * Google sign-in for the Me tab (ADR 0008, OQ-030). The person signs in with the Google account on
@@ -74,7 +78,13 @@ async function exchange(credential: string): Promise<void> {
     const response = await fetch('/api/auth/google', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential }),
+      // The Google button is drawn only after the person says they are 18 or older and agrees.
+      body: JSON.stringify({
+        credential,
+        adult: true,
+        noticeVersion: SIGN_IN_NOTICE_VERSION,
+        locale: locale.value,
+      }),
       cache: 'no-store',
       credentials: 'same-origin',
       signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
@@ -208,4 +218,34 @@ export async function signOut(): Promise<void> {
   } catch {
     // Offline: the cookie expires on its own; the screen is already signed out.
   }
+}
+
+export type DeleteResult = 'done' | 'signInAgain' | 'failed';
+
+/**
+ * Erases everything the server holds for the signed-in person (DELETE /api/v1/me). Reports 'done'
+ * only when the server confirms it; otherwise the person stays signed in so they can try again.
+ */
+export async function deleteAccount(request: typeof fetch = fetch): Promise<DeleteResult> {
+  try {
+    const response = await request('/api/v1/me', {
+      method: 'DELETE',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
+    });
+    if (response.status === 401) {
+      user.value = null;
+      remembered.value = false;
+      return 'signInAgain';
+    }
+    if (!response.ok) return 'failed';
+  } catch {
+    return 'failed';
+  }
+  user.value = null;
+  remembered.value = false;
+  signInError.value = false;
+  if (typeof window !== 'undefined') window.google?.accounts.id.disableAutoSelect();
+  return 'done';
 }

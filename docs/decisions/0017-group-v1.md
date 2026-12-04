@@ -43,3 +43,11 @@ Built in the working tree on the owner's request; not deployed. Wording NEEDS RE
 - Staging needs a D1 database bound as `DB` with the migrations applied before groups work; without it the routes answer 503 and the app says groups are unavailable.
 - A Durable Object restart drops the room; the app reconnects and the person shares again (privacy-positive, ADR 0004 trade-off).
 - The privacy notice must describe group sharing before production (OQ-029).
+
+## Amendment 2026-12-03: group lifetime and replaceable join code
+
+Built in the working tree; not deployed. Replaces the 14-day lifetime and the fixed code of 2026-11-23.
+
+1. A new group lasts until 15 July 2027 00:00 IST, and never less than 14 days. Existing groups keep their old end date (OQ-061).
+2. The Group Owner can replace the join code (`POST /api/v1/groups/{id}/newcode`); the old one stops working. Migration `0012_group_code_version.sql` must be applied before the Worker is deployed.
+3. A code now allows 50 joins instead of 10,000. The 10-member limit is unchanged.

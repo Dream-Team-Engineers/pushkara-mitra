@@ -27,7 +27,7 @@ import {
  * Sign-in routes. They exist only where GOOGLE_CLIENT_ID is configured (staging first).
  *
  *   GET  /api/auth/nonce                                           ->  { nonce } (sets a short-lived signed cookie)
- *   POST /api/auth/google  { "credential": "<Google ID token>" }  ->  { name, email, remembered }
+ *   POST /api/auth/google  { credential, adult: true, noticeVersion, locale }  ->  { name, email, remembered }
  *   GET  /api/auth/me                                              ->  { remembered: true, name } or 401
  *   POST /api/auth/logout                                          ->  204, session cookie cleared
  *
@@ -41,6 +41,10 @@ import {
 export const AUTH_PREFIX = '/api/auth/';
 export const GOOGLE_AUTH_PATH = '/api/auth/google';
 const MAX_BODY_BYTES = 8192;
+/** The version of the sign-in consent wording the app shows (message `account.consent`). */
+export const SIGN_IN_NOTICE_VERSION = 'signin-1';
+const CONSENT_LOCALES = ['te', 'en', 'hi'] as const;
+type ConsentLocale = (typeof CONSENT_LOCALES)[number];
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 
 function fail(status: number, error: string, extra: Record<string, string> = {}): Response {
@@ -82,13 +86,22 @@ async function signIn(request: Request, deps: AuthDeps, now: number): Promise<Re
   }
   const text = await request.text();
   if (text.length > MAX_BODY_BYTES) return fail(413, 'too_large');
-  let credential: unknown;
+  let body: Record<string, unknown>;
   try {
-    credential = (JSON.parse(text) as { credential?: unknown }).credential;
+    body = (JSON.parse(text) ?? {}) as Record<string, unknown>;
   } catch {
     return fail(400, 'bad_request');
   }
+  const { credential, adult, noticeVersion, locale } = body;
   if (typeof credential !== 'string') return fail(400, 'bad_request');
+  // Adults only (ADR 0006): no sign-in without the age statement and the current consent wording.
+  if (
+    adult !== true ||
+    noticeVersion !== SIGN_IN_NOTICE_VERSION ||
+    !CONSENT_LOCALES.includes(locale as ConsentLocale)
+  ) {
+    return fail(400, 'consent_required');
+  }
 
   const secret = deps.sessionSecret;
   const remembered = secret !== undefined && secret !== '';
@@ -115,9 +128,18 @@ async function signIn(request: Request, deps: AuthDeps, now: number): Promise<Re
     if (deps.repo !== undefined) {
       sid = randomId();
       try {
+        const subjectRef = await pseudonymFor(user.sub, secret);
+        // The consent record comes first: no session exists without it.
+        await deps.repo.recordConsent(subjectRef, {
+          purposeId: 'sign-in',
+          noticeVersion: SIGN_IN_NOTICE_VERSION,
+          locale: locale as ConsentLocale,
+          decision: 'granted',
+          at: new Date(now * 1000).toISOString(),
+        });
         await deps.repo.createSession({
           idHash: await sha256Hex(sid),
-          subjectRef: await pseudonymFor(user.sub, secret),
+          subjectRef,
           createdAt: new Date(now * 1000).toISOString(),
           expiresAt: new Date((now + SESSION_MAX_AGE_SECONDS) * 1000).toISOString(),
         });

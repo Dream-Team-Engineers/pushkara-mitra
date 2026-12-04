@@ -6,10 +6,11 @@ import groupBlock from '../../migrations/0005_group_block.sql?raw';
 import partnersMigration from '../../migrations/0007_partners.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
 import memberName from '../../migrations/0009_member_name.sql?raw';
+import codeVersion from '../../migrations/0012_group_code_version.sql?raw';
 import { sha256Hex } from '../../src/db/ids';
 import { d1Repository } from '../../src/db/repository';
 import { parseMessage } from '../../src/durable-objects/GroupLocation';
-import { cleanGroupName } from '../../src/routes/v1';
+import { cleanGroupName, groupExpirySeconds } from '../../src/routes/v1';
 import worker, { type Env } from '../../src/index';
 import { createSessionToken, pseudonymFor, SESSION_COOKIE } from '../../src/security/session';
 
@@ -146,6 +147,7 @@ beforeAll(async () => {
     groupBlock,
     partnersMigration,
     memberName,
+    codeVersion,
     pushMigration,
   ].join('\n\n');
   for (const statement of migration.split(/;\s*\n\s*\n/)) {
@@ -278,7 +280,7 @@ describe('member limit and removal', () => {
     const rows = await DB.prepare('SELECT uses_left FROM invitation WHERE group_id = ?')
       .bind(group.id)
       .all<{ uses_left: number }>();
-    expect(rows.results[0]?.uses_left).toBe(10_000 - 9);
+    expect(rows.results[0]?.uses_left).toBe(50 - 9);
   });
 
   it('lets only the owner remove a member, closes their connection and blocks their return', async () => {
@@ -341,6 +343,30 @@ describe('permanent join code', () => {
     expect(again.status).toBe(201);
     expect(await again.json()).toEqual({ joinCode: group.joinCode });
     expect((await post(`/api/v1/groups/${group.id}/invite`, {}, memberCookie)).status).toBe(404);
+  });
+});
+
+describe('replacing a join code', () => {
+  it('lets only the leader replace it, and the old code stops working', async () => {
+    const ownerCookie = await signIn('owner-rotate', 'Asha Rao');
+    const memberCookie = await signIn('member-rotate', 'Ravi Kumar');
+    const late = await signIn('late-rotate', 'Gita');
+    const group = await createGroup(ownerCookie);
+    await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie);
+    const path = `/api/v1/groups/${group.id}/newcode`;
+    expect((await post(path, {}, memberCookie)).status).toBe(404);
+    const replaced = await post(path, {}, ownerCookie);
+    expect(replaced.status).toBe(201);
+    const { joinCode }: { joinCode: string } = await replaced.json();
+    expect(joinCode).not.toBe(group.joinCode);
+    expect((await post('/api/v1/groups/join', { code: group.joinCode }, late)).status).toBe(400);
+    expect((await post('/api/v1/groups/join', { code: joinCode }, late)).status).toBe(200);
+  });
+
+  it('keeps a group until just after the event', () => {
+    const end = Date.parse('2027-07-15T00:00:00+05:30') / 1000;
+    expect(groupExpirySeconds(end - 200 * 86_400)).toBe(end);
+    expect(groupExpirySeconds(end)).toBe(end + 14 * 86_400);
   });
 });
 

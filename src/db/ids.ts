@@ -25,11 +25,13 @@ export async function sha256Hex(text: string): Promise<string> {
 }
 
 /**
- * The group's one join code, the same from creation until the group ends (owner decision 2026-11-23).
+ * The group's one join code. It stays the same unless the leader replaces it (plan of 2026-12-03).
  * Derived from the group id with a server secret (HMAC-SHA-256), so it is never stored: D1 keeps only
  * its hash in `invitation`, and any member can be shown it again. Alphabet without look-alikes, about 40 bits.
  */
-export async function groupJoinCode(secret: string, groupId: string): Promise<string> {
+export async function groupJoinCode(secret: string, groupId: string, version = 0): Promise<string> {
+  // Version 0 keeps the codes already handed out; each replacement by the leader counts up.
+  const message = version === 0 ? groupId : `${groupId}|${String(version)}`;
   const key = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(`join-code.v2|${secret}`),
@@ -38,7 +40,7 @@ export async function groupJoinCode(secret: string, groupId: string): Promise<st
     ['sign'],
   );
   const mac = new Uint8Array(
-    await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(groupId)),
+    await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(message)),
   );
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   return [...mac.slice(0, 8)].map((b) => alphabet[b % alphabet.length]).join('');

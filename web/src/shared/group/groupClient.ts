@@ -212,6 +212,15 @@ export async function newInviteCode(
   return typeof code === 'string' && CODE.test(code) ? code : null;
 }
 
+/** Replaces a leaked code (owner only); the old one stops working. False when it could not. */
+export async function replaceJoinCode(
+  groupId: string,
+  request: Fetch = defaultFetch,
+): Promise<boolean> {
+  const response = await send(request, `${BASE}/${groupId}/newcode`, 'POST', {});
+  return response.status === 201;
+}
+
 export async function leaveGroup(groupId: string, request: Fetch = defaultFetch): Promise<boolean> {
   const response = await send(request, `${BASE}/${groupId}/leave`, 'POST', {});
   return response.status === 204;
