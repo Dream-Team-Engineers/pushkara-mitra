@@ -1,6 +1,6 @@
 # 0014. Authentication: Clerk, anonymous-first, OTP by SMS or WhatsApp — owner-stated direction
 
-Status: **PROPOSED — owner direction recorded 2026-11-15 (chat); approval, privacy review and counsel input PENDING.** Updates the candidate in [ADR 0008](0008-user-authentication.md) (which named Google sign-in). Activates no routes.
+Status: **PROPOSED — owner direction recorded 2026-11-15 (chat); approval, privacy review and counsel input PENDING.** Updates the candidate in [ADR 0008](0008-user-authentication.md) (which named Google sign-in). Activates no routes. **SUPERSEDED BY OWNER DIRECTION: on 2026-11-18 the owner chose the briefs' direction in [ADR 0022](0022-database-and-auth-direction-reconciliation.md). Kept for the record; formal acceptance of 0018 pending.**
 
 ## Decision (proposed)
 

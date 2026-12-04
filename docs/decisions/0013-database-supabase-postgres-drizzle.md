@@ -1,6 +1,6 @@
 # 0013. Database: Supabase Postgres via Hyperdrive, Drizzle ORM — owner-stated direction
 
-Status: **PROPOSED — owner direction recorded 2026-11-15 (chat); formal approval, security review and counsel input PENDING.** Creates no database, binding, migration or processing purpose. Engineering analysis only; legal and privacy conclusions stay with counsel (OQ-024).
+Status: **PROPOSED — owner direction recorded 2026-11-15 (chat); formal approval, security review and counsel input PENDING.** Creates no database, binding, migration or processing purpose. Engineering analysis only; legal and privacy conclusions stay with counsel (OQ-024). **SUPERSEDED BY OWNER DIRECTION: on 2026-11-18 the owner chose the briefs' direction in [ADR 0022](0022-database-and-auth-direction-reconciliation.md). Kept for the record; formal acceptance of 0018 pending.**
 
 Related: [ADR 0004](0004-ephemeral-location.md), [0005](0005-log-residency-and-minimisation.md), [0008](0008-user-authentication.md), [0012](0012-backend-architecture-and-d1.md), [0014](0014-auth-clerk-anonymous-first.md).
 
