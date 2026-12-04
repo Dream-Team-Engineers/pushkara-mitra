@@ -1,6 +1,11 @@
 import { render } from 'preact-render-to-string';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GUIDE_FACTS, GUIDE_MODES } from '../../shared/data/travelGuide';
+import {
+  GHAT_SHUTTLES,
+  GUIDE_MODES,
+  GUIDE_ROWS,
+  SHUTTLE_FIELDS,
+} from '../../shared/data/travelGuide';
 import { travelLiveResource } from '../../shared/data/travel';
 import { LOCALES, setLocale, t } from '../../shared/i18n/i18n';
 import { accessibilityIssues } from '../../shared/testing/html';
@@ -12,36 +17,54 @@ afterEach(async () => {
 });
 
 describe('Travel guide', () => {
-  it('has a sourced fact for every way to arrive, each with a source and retrieval date', () => {
+  it('has rows for every way to arrive; each is sourced or marked as awaiting', () => {
     for (const mode of GUIDE_MODES) {
       expect(
-        GUIDE_FACTS.some((fact) => fact.mode === mode),
+        GUIDE_ROWS.some((row) => row.mode === mode),
         mode,
       ).toBe(true);
     }
-    for (const fact of GUIDE_FACTS) {
-      expect(fact.source).not.toBe('');
-      expect(fact.sourceUrl.startsWith('https://')).toBe(true);
-      expect(fact.retrieved).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const row of GUIDE_ROWS) {
+      expect(row.retrieved).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(row.sources.length > 0 || row.awaiting, row.id).toBe(true);
+      for (const source of row.sources) expect(source.url.startsWith('https://')).toBe(true);
     }
   });
 
-  it('shows no fares or timetables', async () => {
+  it('lists the five ghats and invents no shuttle detail', () => {
+    expect(GHAT_SHUTTLES.map((ghat) => ghat.id)).toEqual([
+      'pushkar-ghat',
+      'kotilingala-revu',
+      'gowthami-ghat',
+      'saraswati-ghat',
+      'tummalapalli-vari-revu',
+    ]);
+    // Fill a field only from an official source and update this expectation in the same change.
+    for (const ghat of GHAT_SHUTTLES) {
+      for (const field of SHUTTLE_FIELDS) expect(ghat.details[field], ghat.id).toBeNull();
+    }
+  });
+
+  it('shows no fares or timetables and says awaiting for every shuttle field', async () => {
     await setLocale('en');
     const html = render(<TravelGuide />);
     expect(html).not.toContain('₹');
     expect(html).not.toMatch(/Departs|Arrives/);
+    const awaiting = html.split(t('travel.guide.awaiting')).length - 1;
+    expect(awaiting).toBeGreaterThanOrEqual(GHAT_SHUTTLES.length * (SHUTTLE_FIELDS.length + 1));
   });
 
   it.each(LOCALES)(
-    'renders the accordions, facts and sources in %s without a11y issues',
+    'renders the accordions, shuttle cards and advisory in %s without a11y issues',
     async (code) => {
       await setLocale(code);
       const html = render(<TravelGuide />);
       expect(html).toContain(t('travel.guide.title'));
-      expect(html).toContain(t('travel.guide.air.fact'));
+      expect(html).toContain(t('travel.shuttle.title'));
+      expect(html).toContain(t('travel.advisory.text'));
+      expect(html).toContain(t('travel.advisory.note'));
       expect(html).toContain('eastgodavari.ap.gov.in');
-      expect(html.match(/<details/g)?.length).toBe(4);
+      expect(html.match(/<details/g)?.length).toBe(4 + GHAT_SHUTTLES.length);
       expect(accessibilityIssues(html), code).toEqual([]);
     },
   );
@@ -66,7 +89,6 @@ describe('Travel guide', () => {
       refreshFailed: false,
     };
     const html = render(<TravelGuide />);
-    expect(html).toContain('Rajahmundry');
     expect(html).toContain('3.2 km');
     expect(html).toContain('href="#/map"');
   });

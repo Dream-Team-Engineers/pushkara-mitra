@@ -1,64 +1,198 @@
-import type { TravelMode } from './fixtures';
-import type { MessageKey } from '../i18n/i18n';
+import type { Locale, MessageKey } from '../i18n/i18n';
 
 /**
- * Sourced facts for the Travel guide (OQ-055, NEEDS REVIEW). Every fact names its source and the
- * date it was read. No fare, timetable or schedule appears here: those are on the operator's site.
+ * Sourced facts for the Travel guide (OQ-055, NEEDS REVIEW). Every row names its sources and the
+ * date they were read. No fare, timetable or frequency appears here unless an official page states
+ * it; anything unconfirmed is shown as "Awaiting Official Announcement". Pilgrim location is never
+ * used or stored by this screen.
  */
-export type GuideMode = TravelMode | 'road';
+export type GuideMode = 'train' | 'bus' | 'flight' | 'road';
 
-export interface GuideFact {
+export interface GuideSource {
+  readonly name: string;
+  readonly url: string;
+}
+
+export interface GuideRow {
+  readonly id: string;
   readonly mode: GuideMode;
   readonly textKey: MessageKey;
-  /** Short chip shown beside the fact, not translated (numbers and codes only). */
-  readonly chip: string | null;
-  readonly source: string;
-  readonly sourceUrl: string;
+  /** Short badge (distance or code), not translated. Journey time and fare badges only when verified. */
+  readonly distance: string | null;
+  /** True when the row says a detail is still to be verified. */
+  readonly awaiting: boolean;
+  readonly sources: readonly GuideSource[];
+  /** Date the agent read the sources. */
   readonly retrieved: string;
-  /** Date the source page says it was last updated, when it says one. */
+  /** Date the main source says it was last updated, when it says one. */
   readonly sourceUpdated: string | null;
 }
 
-const DISTRICT = 'East Godavari district website, How to Reach';
-const DISTRICT_URL = 'https://eastgodavari.ap.gov.in/how-to-reach/';
+const DISTRICT: GuideSource = {
+  name: 'East Godavari district website',
+  url: 'https://eastgodavari.ap.gov.in/how-to-reach/',
+};
+const INCREDIBLE: GuideSource = {
+  name: 'Incredible India',
+  url: 'https://www.incredibleindia.gov.in/en/andhra-pradesh/rajahmundry',
+};
+const WIKI_RJY: GuideSource = {
+  name: 'Wikipedia: Rajahmundry railway station',
+  url: 'https://en.wikipedia.org/wiki/Rajahmundry_railway_station',
+};
+const WIKI_GVN: GuideSource = {
+  name: 'Wikipedia: Godavari railway station',
+  url: 'https://en.wikipedia.org/wiki/Godavari_railway_station',
+};
+const APSRTC: GuideSource = { name: 'APSRTC', url: 'https://www.apsrtconline.in/' };
 
-export const GUIDE_FACTS: readonly GuideFact[] = [
+const R = '2026-12-04';
+
+export const GUIDE_ROWS: readonly GuideRow[] = [
   {
-    mode: 'flight',
-    textKey: 'travel.guide.air.fact',
-    chip: '≈15 km',
-    source: DISTRICT,
-    sourceUrl: DISTRICT_URL,
-    retrieved: '2026-12-04',
-    sourceUpdated: '2019-05-28',
-  },
-  {
+    id: 'rjy',
     mode: 'train',
-    textKey: 'travel.guide.rail.fact',
-    chip: 'RJY',
-    source: DISTRICT,
-    sourceUrl: DISTRICT_URL,
-    retrieved: '2026-12-04',
-    sourceUpdated: '2019-05-28',
-  },
-  {
-    mode: 'bus',
-    textKey: 'travel.guide.bus.fact',
-    chip: null,
-    source: 'APSRTC',
-    sourceUrl: 'https://www.apsrtconline.in/',
-    retrieved: '2026-12-04',
+    textKey: 'travel.guide.r.rjy',
+    distance: 'RJY · ≈5 km',
+    awaiting: false,
+    sources: [WIKI_RJY, INCREDIBLE],
+    retrieved: R,
     sourceUpdated: null,
   },
   {
-    mode: 'road',
-    textKey: 'travel.guide.road.fact',
-    chip: 'Kakinada 65 km',
-    source: DISTRICT,
-    sourceUrl: DISTRICT_URL,
-    retrieved: '2026-12-04',
+    id: 'gvn',
+    mode: 'train',
+    textKey: 'travel.guide.r.gvn',
+    distance: 'GVN',
+    awaiting: false,
+    sources: [WIKI_GVN],
+    retrieved: R,
+    sourceUpdated: null,
+  },
+  {
+    id: 'bus-station',
+    mode: 'bus',
+    textKey: 'travel.guide.r.busStation',
+    distance: null,
+    awaiting: true,
+    sources: [APSRTC],
+    retrieved: R,
+    sourceUpdated: null,
+  },
+  {
+    id: 'bus-routes',
+    mode: 'bus',
+    textKey: 'travel.guide.r.busRoutes',
+    distance: null,
+    awaiting: false,
+    sources: [INCREDIBLE],
+    retrieved: R,
+    sourceUpdated: null,
+  },
+  {
+    id: 'rja',
+    mode: 'flight',
+    textKey: 'travel.guide.r.rja',
+    distance: 'RJA · ≈15 km',
+    awaiting: false,
+    sources: [DISTRICT, INCREDIBLE],
+    retrieved: R,
     sourceUpdated: '2019-05-28',
+  },
+  {
+    id: 'vga',
+    mode: 'flight',
+    textKey: 'travel.guide.r.vga',
+    distance: 'VGA',
+    awaiting: false,
+    sources: [INCREDIBLE],
+    retrieved: R,
+    sourceUpdated: null,
+  },
+  {
+    id: 'road-nh',
+    mode: 'road',
+    textKey: 'travel.guide.r.roadNh',
+    distance: 'Kakinada 65 km',
+    awaiting: false,
+    sources: [DISTRICT],
+    retrieved: R,
+    sourceUpdated: '2019-05-28',
+  },
+  {
+    id: 'road-cities',
+    mode: 'road',
+    textKey: 'travel.guide.r.roadCities',
+    distance: null,
+    awaiting: true,
+    sources: [],
+    retrieved: R,
+    sourceUpdated: null,
   },
 ];
 
 export const GUIDE_MODES: readonly GuideMode[] = ['train', 'bus', 'flight', 'road'];
+
+/**
+ * Government shuttle details per ghat. `null` means no official 2027 announcement has been found,
+ * and the screen shows "Awaiting Official Announcement". Fill a field only from an official source.
+ */
+export const SHUTTLE_FIELDS = [
+  'boarding',
+  'route',
+  'time',
+  'frequency',
+  'fare',
+  'dropoff',
+  'walk',
+] as const;
+export type ShuttleField = (typeof SHUTTLE_FIELDS)[number];
+
+export interface GhatShuttle {
+  readonly id: string;
+  readonly name: Readonly<Record<Locale, string>>;
+  readonly details: Readonly<Record<ShuttleField, string | null>>;
+}
+
+const NONE: Readonly<Record<ShuttleField, string | null>> = {
+  boarding: null,
+  route: null,
+  time: null,
+  frequency: null,
+  fare: null,
+  dropoff: null,
+  walk: null,
+};
+
+/** Ghat names as approved in the published ghat list (src/content/publishedContent.ts). */
+export const GHAT_SHUTTLES: readonly GhatShuttle[] = [
+  {
+    id: 'pushkar-ghat',
+    name: { en: 'Pushkar Ghat', te: 'పుష్కర్ ఘాట్', hi: 'पुष्कर घाट' },
+    details: NONE,
+  },
+  {
+    id: 'kotilingala-revu',
+    name: { en: 'Kotilingala Revu', te: 'కోటిలింగాల రేవు', hi: 'कोटिलिंगाल रेवू' },
+    details: NONE,
+  },
+  {
+    id: 'gowthami-ghat',
+    name: { en: 'Gowthami Ghat', te: 'గౌతమీ ఘాట్', hi: 'गौतमी घाट' },
+    details: NONE,
+  },
+  {
+    id: 'saraswati-ghat',
+    name: { en: 'Saraswati Ghat', te: 'సరస్వతీ ఘాట్', hi: 'सरस्वती घाट' },
+    details: NONE,
+  },
+  {
+    id: 'tummalapalli-vari-revu',
+    name: {
+      en: 'Tummalapalli Vari Revu',
+      te: 'తుమ్మలపల్లి వారి రేవు',
+      hi: 'तुम्मलपल्लि वारि रेवू',
+    },
+    details: NONE,
+  },
+];

@@ -32,6 +32,7 @@ export type IconName =
   | 'bed'
   | 'book'
   | 'chevron'
+  | 'car'
   | 'share'
   | 'copy'
   | 'person'
@@ -116,6 +117,14 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
   bed: ['M3 19V6', 'M3 14h18v5', 'M21 14v-2a3 3 0 0 0-3-3h-8v5'],
   book: ['M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z', 'M5 17a3 3 0 0 1 3-3h11'],
   chevron: ['M6 9l6 6 6-6'],
+  car: [
+    'M5 16l1.5-6h11L19 16',
+    'M3 16h18v3H3z',
+    'M7 19v1.5',
+    'M17 19v1.5',
+    'M7.5 13h.01',
+    'M16.5 13h.01',
+  ],
   external: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5'],
   mail: ['M3 5h18v14H3z', 'M3 7l9 6 9-6'],
   megaphone: ['M3 10v4h4l6 4V6l-6 4z', 'M17 9a4 4 0 0 1 0 6'],
