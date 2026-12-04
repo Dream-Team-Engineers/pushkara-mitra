@@ -677,6 +677,16 @@
     "ghats.nearbyOsm": "Nearby facilities (OpenStreetMap)",
     "ghats.amenityWalk": "{kind} · {min} min ({m} m)",
     "conditions.riverThresholds": "CWC reference levels — Rajahmundry: warning 17.68 m, danger 19.51 m · Dowleswaram: warning 14.25 m, danger 16.08 m. Live gauge feed pending official access.",
-    "settings.about.dataSources": "Data sources and attributions"
+    "settings.about.dataSources": "Data sources and attributions",
+    "about.creditsLink": "Image and font credits",
+    "badge.machineTranslated": "Machine translated",
+    "credits.oflHeading": "Fonts under the SIL Open Font Licence",
+    "youtube.load": "Load video",
+    "youtube.notice": "The video loads from YouTube only after you tap Load video. Until then nothing is requested from YouTube.",
+    "alerts.title": "Safety notices",
+    "alerts.subtitle": "Official warnings and verified updates",
+    "alerts.cmsHeading": "Verified travel notices",
+    "credits.title": "Credits",
+    "credits.subtitle": "Images, fonts and data sources"
   }
 }

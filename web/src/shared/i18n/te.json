@@ -677,6 +677,16 @@
     "ghats.nearbyOsm": "సమీప సౌకర్యాలు (OpenStreetMap)",
     "ghats.amenityWalk": "{kind} · {min} నిమి ({m} మీ)",
     "conditions.riverThresholds": "CWC సూచిక మట్టాలు — రాజమండ్రి: హెచ్చరిక 17.68 మీ, ప్రమాదం 19.51 మీ · ధవళేశ్వరం: హెచ్చరిక 14.25 మీ, ప్రమాదం 16.08 మీ. లైవ్ రీడింగ్‌లు అధికారిక అనుమతి కోసం వేచి ఉన్నాయి.",
-    "settings.about.dataSources": "సమాచార వనరులు మరియు క్రెడిట్‌లు"
+    "settings.about.dataSources": "సమాచార వనరులు మరియు క్రెడిట్‌లు",
+    "about.creditsLink": "చిత్రాలు, ఫాంట్ల నైపుణ్యతలు",
+    "badge.machineTranslated": "యంత్రానువాదం",
+    "credits.oflHeading": "SIL ఓపెన్ ఫాంట్ లైసెన్స్ ఫాంట్లు",
+    "youtube.load": "వీడియో లోడ్ చేయండి",
+    "youtube.notice": "మీరు లోడ్ నొక్కిన తర్వాతే వీడియో YouTube నుండి వస్తుంది. అంతవరకు YouTube నుండి ఏదీ అడగబడదు.",
+    "alerts.title": "భద్రతా సూచనలు",
+    "alerts.subtitle": "అధికారిక హెచ్చరికలు, ధృవీకరించిన నవీకరణలు",
+    "alerts.cmsHeading": "ధృవీకరించిన ప్రయాణ సూచనలు",
+    "credits.title": "నైపుణ్యతలు",
+    "credits.subtitle": "చిత్రాలు, ఫాంట్లు, డేటా మూలాలు"
   }
 }

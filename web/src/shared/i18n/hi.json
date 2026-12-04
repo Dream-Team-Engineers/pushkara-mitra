@@ -677,6 +677,16 @@
     "ghats.nearbyOsm": "पास की सुविधाएँ (OpenStreetMap)",
     "ghats.amenityWalk": "{kind} · {min} मि ({m} मी)",
     "conditions.riverThresholds": "CWC संदर्भ स्तर — राजमुंदरी: चेतावनी 17.68 मी, ख़तरा 19.51 मी · धवलेश्वरम: चेतावनी 14.25 मी, ख़तरा 16.08 मी। लाइव गेज फ़ीड आधिकारिक अनुमति के लिए प्रतीक्षारत है।",
-    "settings.about.dataSources": "डेटा स्रोत और श्रेय"
+    "settings.about.dataSources": "डेटा स्रोत और श्रेय",
+    "about.creditsLink": "छवि और फ़ॉन्ट क्रेडिट",
+    "badge.machineTranslated": "मशीन अनुवादित",
+    "credits.oflHeading": "SIL ओपन फ़ॉन्ट लाइसेंस फ़ॉन्ट",
+    "youtube.load": "वीडियो लोड करें",
+    "youtube.notice": "आपके लोड दबाने के बाद ही वीडियो YouTube से आता है। तब तक YouTube से कुछ नहीं माँगा जाता।",
+    "alerts.title": "सुरक्षा सूचनाएँ",
+    "alerts.subtitle": "आधिकारिक चेतावनियाँ और सत्यापित अपडेट",
+    "alerts.cmsHeading": "सत्यापित यात्रा सूचनाएँ",
+    "credits.title": "क्रेडिट",
+    "credits.subtitle": "छवियाँ, फ़ॉन्ट और डेटा स्रोत"
   }
 }
