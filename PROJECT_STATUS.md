@@ -26,9 +26,9 @@
 
 - **Who:** owner asked for status and to finish the day; Claude Code (agent) ran `npm audit fix`. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
 - **What changed:** `package-lock.json` only (wrangler, miniflare, ws and tar bumped within range; some new transitive packages). No source change. Production not changed.
-- **Audit:** 8 vulnerabilities (1 critical, 6 high, 1 moderate) before; 1 high after. The remaining one is `tar` (GHSA series, no fix in the 7.x range) reached only through `license-checker-rseidelsohn`, a dev tool that is not shipped in the Worker.
-- **Checks (actual output):** `npm ci`, then `npm run check` under PowerShell (1354 passed, 24 skipped; format clean). Under Git Bash the same suite fails on import (`reading 'config'`), also on clean `main`; run checks in PowerShell.
-- **Not done:** production not redeployed (lockfile affects dev tooling only); the Dependabot update runs for `tar` still fail and were not examined.
+- **Audit:** 8 vulnerabilities (1 critical, 6 high, 1 moderate) before; 0 after. `npm audit fix` cleared all but `tar` (patched only in 8.0.2+, reached through `license-checker-rseidelsohn`, a dev tool not shipped in the Worker). An `overrides` entry `tar: ^8.0.2` in `package.json` now resolves it to 8.1.2. Dependabot's own `tar` job fails because `tar` is a sub-dependency and the config allows direct updates only; the override makes that job unnecessary.
+- **Checks (actual output):** `npm ci`, then `npm run check` under PowerShell (1354 passed, 24 skipped; format clean; the override run also passed `npm run check`, `licence-check` and `sbom`). After push: all five workflows succeeded on `07fac7b`, staging `/healthz` 200. Under Git Bash the same suite fails on import (`reading 'config'`), also on clean `main`; run checks in PowerShell.
+- **Not done:** production not redeployed (lockfile affects dev tooling only); Dependabot PRs #134 and #137 are open and left untouched (no-PR rule).
 
 ## Staging: off-switches for help points and culture — 2026-12-03 IST
 
