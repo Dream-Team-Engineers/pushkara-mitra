@@ -24,10 +24,11 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
 
-## Transport Guide upgrade of the Travel guide (committed locally, not pushed) — 2026-12-04 IST
+## Transport Guide upgrade of the Travel guide (staging) — 2026-12-04 IST
 
 - **Who:** owner pasted the upgrade brief in chat; Claude Code (agent). Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
-- **Branch and PR:** the brief asked for a branch and a PR; `CLAUDE.md` forbids both, so the work is a commit on `main`. The brief also said not to deploy, so it is **not pushed**; a push redeploys staging.
+- **Branch and PR:** the brief asked for a branch and a PR; `CLAUDE.md` forbids both, so the work is a commit on `main`. The brief said not to deploy; the owner then asked in chat to commit to staging, so it was pushed (`2858677`). **Production not changed.**
+- **After deploy:** all five workflows succeeded; staging `/healthz` 200; the served build ID is `2858677 staging`, `VITE_TRAVEL_GUIDE` is `enabled` and the Travel chunk contains the shuttle cards.
 - **What changed:** "Transport Guide" hero; How to reach in four accordions with route rows (RJY, GVN, bus, RJA, Vijayawada airport, road) each with sources and read dates; a Government shuttle section with five ghat cards (Pushkar Ghat, Kotilingala Revu, Gowthami Ghat, Saraswati Ghat, Tummalapalli Vari Revu) showing every shuttle field as "Awaiting Official Announcement"; a not-confirmed travel advisory; a new car icon. No location is read, stored or logged. No new CSS or dependency.
 - **Not found and not invented:** bus station name, bus routes from Kakinada and Eluru, trains from Visakhapatnam, road distances, shuttle details, any fare or journey-time badge (OQ-055). Incredible India facts were read through a page summary.
 - **Checks (actual output):** `npm run gate` under PowerShell: 1365 passed, 24 skipped; CSS 24.9 of 25.0 KB; 175 routing cases passed.
