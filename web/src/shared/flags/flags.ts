@@ -20,6 +20,7 @@ interface BuildEnv {
   readonly VITE_METRICS?: string;
   readonly VITE_PARTNERS?: string;
   readonly VITE_TRAVEL_GUIDE?: string;
+  readonly VITE_CONDITIONS_LIVE?: string;
 }
 const BUILD_ENV: BuildEnv = (import.meta as unknown as { env?: BuildEnv }).env ?? {};
 const CLIENT_ID = BUILD_ENV.VITE_GOOGLE_CLIENT_ID;
@@ -49,6 +50,13 @@ export const COUNT_OPENS: boolean = BUILD_ENV.VITE_METRICS === 'enabled';
  * Build-time constant, not read from the URL, storage or the network.
  */
 export const TRAVEL_GUIDE: boolean = BUILD_ENV.VITE_TRAVEL_GUIDE === 'enabled';
+
+/**
+ * Live Conditions screen (weather tile, river gauges, river wave strips, alert banner). Staging
+ * build only: production keeps the previous Conditions screen (owner decision 2026-12-04, the
+ * green wave strip is not wanted there). Build-time constant, not read from the URL or storage.
+ */
+export const CONDITIONS_LIVE: boolean = BUILD_ENV.VITE_CONDITIONS_LIVE === 'enabled';
 
 export const FLAGS = {
   /**

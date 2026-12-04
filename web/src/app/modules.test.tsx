@@ -1,6 +1,6 @@
 import { render } from 'preact-render-to-string';
 import { afterEach, describe, expect, it } from 'vitest';
-import ConditionsScreen from '../features/conditions/Screen';
+import { LiveConditionsScreen as ConditionsScreen } from '../features/conditions/Screen';
 import GhatsScreen, { filterGhats } from '../features/ghats/Screen';
 import StayScreen, { rankStays } from '../features/stay/Screen';
 import TravelScreen, { filterTravel } from '../features/travel/Screen';

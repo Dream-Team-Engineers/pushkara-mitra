@@ -3,7 +3,8 @@ import { useLiveCrowd } from '../../shared/data/crowd';
 import { useLiveRiver, type LiveRiver } from '../../shared/data/river';
 import { useLiveWeather, type WeatherCondition } from '../../shared/data/weather';
 import { crowdResource } from '../../shared/data/resources';
-import { FLAGS } from '../../shared/flags/flags';
+import { CONDITIONS_LIVE, FLAGS } from '../../shared/flags/flags';
+import LegacyConditionsScreen from './LegacyScreen';
 import { ageMinutes } from '../../shared/partners/partnersClient';
 import {
   latestVolunteer,
@@ -176,7 +177,7 @@ function GhatConditions({
  * reports (marked "From a volunteer", never an official figure). With no report the meter says "No data"
  * instead of a made-up level. Crowd levels are estimates and never safety instructions.
  */
-export default function ConditionsScreen() {
+export function LiveConditionsScreen() {
   const live = useLiveCrowd();
   const weather = useLiveWeather();
   const gauges = useLiveRiver();
@@ -245,4 +246,13 @@ export default function ConditionsScreen() {
       </section>
     </>
   );
+}
+
+/**
+ * Production keeps the previous Conditions screen (`LegacyScreen.tsx`, as released in production
+ * release 10) until the owner approves the live one. ROLLBACK or hold: see VITE_CONDITIONS_LIVE in
+ * vite.config.ts.
+ */
+export default function ConditionsScreen() {
+  return CONDITIONS_LIVE ? <LiveConditionsScreen /> : <LegacyConditionsScreen />;
 }

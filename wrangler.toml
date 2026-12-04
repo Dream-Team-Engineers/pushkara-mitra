@@ -101,6 +101,10 @@ GOOGLE_CLIENT_ID = "433695131529-igclhmojpijekd1nq65m2jnue5rno8tr.apps.googleuse
 # Groups: create, join and member list only. Live position sharing has its own flag and stays off.
 FLAG_GROUPS = "enabled"
 FLAG_PARTNERS = "enabled"
+# OpenStreetMap stay and transport lists (OQ-054): on in production by owner decision 2026-12-04.
+# Help points (FLAG_HELP_POINTS) and culture summaries (FLAG_CULTURE) stay off.
+FLAG_STAYS = "enabled"
+FLAG_TRAVEL = "enabled"
 [env.production.triggers]
 crons = ["30 3 * * *"]
 [env.production.assets]
