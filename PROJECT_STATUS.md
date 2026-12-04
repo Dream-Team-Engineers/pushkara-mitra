@@ -1,4 +1,4 @@
-## STATUS AT A GLANCE — 2026-12-04 (live-location staging test, dependency fixes; production at release 10)
+## STATUS AT A GLANCE — 2026-12-04 (production at release 12; rollback table and next-session tasks below)
 
 **Overall: about 71% finished, about 29% left** (20 of 28 checklist items, up from 18 of 28 on 2026-11-29). This counts checklist items, not hours of effort; it is the agent's estimate and the owner decides what counts as done.
 
@@ -12,7 +12,7 @@
 
 **B. Launch readiness.** Done (8): (1) required CI checks green on `main` (all five on `5d9b1ee`); (2) native review of Telugu and Hindi strings (GKM Raju, 2026-11-30; strings added after that date need review); (3) owner decisions on OQ-045, 046, 047, 026, 029; (4) paid plan decided: stay on Workers Free until required (OQ-028, 2026-11-30); (5) production D1 and migrations 0007 to 0011; (6) production Google client, domain, `SESSION_SECRET`; (7) production admin Worker with its own Access policy; (9) rollback rehearsal on staging (runbook). **Left, 2 of them partly open (8 in all):** (8) uptime probe: three UptimeRobot monitors Up, second recipient, phone app and named responder still open; (16) owner release sign-off: production is live with the owner's approval, legal sign-off 0 of 5. **Left, not started (6):** (10) verified content (ghat coordinates O7); (11) independent security test (only the agent's self-test exists, finding S1 rate limit since set by the owner); (12) accessibility audit; (13) low-end phone test (slow-network budgets checked, no phone run); (14) kill-switch and deletion drills; (15) counsel review of five legal gates (OQ-024, launch day).
 
-**Engineering readiness and legal sign-off are separate: legal sign-off is 0 of 5 gates.** Nothing here certifies compliance.
+**Engineering readiness and legal sign-off are separate: legal sign-off is 0 of 5 gates on record.** On 2026-12-04 the owner stated in chat that the counsel view is cleared and the native language review is done; no counsel document, name, date or review reference has been filed, so the compliance record keeps NEEDS REVIEW until that evidence is added (see next-session task N1). Nothing here certifies compliance.
 
 **Critical path:** book the independent security test, accessibility audit and counsel session (longest waits); finish staging live-location steps 9 to 12 and decisions P1 to P3 before any live-location release; ghat coordinates; kill-switch and deletion drills; close the UptimeRobot gaps. See [production readiness list](docs/operations/production-readiness-list.md).
 
@@ -20,9 +20,64 @@
 
 **Dependencies:** `npm audit` 0 vulnerabilities and 0 open Dependabot alerts (2026-12-04, `tar` override). Dependabot PRs #134 and #137 are open and untouched.
 
-**Owner open items:** staging live-location steps 9 to 12 (not recorded as done); counsel questionnaire answers (OQ-024); independent security test; ghat coordinates (O7); OQ-052 (rights to the splash pictures, asked twice); the help points list is wrong and stays off; call 1800-425-3077 and phone check of Home, Emergency, Group, Ghats, Stay and Travel before any production release of those; native review of new te/hi strings since 2026-11-30; OQ-050 (Advertise rates and real sponsored content); OQ-048 (push wording and cross-border disclosure); UptimeRobot second recipient and responder; yearly deletion of Contact us emails (runbook).
+**Owner open items:** the tasks N1 to N14 in the next-session list below. Done since the last header: native review of te/hi strings (owner statement 2026-12-04; the newest `map.unavailable` string is not named in it), helpline 1800-425-3077 called (owner statement), OQ-028 and OQ-049 decided, Conditions kept as in production.
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
+
+## ROLLBACK AND RESTORE — versions to go back to (recorded 2026-12-04 IST)
+
+**How to go back.** Pick the row, run the command, then check `/healthz`, the home page and the screen that changed, and write the result into this file. Do not claim a rollback worked from the command alone.
+
+- **Fast: Worker version.** `npx wrangler rollback <version> --env production` (add `--config wrangler.admin.toml` for the admin Worker). It switches traffic to that earlier Worker version within seconds. It does **not** undo database changes or Worker secrets (none of releases 9 to 12 changed the database). A version carries its own settings, so after a rollback confirm the routes you expect with `curl` (for example `/api/public/stays` is 200 from release 11 and 404 before it) instead of assuming.
+- **Hide one feature without a rollback.** Stays and Travel lists: delete `FLAG_STAYS` and `FLAG_TRAVEL` in the Cloudflare dashboard (routes answer 404). Travel guide: set `staging || release` to `false` on the `VITE_TRAVEL_GUIDE` line in `vite.config.ts` and ship. Live Conditions is already staging only (`VITE_CONDITIONS_LIVE`).
+- **Slow but clean: from source.** In a clean checkout run `git checkout <commit>`, then `npm ci`, `npm run check`, `npm run ship:production`. This rebuilds that release and uploads it as a new version. Or `git revert <commit>` on `main`, push, then `npm run ship:production`.
+- **Phones keep the old app until it is closed and reopened** (service worker caching), so ask testers to close and reopen after any rollback.
+
+**Production app Worker `pushkara-mitra-production`** (newest first; every row's earlier entry in this file has the full evidence):
+
+| Release | Commit      | Worker version                                     | What it is                                                                                                                              |
+| ------- | ----------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **12**  | `aa80957`   | `89df9079-75bc-4254-b2f6-8c6e83d950f9`             | **Live now.** Help without prototype banner, honest map-unavailable                                                                     |
+| 11      | `c269006`   | `b1fa3687-e993-4558-b1b7-67ac649c20a7`             | Transport Guide, Stays and Travel lists, group agreement, heroes                                                                        |
+| 10      | `04ee234`   | `f8a40ed1-9c88-4715-8d5c-c6b577a16c51`             | Splash, earlier Map layout, offline lists. **Last version before the new Travel, Stay lists and Group agreement; safest big step back** |
+| 9       | `e997a25`   | `993c6e84-899e-4bba-a0bc-a0c5bc7aeda3`             | Sign-in timeout                                                                                                                         |
+| 8       | `96fb1a7`   | `e07e2f17-40a8-4623-b979-a6b68e6fae46`             | More tab, compact tiles                                                                                                                 |
+| 7       | `e8999d8`   | `1f2ac5ce-1522-4bf2-b8d2-2fb315c17a9b`             | More tab, Partner and Advertise screens                                                                                                 |
+| 6       | `bcd6734`   | `b918bc59-a25e-4df1-81c0-4e41d833ed33`             | Live weather strip                                                                                                                      |
+| 5       | `096223e`   | `8b11c2f0-2964-42c3-9b52-b9e6d3198758`             | Inline pen to rename a group                                                                                                            |
+| 4 to 1  | see entries | `1b996357…`, `09e18272…`, `2d0bbf03…`, `a9b229e9…` | Older; full IDs in their entries below                                                                                                  |
+
+**Production admin Worker `pushkara-mitra-admin-production`:** current `b3fb40c3-11cb-4c20-94e2-614e5db17d9d` (deployed 2026-11-28, unchanged since); previous `4c4ff251-63b8-4d64-b959-e2d6b9fc0d9e`. No admin code has changed since release 10.
+
+**Staging app Worker `pushkara-mitra-staging`:** current `29094dc0-a5fa-4f9d-b9f9-10a947e624ad` (docs commit `02a0b75`); the one before it, `df3f8d5c-1c6c-48b9-a9f5-b5749e720d18`, is the build of `aa80957`. Staging redeploys on every push, so the usual way back is `git revert` and push; `npx wrangler rollback <version> --env staging` works until the next push.
+
+**Database.** Production D1 `pushkara-mitra-production` has migrations 0001 to 0011. No later migration exists. Migrations only add; no down-migration is planned. Do not drop tables with data without the owner. **The rollback of every release 5 to 12 needs no database step.**
+
+**Not yet rehearsed on production.** Only a staging rollback has been rehearsed (runbook). A production rollback has never been run; do it once, off-peak, before launch week, and record the result.
+
+## NEXT SESSION — tasks (written 2026-12-04 IST)
+
+**Owner inputs (nothing to build until these arrive)**
+
+- **N1. File the counsel clearance and the native review as evidence.** The owner stated both are done; the record needs the counsel reviewer's name, date and what was cleared (which of the five gates), and who reviewed Telugu and Hindi and when. Then update the compliance record and `docs/operations/legal-signoff-pack.md`. Until then every gate stays NEEDS REVIEW.
+- **N2. Ghat coordinates (O7).** Fill `docs/content/ghat-coordinates-o7.md`: eight ghats are High priority (several share one pin). Say "update ghat positions from O7"; the agent updates `scripts/owner-ghats.json` and rebuilds the map archive. Biggest accuracy gap.
+- **N3. Updates tab.** Decide: official feed, a few owner-approved announcements, or hide the tab. Check what production shows today (not checked).
+- **N4. Official 2027 travel details (OQ-055).** APSRTC Rajamahendravaram bus station name and location; government shuttle boarding point, route, time, frequency, fare, drop-off and walking distance for the five ghats; road distances from Vijayawada, Visakhapatnam and Hyderabad; official traffic arrangements. Agent then fills `web/src/shared/data/travelGuide.ts`; a test pins the shuttle fields to empty so the change is deliberate.
+- **N5. Phone check of release 11 and 12 on production:** Travel (Transport Guide), Stay, Group, Ghats, Help (no prototype banner), Map (try with signal off), Conditions (must look as before).
+- **N6. OQ-052** rights to the splash pictures; **OQ-050** Advertise rates and real sponsored content; **OQ-048** push wording and cross-border disclosure.
+- **N7. Conditions green strip.** The owner does not want it in production. Say what should change (remove, recolour, or keep staging only) so the live Conditions screen can be fixed and one day released; today production uses the old copy `web/src/features/conditions/LegacyScreen.tsx`.
+
+**Engineering**
+
+- **N8. Live group location release.** Finish staging test steps 9 to 12 (owner removes a member; permission denied; airplane mode; Growth tab counts), settle P1 to P5 in `docs/operations/live-location-release-plan.md`, record consent wording `group-1` covering live location, answer OQ-035, then release with metrics (`FLAG_METRICS`) and device location (`DEVICE_LOCATION`) as separate steps, each with the owner's go.
+- **N9. Help points list.** The list is wrong; fix the data from an official source or keep `FLAG_HELP_POINTS` off. Culture (OQ-054), river (OQ-053) and alerts (OQ-051) stay off until their questions close.
+- **N10. CSS budget.** 24.9 of 25.0 KB gzip. Remove dead CSS (the map schematic classes `.map__land`, `.map__river`, `.map__ghat`, `.map__pin`, legend styles if unused, and the repeated `.hero` and `.hero-logo` blocks) before adding any new styling.
+- **N11. Dependabot.** PRs #134 and #137 are open and untouched (no-PR rule); decide close or apply by a normal commit. The `tar` override is in `package.json`; re-check `npm audit` weekly.
+- **N12. Prototype leftovers.** Pass (Me) shows the banner only when sign-in is off; Group and Partners show it only when their flags are off (production has them on). Pilgrim Pass, SOS dispatch, photo upload, missing persons, partner contact forms, payments and donations stay out of v1 (flags off, legal review each).
+- **N13. Checks that remain from the readiness list:** independent security test (self-test exists), accessibility audit (WCAG 2.2 AA), low-end phone test, kill-switch and deletion drills, UptimeRobot second recipient, phone app and named responder, one production rollback rehearsal.
+- **N14. Housekeeping.** Run checks in PowerShell (Git Bash fails on import); line endings of `wrangler.toml` must stay LF (a guard test fails on CRLF); the admin Worker needs no redeploy unless `src/admin` changes.
+
+**Start of next session:** read this file's header, run `git pull`, `npm ci`, `npm run check` in PowerShell, confirm staging and production `/healthz`, then take N1 and N5 with the owner, then N2.
 
 ## Production release 12: Help without prototype banner, honest map-unavailable state — 2026-12-04 IST
 
