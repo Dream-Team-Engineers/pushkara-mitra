@@ -24,6 +24,14 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
 
+## Staging: new Travel guide behind a switch — 2026-12-04 IST
+
+- **Who:** owner asked in chat (layout reference: screenshots of another app, used for structure only; no content or images copied); Claude Code (agent) built and pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
+- **What changed:** new Travel screen (photo hero, one accordion each for train, bus, flight and road; each holds a sourced fact, live OpenStreetMap stops for that mode and the operator's booking link). Facts come from the East Godavari district How to Reach page (footer: last updated 28.05.2019; retrieved 2026-12-04): airport at Madhurapudi about 15 km from Rajamahendravaram and its connections, the Howrah–Chennai line, the national highway, Kakinada 65 km. No fares or timetables are shown. Telugu and Hindi strings are new and need native review. OQ-055 records what was not found in an authentic source (bus complex details, local transport, Pushkaralu traffic and shuttle arrangements).
+- **Rollback to the previous Travel screen (one step):** in `vite.config.ts` change the word `staging` to `false` on the `VITE_TRAVEL_GUIDE` line, then push; staging redeploys with the old screen. The old screen is `LegacyTravelScreen` in `web/src/features/travel/Screen.tsx`, unchanged. `git revert` of this commit also works. **Production is not changed** and builds without the switch, so it keeps the old screen.
+- **Checks (actual output):** `npm run gate` under PowerShell: 1364 passed, 24 skipped; CSS 24.9 of 25.0 KB (tight); 175 routing cases passed.
+- **Not verified:** the screen on a phone; whether the district page's facts are still current; native review of te/hi strings; the district site's copyright policy (counsel).
+
 ## Dev-dependency security fix — 2026-12-04 IST
 
 - **Who:** owner asked for status and to finish the day; Claude Code (agent) ran `npm audit fix`. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**

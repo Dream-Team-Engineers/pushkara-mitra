@@ -50,6 +50,9 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_PARTNERS': JSON.stringify(staging || release ? 'enabled' : ''),
       // App-open and install counters for the staff dashboard: staging build only (ADR 0018).
       'import.meta.env.VITE_METRICS': JSON.stringify(mode === 'staging' ? 'enabled' : ''),
+      // New Travel guide screen: staging only. ROLLBACK to the previous Travel screen: change
+      // `staging` below to `false` (one word), push, and staging redeploys with the old screen.
+      'import.meta.env.VITE_TRAVEL_GUIDE': JSON.stringify(staging ? 'enabled' : ''),
       // Labelled sample rows and the sample sponsored strip: every build except production (OQ-044).
       'import.meta.env.VITE_SHOW_SAMPLES': JSON.stringify(
         mode === 'production' || release ? '' : 'enabled',

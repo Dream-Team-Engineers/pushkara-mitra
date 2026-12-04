@@ -5481,3 +5481,10 @@ a.qcard:active,
     animation: none;
   }
 }
+
+/* ---- Travel guide: list of accordions, built from the ghat-card classes (VITE_TRAVEL_GUIDE) ---- */
+.tg-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 var(--space-3) var(--space-3);
+}

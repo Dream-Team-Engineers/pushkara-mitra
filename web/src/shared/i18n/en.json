@@ -616,6 +616,17 @@
     "ghats.hero.statTotal": "ghats",
     "ghats.hero.statEast": "East Godavari:",
     "ghats.hero.statWest": "West Godavari:",
-    "ghats.hero.statTelangana": "Telangana:"
+    "ghats.hero.statTelangana": "Telangana:",
+    "travel.mode.road": "By road",
+    "travel.guide.title": "How to reach Rajamahendravaram",
+    "travel.guide.intro": "Pick a way to travel. Facts come from the district website and live stops from OpenStreetMap. Pushkara Mitra sells no tickets and shows no timetables.",
+    "travel.guide.air.fact": "Rajamahendravaram airport is at Madhurapudi, about 15 km from the city. The district website says it is connected to Hyderabad, Bengaluru and Chennai.",
+    "travel.guide.rail.fact": "The Howrah–Chennai railway line passes through East Godavari. Rajahmundry (RJY) is a station on it.",
+    "travel.guide.bus.fact": "No bus timetable is shown here. The stands below come from OpenStreetMap; book on the APSRTC site.",
+    "travel.guide.road.fact": "A national highway linking Chennai and Howrah passes through the district. Kakinada, the district headquarters, is 65 km from Rajamahendravaram.",
+    "travel.guide.updated": "page last updated {date}",
+    "travel.guide.live": "Live stops near Pushkar Ghat",
+    "travel.guide.book": "Book with the operator",
+    "travel.guide.note": "Confirm every detail with the operator before you travel. Some sources are several years old."
   }
 }

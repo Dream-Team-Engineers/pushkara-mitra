@@ -19,6 +19,7 @@ interface BuildEnv {
   readonly VITE_GROUPS?: string;
   readonly VITE_METRICS?: string;
   readonly VITE_PARTNERS?: string;
+  readonly VITE_TRAVEL_GUIDE?: string;
 }
 const BUILD_ENV: BuildEnv = (import.meta as unknown as { env?: BuildEnv }).env ?? {};
 const CLIENT_ID = BUILD_ENV.VITE_GOOGLE_CLIENT_ID;
@@ -40,6 +41,14 @@ export const SHOW_SAMPLES: boolean = BUILD_ENV.VITE_SHOW_SAMPLES === 'enabled';
  * only, no identifier. Staging build only. Build-time constant, not read from the URL or storage.
  */
 export const COUNT_OPENS: boolean = BUILD_ENV.VITE_METRICS === 'enabled';
+
+/**
+ * New Travel guide screen (accordion of how to reach, sourced facts, live hubs). Staging build only
+ * until the owner approves it for production; the previous Travel screen stays in the code and
+ * returns when this is off. ROLLBACK: set VITE_TRAVEL_GUIDE to '' in vite.config.ts and push.
+ * Build-time constant, not read from the URL, storage or the network.
+ */
+export const TRAVEL_GUIDE: boolean = BUILD_ENV.VITE_TRAVEL_GUIDE === 'enabled';
 
 export const FLAGS = {
   /**

@@ -1,5 +1,5 @@
 import { useSignal } from '@preact/signals';
-import { SHOW_SAMPLES } from '../../shared/flags/flags';
+import { SHOW_SAMPLES, TRAVEL_GUIDE } from '../../shared/flags/flags';
 import { Bi } from '../../shared/ui/Bi';
 import { hrefFor } from '../../app/router';
 import type { TravelFixture, TravelMode } from '../../shared/data/fixtures';
@@ -7,35 +7,22 @@ import { travelResource } from '../../shared/data/resources';
 import { TRAVEL_LINKS } from '../../shared/data/sourceLinks';
 import { travelLiveResource, type TransitHub } from '../../shared/data/travel';
 import { useResource } from '../../shared/data/useResource';
-import { t, type MessageKey } from '../../shared/i18n/i18n';
-import { mapFocus } from '../../shared/map/focusTarget';
+import { t } from '../../shared/i18n/i18n';
 import { LinkCards } from '../../shared/ui/LinkCards';
 import { ChipGroup, type ChipOption } from '../../shared/ui/Chips';
-import { Icon, type IconName } from '../../shared/ui/Icon';
 import { ScreenHeader } from '../../shared/ui/Layout';
-import { CountUp } from '../../shared/ui/motion/CountUp';
 import { FlipList } from '../../shared/ui/motion/FlipList';
 import { RevealList } from '../../shared/ui/motion/RevealList';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { Skeleton, SourceStamp } from '../../shared/ui/Status';
+import { HubCard } from './HubCard';
+import TravelGuide from './TravelGuide';
 
 const MODES: readonly ChipOption<TravelMode>[] = [
   { value: 'train', label: 'travel.mode.train' },
   { value: 'bus', label: 'travel.mode.bus' },
   { value: 'flight', label: 'travel.mode.flight' },
 ];
-
-const MODE_ICON: Readonly<Record<TravelMode, IconName>> = {
-  train: 'train',
-  bus: 'bus',
-  flight: 'plane',
-};
-
-const MODE_LABEL: Readonly<Record<TravelMode, MessageKey>> = {
-  train: 'travel.mode.train',
-  bus: 'travel.mode.bus',
-  flight: 'travel.mode.flight',
-};
 
 export function filterTravel(
   items: readonly TravelFixture[],
@@ -63,46 +50,8 @@ export function filterTransitHubs(
   );
 }
 
-function HubCard({ hub }: { readonly hub: TransitHub }) {
-  const subtitle = `${t(MODE_LABEL[hub.mode])}${hub.code === null ? '' : ` · ${hub.code}`} · ${hub.distanceKm.toFixed(1)} km`;
-  return (
-    <li class="card" data-flip-id={hub.id}>
-      <div class="weather__top">
-        <span class="ghat-card__top">
-          <span class="link-card__icon link-card__icon--navy">
-            <Icon name={MODE_ICON[hub.mode]} />
-          </span>
-          <h3 class="card__title">{hub.name}</h3>
-        </span>
-        <span class="weather__pill">
-          {hub.code === null ? null : `${hub.code} · `}
-          <CountUp value={hub.distanceKm} decimals={1} suffix=" km" />
-        </span>
-      </div>
-      <p class="stamp">
-        <span>{t('state.source', { source: hub.source })}</span>
-      </p>
-      <a
-        class="button button--secondary"
-        href={hrefFor('map')}
-        onClick={() => {
-          mapFocus.value = {
-            id: hub.id,
-            name: hub.name,
-            subtitle,
-            lat: hub.lat,
-            lng: hub.lng,
-          };
-        }}
-      >
-        <Icon name="map" size={18} />
-        <span>{t('stay.osm.viewMap')}</span>
-      </a>
-    </li>
-  );
-}
-
-export default function TravelScreen() {
+/** The previous Travel screen. Kept unchanged as the rollback target (see vite.config.ts). */
+function LegacyTravelScreen() {
   const mode = useSignal<TravelMode>('train');
   const from = useSignal('');
   const liveState = useResource(travelLiveResource);
@@ -216,4 +165,8 @@ export default function TravelScreen() {
       </details>
     </>
   );
+}
+
+export default function TravelScreen() {
+  return TRAVEL_GUIDE ? <TravelGuide /> : <LegacyTravelScreen />;
 }
