@@ -28,6 +28,8 @@ import {
 } from './routes/landmarks';
 import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
 import { handlePublicMedia, PUBLIC_MEDIA_PATH } from './routes/media';
+import { handlePublicCms } from './routes/cms';
+import { handlePublicPush, PUSH_PREFIX } from './routes/push';
 import { handlePublicNews, PUBLIC_NEWS_PATH, type NewsItem } from './routes/news';
 import { handlePublicRiver, PUBLIC_RIVER_PATH, type RiverReading } from './routes/river';
 import { handlePublicStays, PUBLIC_STAYS_PATH, type LiveStay } from './routes/stays';
@@ -117,6 +119,22 @@ export interface Env {
   FLAG_CULTURE?: string;
   /** Worker secret: the bearer token that may report crowd levels. Without it the ingest route answers 503. */
   CROWD_INGEST_TOKEN?: string;
+  /** CMS module (google freebies): admin bearer token for /api/health and content sync routes. */
+  ADMIN_TOKEN?: string;
+  /** Google Sheets CMS sync: service-account JSON and the sheet id to read curated content from. */
+  GOOGLE_SA_JSON?: string;
+  GOOGLE_SHEET_ID?: string;
+  /** Machine translation for curated strings; needs an API key, and FLAG_GEMINI_SUMMARIES for summaries. */
+  GOOGLE_TRANSLATE_API_KEY?: string;
+  GEMINI_API_KEY?: string;
+  FLAG_GEMINI_SUMMARIES?: string;
+  /** Official YouTube videos (FLAG_YOUTUBE) synced from the playlist by the CMS job. */
+  FLAG_YOUTUBE?: string;
+  YOUTUBE_API_KEY?: string;
+  OFFICIAL_PLAYLIST_ID?: string;
+  /** Browser push for CMS notices: flag plus the VAPID private half (the public half is above). */
+  FLAG_PUBLIC_PUSH?: string;
+  VAPID_PRIVATE?: string;
 }
 
 /** Vite output: the file name carries a hash of the content, so a name never changes meaning. */
@@ -159,6 +177,24 @@ async function route(request: Request, env: Env): Promise<Response> {
         ? {}
         : { limiter: bindingRateLimiter(env.AUTH_RATE_LIMIT) }),
     });
+  }
+
+  // CMS public reads (verified notices, timetables, darshan slots, official YouTube videos),
+  // the browser-push subscription API, and the admin /api/health view. Null means the path is
+  // not one of these modules'. The admin write routes (/admin/notice, /admin/translate,
+  // /admin/sync-sheets) belong to the separate Access-protected admin Worker (tests call the
+  // handler directly), so they are deliberately not dispatched here.
+  const cmsPath = new URL(request.url).pathname;
+  if (
+    cmsPath === '/api/public/videos' ||
+    cmsPath.startsWith('/api/public/cms/') ||
+    cmsPath === '/api/health' ||
+    cmsPath.startsWith(PUSH_PREFIX)
+  ) {
+    const cms = await handlePublicCms(request, env);
+    if (cms !== null) return cms;
+    const push = await handlePublicPush(request, env);
+    if (push !== null) return push;
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') {
