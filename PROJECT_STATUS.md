@@ -22,6 +22,14 @@
 
 **Where the full old text is:** [docs/archive/PROJECT_STATUS_FULL_2026-11-27.md](docs/archive/PROJECT_STATUS_FULL_2026-11-27.md). Entries from 2026-11-26 are below; earlier ones are in the [entry archive](docs/archive/PROJECT_STATUS_ENTRIES_to_2026-11-25.md).
 
+## Dev-dependency security fix — 2026-12-04 IST
+
+- **Who:** owner asked for status and to finish the day; Claude Code (agent) ran `npm audit fix`. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
+- **What changed:** `package-lock.json` only (wrangler, miniflare, ws and tar bumped within range; some new transitive packages). No source change. Production not changed.
+- **Audit:** 8 vulnerabilities (1 critical, 6 high, 1 moderate) before; 1 high after. The remaining one is `tar` (GHSA series, no fix in the 7.x range) reached only through `license-checker-rseidelsohn`, a dev tool that is not shipped in the Worker.
+- **Checks (actual output):** `npm ci`, then `npm run check` under PowerShell (1354 passed, 24 skipped; format clean). Under Git Bash the same suite fails on import (`reading 'config'`), also on clean `main`; run checks in PowerShell.
+- **Not done:** production not redeployed (lockfile affects dev tooling only); the Dependabot update runs for `tar` still fail and were not examined.
+
 ## Staging: off-switches for help points and culture — 2026-12-03 IST
 
 - **Who:** owner chose "Commit and push" in chat; Claude Code (agent) pushed. Independent reviewer: NONE. **Legal sign-off: none (0 of 5 gates).**
