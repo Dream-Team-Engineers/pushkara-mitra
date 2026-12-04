@@ -3,6 +3,11 @@ import { GroupLocation } from './durable-objects/GroupLocation';
 import { memoryStore } from './http/edgeCache';
 import { envFlags } from './flags';
 import { publicError } from './http/errors';
+import {
+  handlePublicAmenities,
+  PUBLIC_AMENITIES_PATH,
+  type PublicAmenity,
+} from './routes/amenities';
 import { handlePublicAlerts, PUBLIC_ALERTS_PATH, type Alert } from './routes/alerts';
 import {
   handlePublicCulture,
@@ -16,7 +21,13 @@ import {
   PUBLIC_HELP_POINTS_PATH,
   type LiveHelpPoint,
 } from './routes/helpPoints';
+import {
+  handlePublicLandmarks,
+  PUBLIC_LANDMARKS_PATH,
+  type LandmarkCard,
+} from './routes/landmarks';
 import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
+import { handlePublicMedia, PUBLIC_MEDIA_PATH } from './routes/media';
 import { handlePublicNews, PUBLIC_NEWS_PATH, type NewsItem } from './routes/news';
 import { handlePublicRiver, PUBLIC_RIVER_PATH, type RiverReading } from './routes/river';
 import { handlePublicStays, PUBLIC_STAYS_PATH, type LiveStay } from './routes/stays';
@@ -37,6 +48,7 @@ const alertStore = memoryStore<readonly Alert[]>();
 const staysStore = memoryStore<readonly LiveStay[]>();
 const travelStore = memoryStore<readonly TransitHub[]>();
 const helpPointsStore = memoryStore<readonly LiveHelpPoint[]>();
+const amenitiesStore = memoryStore<readonly PublicAmenity[]>();
 const riverStore = memoryStore<readonly RiverReading[]>();
 const cultureStores: Record<
   CultureLocale,
@@ -45,6 +57,14 @@ const cultureStores: Record<
   en: memoryStore<readonly CultureArticle[]>(),
   te: memoryStore<readonly CultureArticle[]>(),
   hi: memoryStore<readonly CultureArticle[]>(),
+};
+const landmarkStores: Record<
+  CultureLocale,
+  ReturnType<typeof memoryStore<readonly LandmarkCard[]>>
+> = {
+  en: memoryStore<readonly LandmarkCard[]>(),
+  te: memoryStore<readonly LandmarkCard[]>(),
+  hi: memoryStore<readonly LandmarkCard[]>(),
 };
 
 export interface Env {
@@ -221,6 +241,18 @@ async function route(request: Request, env: Env): Promise<Response> {
       : publicError('CONTENT_UNAVAILABLE', 404);
   }
 
+  if (pathname === PUBLIC_LANDMARKS_PATH) {
+    return envFlags(env).isEnabled('culture')
+      ? handlePublicLandmarks(new URL(request.url), undefined, landmarkStores)
+      : publicError('CONTENT_UNAVAILABLE', 404);
+  }
+
+  if (pathname === PUBLIC_MEDIA_PATH) {
+    return envFlags(env).isEnabled('culture')
+      ? handlePublicMedia(new URL(request.url))
+      : publicError('CONTENT_UNAVAILABLE', 404);
+  }
+
   if (pathname === PUBLIC_STAYS_PATH) {
     // Off: nothing is asked of the map server and the screen shows no list.
     return envFlags(env).isEnabled('stays')
@@ -237,6 +269,12 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (pathname === PUBLIC_HELP_POINTS_PATH) {
     return envFlags(env).isEnabled('help-points')
       ? handlePublicHelpPoints(new URL(request.url), undefined, helpPointsStore)
+      : publicError('CONTENT_UNAVAILABLE', 404);
+  }
+
+  if (pathname === PUBLIC_AMENITIES_PATH) {
+    return envFlags(env).isEnabled('help-points')
+      ? handlePublicAmenities(new URL(request.url), undefined, amenitiesStore)
       : publicError('CONTENT_UNAVAILABLE', 404);
   }
 

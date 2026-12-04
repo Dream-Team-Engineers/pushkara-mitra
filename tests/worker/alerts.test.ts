@@ -3,6 +3,7 @@ import type { Store, Stored } from '../../src/http/edgeCache';
 import {
   handlePublicAlerts,
   parseAlerts,
+  parseCapXml,
   type Alert,
   type AlertFetcher,
 } from '../../src/routes/alerts';
@@ -89,5 +90,44 @@ describe('GET /api/public/alerts', () => {
     await handlePublicAlerts(url, ON, serve(rss(item('Rain', '1'))), store, () => NOW);
     const again = await handlePublicAlerts(url, ON, serve('', 500), store, () => NOW + 60_000);
     expect(await again.json()).toMatchObject({ items: [{ id: '1' }] });
+  });
+
+  it('enriches alerts from CAP 1.2 XML and drops expired or distant districts', async () => {
+    const capXml = (area: string, expires: string) =>
+      `<alert><info><language>en-IN</language><severity>Severe</severity>` +
+      `<headline>Heavy rain alert</headline><description>Expect 60 mm rain.</description>` +
+      `<instruction>Avoid riverbank steps.</instruction><expires>${expires}</expires>` +
+      `<area><areaDesc>${area}</areaDesc></area></info></alert>`;
+
+    const capFetcher: AlertFetcher = (target) => {
+      if (target.includes('rss_india')) {
+        return Promise.resolve(
+          new Response(
+            rss(item('Keep me', 'keep'), item('Expired', 'exp'), item('Far away', 'far')),
+          ),
+        );
+      }
+      if (target.includes('identifier=keep')) {
+        return Promise.resolve(
+          new Response(capXml('East Godavari, Kovvur', '2026-11-27T21:00:00Z')),
+        );
+      }
+      if (target.includes('identifier=exp')) {
+        return Promise.resolve(new Response(capXml('East Godavari', '2026-11-27T17:00:00Z')));
+      }
+      return Promise.resolve(new Response(capXml('Anantapur, Kurnool', '2026-11-27T21:00:00Z')));
+    };
+
+    const res = await handlePublicAlerts(url, ON, capFetcher, null, () => NOW);
+    const body = await res.json<{ items: Alert[] }>();
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({
+      id: 'keep',
+      title: 'Heavy rain alert',
+      severity: 'severe',
+      area: 'East Godavari, Kovvur',
+      instruction: 'Avoid riverbank steps.',
+    });
+    expect(parseCapXml('<rss/>', NOW)).toBeNull();
   });
 });

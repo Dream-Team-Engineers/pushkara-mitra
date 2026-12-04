@@ -8,7 +8,17 @@ import { animateEl } from './motion/motion';
 function AlertEntry({ item }: { readonly item: AlertItem }) {
   return (
     <div class="alert-banner__item">
-      <p class="alert-banner__text">{item.title}</p>
+      <p class="alert-banner__text">
+        {item.severity === undefined ? null : (
+          <span class="badge badge--warn">{t(`alerts.sev.${item.severity}`)}</span>
+        )}
+        <span> {item.title}</span>
+      </p>
+      {item.area === undefined ? null : (
+        <p class="card__meta">{t('alerts.area', { area: item.area })}</p>
+      )}
+      {item.description === undefined ? null : <p class="card__meta">{item.description}</p>}
+      {item.instruction === undefined ? null : <p class="card__meta">{item.instruction}</p>}
       <p class="alert-banner__meta">
         <span>
           {t('news.age', {

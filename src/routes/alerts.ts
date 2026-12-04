@@ -26,6 +26,8 @@ const MAX_BYTES = 700_000;
 const MAX_ITEMS = 5;
 const MAX_TITLE = 600;
 
+export type AlertSeverity = 'extreme' | 'severe' | 'moderate' | 'minor';
+
 export interface Alert {
   readonly id: string;
   readonly title: string;
@@ -33,11 +35,20 @@ export interface Alert {
   readonly url: string;
   /** ISO 8601 UTC. */
   readonly issuedAt: string;
+  readonly severity?: AlertSeverity;
+  readonly area?: string;
+  readonly description?: string;
+  readonly instruction?: string;
+  readonly expiresAt?: string;
 }
 
-function tag(block: string, name: string): string {
-  const match = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(block);
-  return (match?.[1] ?? '')
+const USER_AGENT = 'PushkaraMitra/1.0 (https://pushkaramitra.app)';
+const GODAVARI_AREA =
+  /East Godavari|Konaseema|West Godavari|Eluru|Kakinada|Rajahmundry|Rajamahendravaram|Kovvur|Godavari|Alluri|Andhra Pradesh|All India/i;
+const MAX_CAP_FETCH = 4;
+
+function decodeXmlText(raw: string): string {
+  return raw
     .replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1')
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
@@ -46,6 +57,67 @@ function tag(block: string, name: string): string {
     .replace(/<[^>]*>/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+function tag(block: string, name: string): string {
+  const match = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(block);
+  return decodeXmlText(match?.[1] ?? '');
+}
+
+function normalizeSeverity(raw: string): AlertSeverity | undefined {
+  const lower = raw.toLowerCase();
+  if (lower === 'extreme') return 'extreme';
+  if (lower === 'severe') return 'severe';
+  if (lower === 'moderate') return 'moderate';
+  if (lower === 'minor') return 'minor';
+  return undefined;
+}
+
+export interface CapDetails {
+  readonly expired: boolean;
+  readonly relevantArea: boolean;
+  readonly severity?: AlertSeverity;
+  readonly area?: string;
+  readonly headline?: string;
+  readonly description?: string;
+  readonly instruction?: string;
+  readonly expiresAt?: string;
+}
+
+/**
+ * Parses a CAP 1.2 `<alert>` XML document safely (no external entities) to extract expiry,
+ * severity, affected districts, and safety instructions. Returns null if not a CAP `<alert>`.
+ */
+export function parseCapXml(xml: string, now: number): CapDetails | null {
+  if (!/<alert[\s>]/i.test(xml)) return null;
+  const infoBlocks = [...xml.matchAll(/<info\b[^>]*>([\s\S]*?)<\/info>/gi)].map((m) => m[1] ?? '');
+  const info =
+    infoBlocks.find((b) => /^en/i.test(tag(b, 'language'))) ??
+    infoBlocks.find((b) => /^te/i.test(tag(b, 'language'))) ??
+    infoBlocks[0] ??
+    xml;
+
+  const expiresRaw = tag(info, 'expires') || tag(xml, 'expires');
+  const expiresMs = expiresRaw === '' ? Number.NaN : Date.parse(expiresRaw);
+  const expired = !Number.isNaN(expiresMs) && now > expiresMs;
+
+  const areaDesc = tag(info, 'areaDesc') || tag(xml, 'areaDesc');
+  const relevantArea = areaDesc === '' || GODAVARI_AREA.test(areaDesc);
+  const severity = normalizeSeverity(tag(info, 'severity'));
+  const headline = tag(info, 'headline').slice(0, 300);
+  const description = tag(info, 'description').slice(0, 500);
+  const instruction = tag(info, 'instruction').slice(0, 400);
+
+  return {
+    expired,
+    relevantArea,
+    ...(severity === undefined ? {} : { severity }),
+    ...(areaDesc === '' ? {} : { area: areaDesc.slice(0, 180) }),
+    ...(headline === '' ? {} : { headline }),
+    ...(description === '' ? {} : { description }),
+    ...(instruction === '' ? {} : { instruction }),
+    ...(!Number.isNaN(expiresMs) ? { expiresAt: new Date(expiresMs).toISOString() } : {}),
+  };
 }
 
 /** Andhra Pradesh items from the last six hours, newest first, one per distinct text. */
@@ -111,7 +183,36 @@ export async function handlePublicAlerts(
     // An empty list means "no recent alert", so it is only said when the feed really was read.
     if (!xml.includes('<channel>')) return publicError('CONTENT_UNAVAILABLE', 404);
     const time = now();
-    const items = parseAlerts(xml, time);
+    const parsed = parseAlerts(xml, time);
+    const enriched = await Promise.all(
+      parsed.slice(0, MAX_CAP_FETCH).map(async (alert): Promise<Alert | null> => {
+        try {
+          const capRes = await fetcher(alert.url, {
+            headers: { Accept: 'application/xml, text/xml', 'User-Agent': USER_AGENT },
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+            cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true },
+          });
+          if (!capRes.ok) return alert;
+          const cap = parseCapXml((await capRes.text()).slice(0, 120_000), time);
+          if (cap === null) return alert;
+          if (cap.expired || !cap.relevantArea) return null;
+          return {
+            ...alert,
+            ...(cap.headline !== undefined && cap.headline.length > 0
+              ? { title: cap.headline }
+              : {}),
+            ...(cap.severity === undefined ? {} : { severity: cap.severity }),
+            ...(cap.area === undefined ? {} : { area: cap.area }),
+            ...(cap.description === undefined ? {} : { description: cap.description }),
+            ...(cap.instruction === undefined ? {} : { instruction: cap.instruction }),
+            ...(cap.expiresAt === undefined ? {} : { expiresAt: cap.expiresAt }),
+          };
+        } catch {
+          return alert;
+        }
+      }),
+    );
+    const items = enriched.filter((entry): entry is Alert => entry !== null);
     await store?.write({
       value: items,
       confirmedAt: time,

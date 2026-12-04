@@ -64,6 +64,7 @@ describe('frontend content guard', () => {
       'https://www.openstreetmap.org/search?query=',
       'https://www.openstreetmap.org/?mlat=',
     ],
+    'shared/ui/YouTubeEmbed.tsx': ['https://www.youtube-nocookie.com/embed/'],
   };
 
   it('hard-codes no external URLs in application code', () => {

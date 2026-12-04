@@ -64,9 +64,16 @@ FLAG_TRAVEL = "enabled"
 # Help points and culture summaries (OQ-054). Staging only: the help points list needs fixing first.
 FLAG_HELP_POINTS = "enabled"
 FLAG_CULTURE = "enabled"
-# Daily sweep (03:30 UTC) that deletes ended groups and the first names on them. No location involved.
+# Daily sweep (03:30 UTC) + Sheets notices (15m) + timetables (hourly) + optional YouTube (6h).
 [env.staging.triggers]
-crons = ["30 3 * * *"]
+crons = ["30 3 * * *", "*/15 * * * *", "0 * * * *", "0 */6 * * *"]
+[[env.staging.queues.producers]]
+binding = "PUSH_QUEUE"
+queue = "pushkara-alerts-staging"
+[[env.staging.queues.consumers]]
+queue = "pushkara-alerts-staging"
+max_batch_size = 10
+max_batch_timeout = 5
 [env.staging.assets]
 directory = "./dist/web"
 binding = "ASSETS"
@@ -106,7 +113,14 @@ FLAG_PARTNERS = "enabled"
 FLAG_STAYS = "enabled"
 FLAG_TRAVEL = "enabled"
 [env.production.triggers]
-crons = ["30 3 * * *"]
+crons = ["30 3 * * *", "*/15 * * * *", "0 * * * *", "0 */6 * * *"]
+[[env.production.queues.producers]]
+binding = "PUSH_QUEUE"
+queue = "pushkara-alerts-production"
+[[env.production.queues.consumers]]
+queue = "pushkara-alerts-production"
+max_batch_size = 10
+max_batch_timeout = 5
 [env.production.assets]
 directory = "./dist/web"
 binding = "ASSETS"

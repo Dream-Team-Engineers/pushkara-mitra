@@ -20,9 +20,25 @@ export const PUBLIC_NEWS_PATH = '/api/public/news';
 export interface NewsFeed {
   readonly publisher: string;
   readonly url: string;
+  readonly official?: boolean;
 }
 
 export const NEWS_FEEDS: readonly NewsFeed[] = [
+  {
+    publisher: 'PIB India (Telugu)',
+    url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=16&Regid=5',
+    official: true,
+  },
+  {
+    publisher: 'PIB India (English)',
+    url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3',
+    official: true,
+  },
+  {
+    publisher: 'PIB India (Hindi)',
+    url: 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=3',
+    official: true,
+  },
   { publisher: 'Siasat', url: 'https://www.siasat.com/tag/godavari-pushkaralu/feed/' },
   { publisher: 'Telangana Today', url: 'https://telanganatoday.com/tag/godavari-pushkaralu/feed' },
   {
@@ -39,7 +55,7 @@ const OUTAGE_MS = 24 * 60 * 60 * 1000;
 const MAX_FEED_BYTES = 700_000;
 const MAX_LINK = 2000;
 /** Only items that mention the festival are kept (tag feeds and regional feeds carry other stories). */
-const TOPIC = /pushkar/i;
+const TOPIC = /pushkar|పుష్కర|పుష్కరా|पुष्कर/i;
 
 const MAX_SUMMARY = 240;
 
@@ -48,6 +64,7 @@ export interface NewsItem {
   readonly title: string;
   readonly summary?: string | null;
   readonly source: string;
+  readonly official?: boolean;
   readonly url: string;
   /** ISO 8601 UTC. */
   readonly publishedAt: string;
@@ -81,7 +98,11 @@ function tag(block: string, name: string): string | null {
  * Parses RSS 2.0 `<item>` blocks from one publisher. Items that do not mention Pushkaralu, or have
  * no title, https link or valid date, are dropped. The publisher name comes from our own list.
  */
-export function parseNewsFeed(xml: string, publisher: string): readonly NewsItem[] {
+export function parseNewsFeed(
+  xml: string,
+  publisher: string,
+  official = false,
+): readonly NewsItem[] {
   const items: NewsItem[] = [];
   for (const match of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const block = match[1] ?? '';
@@ -104,6 +125,7 @@ export function parseNewsFeed(xml: string, publisher: string): readonly NewsItem
       title,
       ...(summary === null ? {} : { summary }),
       source: publisher,
+      ...(official ? { official: true } : {}),
       url: link,
       publishedAt: new Date(time).toISOString(),
     });
@@ -130,12 +152,19 @@ export type FeedFetcher = (url: string, init: RequestInit) => Promise<Response>;
 
 async function readFeed(feed: NewsFeed, fetcher: FeedFetcher): Promise<readonly NewsItem[]> {
   const upstream = await fetcher(feed.url, {
-    headers: { Accept: 'application/rss+xml, application/xml, text/xml' },
+    headers: {
+      Accept: 'application/rss+xml, application/xml, text/xml',
+      'User-Agent': 'PushkaraMitra/1.0 (https://pushkaramitra.app)',
+    },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true },
   });
   if (!upstream.ok) return [];
-  return parseNewsFeed((await upstream.text()).slice(0, MAX_FEED_BYTES), feed.publisher);
+  return parseNewsFeed(
+    (await upstream.text()).slice(0, MAX_FEED_BYTES),
+    feed.publisher,
+    feed.official === true,
+  );
 }
 
 function answer(items: readonly NewsItem[], fetchedAt: number): Response {

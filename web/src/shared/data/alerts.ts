@@ -8,6 +8,8 @@ import { useResource } from './useResource';
  * so the screen keeps its last good data. A 404 means FLAG_ALERTS is off or unavailable: callers
  * show nothing. Links only ever point to https pages.
  */
+export type AlertSeverity = 'extreme' | 'severe' | 'moderate' | 'minor';
+
 export interface AlertItem {
   readonly id: string;
   readonly title: string;
@@ -15,6 +17,11 @@ export interface AlertItem {
   readonly url: string;
   /** ISO 8601 UTC. */
   readonly issuedAt: string;
+  readonly severity?: AlertSeverity;
+  readonly area?: string;
+  readonly description?: string;
+  readonly instruction?: string;
+  readonly expiresAt?: string;
 }
 
 const ALERTS_PATH = '/api/public/alerts';

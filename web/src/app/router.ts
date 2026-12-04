@@ -17,6 +17,8 @@ export const ROUTE_IDS = [
   'partner',
   'advertise',
   'about',
+  'credits',
+  'alerts',
   'settings',
   'privacy',
   'deleteAccount',
@@ -45,6 +47,8 @@ export const ROUTES: readonly RouteInfo[] = [
   { id: 'partner', path: '/partner', titleKey: 'module.partner.title' },
   { id: 'advertise', path: '/advertise', titleKey: 'module.advertise.title' },
   { id: 'about', path: '/about', titleKey: 'module.about.title' },
+  { id: 'credits', path: '/credits', titleKey: 'credits.title' },
+  { id: 'alerts', path: '/alerts', titleKey: 'alerts.title' },
   { id: 'settings', path: '/settings', titleKey: 'settings.title' },
   { id: 'privacy', path: '/privacy', titleKey: 'privacy.title' },
   { id: 'deleteAccount', path: '/delete-account', titleKey: 'delete.title' },
@@ -74,7 +78,15 @@ export const current = signal<RouteState>('home');
 /** Starts listening to hash changes. Returns a stop function. */
 export function startRouter(): () => void {
   const sync = (): void => {
-    current.value = parseHash(window.location.hash);
+    const hash = window.location.hash;
+    if (hash === '' && window.location.pathname !== '/') {
+      const pathRoute = parseHash(`#${window.location.pathname}`);
+      if (pathRoute !== 'notFound') {
+        current.value = pathRoute;
+        return;
+      }
+    }
+    current.value = parseHash(hash);
   };
   sync();
   window.addEventListener('hashchange', sync);

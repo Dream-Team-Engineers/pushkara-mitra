@@ -14,6 +14,7 @@ import { AlertBanner } from '../../shared/ui/AlertBanner';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { Bi } from '../../shared/ui/Bi';
 import { Marquee } from '../../shared/ui/Marquee';
+import { PanchangStrip } from '../../shared/ui/PanchangStrip';
 import { CountUp } from '../../shared/ui/motion/CountUp';
 import { WeatherGlyph } from '../../shared/ui/motion/WeatherGlyph';
 
@@ -248,6 +249,11 @@ function WeatherStrip({ live }: { readonly live: ReturnType<typeof useLiveWeathe
           <p class="weather__status">{t('home.weather.unavailable')}</p>
         ) : (
           <p class="weather__pills">
+            {live.feelsLikeC === undefined ? null : (
+              <span class="weather__pill">
+                {t('home.weather.feelsLike', { temp: live.feelsLikeC })}
+              </span>
+            )}
             <span class="weather__pill">
               {t('home.weather.humidity')} <CountUp value={live.humidity} suffix="%" />
             </span>
@@ -311,6 +317,7 @@ export default function HomeScreen() {
         </h1>
       </section>
       <CountdownCard />
+      <PanchangStrip />
       <section class="section" aria-labelledby="quick-title">
         <h2 id="quick-title" class="section__title">
           <Bi k="home.quickAccess" />

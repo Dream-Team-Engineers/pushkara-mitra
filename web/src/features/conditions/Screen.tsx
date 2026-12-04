@@ -220,13 +220,22 @@ export function LiveConditionsScreen() {
                     <CountUp value={weather.tempC} suffix="°C" />
                   </p>
                   <p class="tile__sub">
+                    {weather.feelsLikeC === undefined
+                      ? ''
+                      : `${t('home.weather.feelsLike', { temp: weather.feelsLikeC })} · `}
                     {weather.condition === null ? '' : `${t(WEATHER_LABELS[weather.condition])} · `}
                     {t('home.weather.humidity')} <CountUp value={weather.humidity} suffix="%" />
                   </p>
                 </div>
               </div>
-            ) : tile.id === 'river' && gauges !== null ? (
-              <RiverGauge items={gauges} />
+            ) : tile.id === 'river' ? (
+              gauges !== null ? (
+                <RiverGauge items={gauges} />
+              ) : (
+                <div class="tile__gauges">
+                  <p class="tile__sub">{t('conditions.riverThresholds')}</p>
+                </div>
+              )
             ) : (
               <p>{t('crowd.noData')}</p>
             )}

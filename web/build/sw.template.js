@@ -29,6 +29,12 @@ const DATA = [
   '/api/public/content/help-points',
 ];
 const DATA_SET = new Set(DATA);
+const CMS_DATA_SET = new Set([
+  '/api/public/cms/notices',
+  '/api/public/cms/timetables',
+  '/api/public/cms/darshan',
+  '/api/public/cms/translations',
+]);
 // Set on the stored copy, so the page can say it is showing saved information.
 const SAVED_HEADER = 'X-Saved-Copy';
 // On a weak signal, answer from the saved copy before the page gives up (it waits 8 seconds).
@@ -134,7 +140,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || request.headers.has('Authorization')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.search !== '') return;
-  if (DATA_SET.has(url.pathname)) {
+  if (DATA_SET.has(url.pathname) || CMS_DATA_SET.has(url.pathname)) {
     event.respondWith(respondData(url.pathname, request, event));
     return;
   }
@@ -196,9 +202,32 @@ async function respondData(path, request, event) {
   }
 }
 
-// Partner phone notifications (ADR 0020). The push is empty: the notification text is fixed here and
-// names no ghat, kind, person or place. These handlers make no network request and cache nothing.
+// Partner phone notifications (ADR 0020) and Pilgrim Alert Web Push (RFC 8291).
+// Empty pushes always show the fixed partner nudge; alert payloads validate same-origin routes.
+// These handlers make no network request and cache nothing.
 self.addEventListener('push', (event) => {
+  let payload = null;
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch {
+      payload = null;
+    }
+  }
+  if (payload && typeof payload.title === 'string' && typeof payload.body === 'string') {
+    const targetUrl =
+      typeof payload.url === 'string' && payload.url.startsWith('/') ? payload.url : '/#/alerts';
+    event.waitUntil(
+      self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: '/icon-192.png',
+        tag: 'pushkara-alert',
+        renotify: true,
+        data: { url: targetUrl },
+      }),
+    );
+    return;
+  }
   event.waitUntil(
     self.registration.showNotification('Pushkara Mitra', {
       body: 'A new request is waiting.',
@@ -209,17 +238,27 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// A tap always opens the app's own Partners screen; nothing from the push can choose the address.
+// Opens the alert target (for alerts) or the Partners screen (for partner nudges).
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const rawUrl =
+    event.notification && event.notification.data && typeof event.notification.data.url === 'string'
+      ? event.notification.data.url
+      : null;
+  const target =
+    rawUrl !== null && rawUrl.startsWith('/')
+      ? rawUrl
+      : event.notification && event.notification.tag === 'pushkara-alert'
+        ? '/#/alerts'
+        : '/#/partners';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {
         if ('focus' in client && 'navigate' in client) {
-          return client.focus().then(() => client.navigate('/#/partners'));
+          return client.focus().then(() => client.navigate(target));
         }
       }
-      return self.clients.openWindow('/#/partners');
+      return self.clients.openWindow(target);
     }),
   );
 });

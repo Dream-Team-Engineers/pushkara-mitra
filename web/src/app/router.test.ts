@@ -38,7 +38,9 @@ describe('route table', () => {
         id !== 'deleteAccount' &&
         id !== 'partner' &&
         id !== 'advertise' &&
-        id !== 'about',
+        id !== 'about' &&
+        id !== 'credits' &&
+        id !== 'alerts',
     );
     expect(modules).toHaveLength(10);
   });
