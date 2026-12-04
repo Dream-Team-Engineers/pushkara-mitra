@@ -141,11 +141,12 @@ describe('public module screens', () => {
     expect(html).toContain(t('home.sponsored'));
     expect(html).toContain(t('stay.rank.body'));
     expect(html).not.toMatch(/href="http:/);
-    // Every outside link opens in a new tab without handing over the opener.
+    // Operator info cards display the source without navigating away: no outside links at all.
     for (const tag of html.match(/<a [^>]*href="https:[^>]*>/g) ?? []) {
       expect(tag).toContain('rel="noopener noreferrer"');
     }
-    expect(html).toContain('https://eastgodavari.ap.gov.in/Hotels');
+    expect(html).toContain('<div class="card link-card"');
+    expect(html).toContain('East Godavari District');
   });
 
   it('shows no crowd level for official ghats, and frames crowds as estimates', async () => {

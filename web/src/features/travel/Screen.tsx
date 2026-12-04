@@ -8,7 +8,7 @@ import { TRAVEL_LINKS } from '../../shared/data/sourceLinks';
 import { travelLiveResource, type TransitHub } from '../../shared/data/travel';
 import { useResource } from '../../shared/data/useResource';
 import { t } from '../../shared/i18n/i18n';
-import { LinkCards } from '../../shared/ui/LinkCards';
+import { InfoCards } from '../../shared/ui/InfoCards';
 import { ChipGroup, type ChipOption } from '../../shared/ui/Chips';
 import { ScreenHeader } from '../../shared/ui/Layout';
 import { FlipList } from '../../shared/ui/motion/FlipList';
@@ -161,7 +161,7 @@ function LegacyTravelScreen() {
           <Bi k="links.travel.heading" />
         </summary>
         <p class="note">{t('links.travel.note')}</p>
-        <LinkCards links={TRAVEL_LINKS} />
+        <InfoCards links={TRAVEL_LINKS} />
       </details>
     </>
   );

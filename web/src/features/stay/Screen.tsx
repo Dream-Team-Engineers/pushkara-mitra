@@ -10,7 +10,7 @@ import { useResource } from '../../shared/data/useResource';
 import { formatNumber, t, type MessageKey } from '../../shared/i18n/i18n';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
-import { LinkCards } from '../../shared/ui/LinkCards';
+import { InfoCards } from '../../shared/ui/InfoCards';
 import { ChipGroup, type ChipOption } from '../../shared/ui/Chips';
 import { ScreenHeader } from '../../shared/ui/Layout';
 import { CountUp } from '../../shared/ui/motion/CountUp';
@@ -166,7 +166,7 @@ export default function StayScreen() {
         <summary>
           <Bi k="links.stay.heading" />
         </summary>
-        <LinkCards links={STAY_LINKS} />
+        <InfoCards links={STAY_LINKS} />
       </details>
     </>
   );
