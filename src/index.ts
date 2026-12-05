@@ -30,6 +30,10 @@ import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
 import { handlePublicMedia, PUBLIC_MEDIA_PATH } from './routes/media';
 import { handlePublicCms } from './routes/cms';
 import { handlePublicPush, PUSH_PREFIX } from './routes/push';
+import { syncNoticesFromSheets, syncTimetablesFromSheets } from './google/sheets';
+import { syncYouTubePlaylist } from './google/youtube';
+import { runAlertsJob } from './jobs/alerts';
+import { processPushBatch, type PushQueueMessage } from './push/queue';
 import { handlePublicNews, PUBLIC_NEWS_PATH, type NewsItem } from './routes/news';
 import { handlePublicRiver, PUBLIC_RIVER_PATH, type RiverReading } from './routes/river';
 import { handlePublicStays, PUBLIC_STAYS_PATH, type LiveStay } from './routes/stays';
@@ -135,7 +139,12 @@ export interface Env {
   /** Browser push for CMS notices: flag plus the VAPID private half (the public half is above). */
   FLAG_PUBLIC_PUSH?: string;
   VAPID_PRIVATE?: string;
+  /** Queue that carries browser push batches to the consumer in this Worker. */
+  PUSH_QUEUE?: Queue<PushQueueMessage>;
 }
+
+/** The daily retention sweep's schedule; every other cron string runs a content job instead. */
+const RETENTION_CRON = '30 3 * * *';
 
 /** Vite output: the file name carries a hash of the content, so a name never changes meaning. */
 const VERSIONED_ASSET = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|mjs|css)$/;
@@ -344,14 +353,52 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const googleSignIn = env.GOOGLE_CLIENT_ID !== undefined && env.GOOGLE_CLIENT_ID !== '';
     const deviceLocation = env.DEVICE_LOCATION === 'enabled';
-    return withSecurityHeaders(await route(request, env), googleSignIn, deviceLocation);
+    const youtube = envFlags(env).isEnabled('youtube');
+    return withSecurityHeaders(await route(request, env), googleSignIn, deviceLocation, youtube);
   },
-  /** Daily retention sweep: ended groups and their first names; partners one year after the event. */
-  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
-    const repo = repositoryFor(env);
-    if (repo === undefined) return;
-    const now = new Date().toISOString();
-    await repo.purgeEndedGroups(now);
-    await repo.purgePartners(now, PARTNER_RETENTION_ENDS_AT);
+  /**
+   * Cron dispatch by schedule string (see wrangler.toml):
+   * `30 3 * * *` retention sweep (ended groups and their first names; partners one year after the event);
+   * every 15 minutes: Sheets notices and the NDMA SACHET alert check; hourly: Sheets timetables;
+   * every 6 hours: official YouTube playlist. Each job is off or a no-op without its flag or secrets,
+   * and one failing job never stops the others.
+   */
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (controller.cron === RETENTION_CRON) {
+      const repo = repositoryFor(env);
+      if (repo === undefined) return;
+      const now = new Date().toISOString();
+      await repo.purgeEndedGroups(now);
+      await repo.purgePartners(now, PARTNER_RETENTION_ENDS_AT);
+      return;
+    }
+    const sheetsConfigured =
+      (env.GOOGLE_SHEET_ID ?? '').trim() !== '' && (env.GOOGLE_SA_JSON ?? '').trim() !== '';
+    const jobs: Promise<unknown>[] = [];
+    if (controller.cron === '*/15 * * * *') {
+      if (sheetsConfigured) jobs.push(syncNoticesFromSheets(env));
+      jobs.push(runAlertsJob(env));
+    } else if (controller.cron === '0 * * * *') {
+      if (sheetsConfigured) jobs.push(syncTimetablesFromSheets(env));
+    } else if (controller.cron === '0 */6 * * *') {
+      jobs.push(syncYouTubePlaylist(env));
+    }
+    await Promise.allSettled(jobs);
   },
-} satisfies ExportedHandler<Env>;
+  /** Browser push delivery: one queue message is one batch of up to 25 subscriptions. */
+  async queue(batch: MessageBatch<PushQueueMessage>, env: Env): Promise<void> {
+    const db = env.DB;
+    if (db === undefined) {
+      batch.retryAll();
+      return;
+    }
+    for (const message of batch.messages) {
+      try {
+        await processPushBatch(db, env, message.body);
+        message.ack();
+      } catch {
+        message.retry();
+      }
+    }
+  },
+} satisfies ExportedHandler<Env, PushQueueMessage>;
