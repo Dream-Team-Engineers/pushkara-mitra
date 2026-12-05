@@ -20,10 +20,29 @@ import { serviceWorkerPlugin } from './web/build/sw';
 const GOOGLE_CLIENT_ID_PUBLIC =
   '433695131529-igclhmojpijekd1nq65m2jnue5rno8tr.apps.googleusercontent.com';
 
-/** Short commit of the source being built, shown in the app so a stale copy is easy to spot. */
+/**
+ * What the app shows as "Build ...": short commit, the build time in India time (12-hour clock) and a
+ * number: the pull request number when the commit message has one ("(#123)"), otherwise the commit
+ * count (there are no pull requests since the owner's 2026-11-14 direction).
+ */
 function buildId(): string {
+  const git = (args: string): string => execSync(`git ${args}`, { encoding: 'utf8' }).trim();
   try {
-    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    const sha = git('rev-parse --short HEAD');
+    const pr = /\(#(\d+)\)/.exec(git('log -1 --format=%s'))?.[1];
+    const number = pr ?? git('rev-list --count HEAD');
+    const when = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    })
+      .format(new Date())
+      .replace(/\s*(am|pm)$/i, (_all, meridiem: string) => ` ${meridiem.toUpperCase()}`);
+    return `${sha} · ${when} IST · #${number}`;
   } catch {
     return 'unknown';
   }
@@ -37,7 +56,7 @@ export default defineConfig(({ mode }) => {
     root: 'web',
     define: {
       'import.meta.env.VITE_BUILD_ID': JSON.stringify(
-        `${buildId()}${mode === 'staging' ? ' staging' : ''}`,
+        `${buildId()}${mode === 'staging' ? ' · staging' : ''}`,
       ),
       'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(
         staging || release ? GOOGLE_CLIENT_ID_PUBLIC : '',
