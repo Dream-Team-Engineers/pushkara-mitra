@@ -11,19 +11,23 @@ const untouchedDb = {
   },
 } as unknown as D1Database;
 
-const controller = (cron: string): ScheduledController => ({
+const controller = (cron: string, scheduledTime = 0): ScheduledController => ({
   cron,
-  scheduledTime: 0,
+  scheduledTime,
   noRetry: () => undefined,
 });
 
 describe('scheduled cron dispatch', () => {
-  it.each(['*/15 * * * *', '0 * * * *', '0 */6 * * *'])(
+  it.each([
+    ['a quarter-hour run', Date.UTC(2026, 11, 5, 3, 15)],
+    ['an on-the-hour run', Date.UTC(2026, 11, 5, 4, 0)],
+    ['a sixth-hour run', Date.UTC(2026, 11, 5, 6, 0)],
+  ])(
     'does nothing, and writes nothing, for %s when no flag or secret is set',
-    async (cron) => {
+    async (_label, at) => {
       const fetcher = vi.spyOn(globalThis, 'fetch');
       await expect(
-        worker.scheduled(controller(cron), { DB: untouchedDb }),
+        worker.scheduled(controller('*/15 * * * *', at), { DB: untouchedDb }),
       ).resolves.toBeUndefined();
       expect(fetcher).not.toHaveBeenCalled();
       fetcher.mockRestore();

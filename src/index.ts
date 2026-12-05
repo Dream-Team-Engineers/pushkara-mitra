@@ -339,9 +339,10 @@ export default {
   /**
    * Cron dispatch by schedule string (see wrangler.toml):
    * `30 3 * * *` retention sweep (ended groups and their first names; partners one year after the event);
-   * every 15 minutes: Sheets notices; hourly: Sheets timetables;
-   * every 6 hours: official YouTube playlist. Each job is off or a no-op without its flag or secrets,
-   * and one failing job never stops the others.
+   * the every-15-minutes schedule is the one schedule for all content jobs (Workers Free allows 5 cron schedules per account):
+   * every run syncs Sheets notices; on the hour (UTC) it also syncs Sheets timetables; every sixth hour
+   * it also refreshes the official YouTube playlist. Each job is off or a no-op without its flag or
+   * secrets, and one failing job never stops the others.
    */
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
     if (controller.cron === RETENTION_CRON) {
@@ -355,13 +356,11 @@ export default {
     const sheetsConfigured =
       (env.GOOGLE_SHEET_ID ?? '').trim() !== '' && (env.GOOGLE_SA_JSON ?? '').trim() !== '';
     const jobs: Promise<unknown>[] = [];
-    if (controller.cron === '*/15 * * * *') {
-      if (sheetsConfigured) jobs.push(syncNoticesFromSheets(env));
-    } else if (controller.cron === '0 * * * *') {
-      if (sheetsConfigured) jobs.push(syncTimetablesFromSheets(env));
-    } else if (controller.cron === '0 */6 * * *') {
-      jobs.push(syncYouTubePlaylist(env));
-    }
+    const at = new Date(controller.scheduledTime);
+    const onTheHour = at.getUTCMinutes() === 0;
+    if (sheetsConfigured) jobs.push(syncNoticesFromSheets(env));
+    if (sheetsConfigured && onTheHour) jobs.push(syncTimetablesFromSheets(env));
+    if (onTheHour && at.getUTCHours() % 6 === 0) jobs.push(syncYouTubePlaylist(env));
     await Promise.allSettled(jobs);
   },
 } satisfies ExportedHandler<Env>;

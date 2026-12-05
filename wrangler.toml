@@ -64,9 +64,9 @@ FLAG_TRAVEL = "enabled"
 # Help points and culture summaries (OQ-054). Staging only: the help points list needs fixing first.
 FLAG_HELP_POINTS = "enabled"
 FLAG_CULTURE = "enabled"
-# Daily sweep (03:30 UTC) + Sheets notices (15m) + timetables (hourly) + optional YouTube (6h). No queue.
+# Daily sweep (03:30 UTC) + Sheets notices (15m) + timetables (hourly) + optional YouTube (6h), all on the 15-minute schedule (Workers Free: 5 cron schedules per account). No queue.
 [env.staging.triggers]
-crons = ["30 3 * * *", "*/15 * * * *", "0 * * * *", "0 */6 * * *"]
+crons = ["30 3 * * *", "*/15 * * * *"]
 [env.staging.assets]
 directory = "./dist/web"
 binding = "ASSETS"
@@ -106,7 +106,7 @@ FLAG_PARTNERS = "enabled"
 FLAG_STAYS = "enabled"
 FLAG_TRAVEL = "enabled"
 [env.production.triggers]
-crons = ["30 3 * * *", "*/15 * * * *", "0 * * * *", "0 */6 * * *"]
+crons = ["30 3 * * *", "*/15 * * * *"]
 [env.production.assets]
 directory = "./dist/web"
 binding = "ASSETS"
