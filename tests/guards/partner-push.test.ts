@@ -23,10 +23,10 @@ describe('partner push guard (ADR 0020)', () => {
     const block = sw.slice(start, end);
     expect(block).not.toMatch(/\bfetch\s*\(/);
     expect(block).not.toMatch(/\bcaches\b/);
-    // Empty partner push still shows fixed text and opens the app's own Partners screen.
+    expect(block).not.toMatch(/event\.data/);
+    // The text is fixed here; the click always opens the app's own Partners screen.
     expect(block).toContain("'A new request is waiting.'");
     expect(block).toContain("'/#/partners'");
-    expect(block).toContain("'/#/alerts'");
   });
 
   it('holds the VAPID private key in the admin Worker only', () => {

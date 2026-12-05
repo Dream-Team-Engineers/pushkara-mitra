@@ -1,6 +1,7 @@
--- Google freebies layer: Sheets CMS cache, build-time translations + quota, public Web Push subscriptions,
--- optional YouTube metadata (30-day refresh/purge), and fetch_log / sync state.
--- No user GPS, coordinates, names, or personal data are stored here (Non-negotiable rule 2).
+-- Google freebies layer: Sheets CMS cache, build-time translations + quota, optional YouTube metadata
+-- (30-day refresh/purge), and fetch_log / sync state. No user GPS, coordinates, names, accounts or
+-- browser push addresses are stored here (Non-negotiable rule 2). Public Web Push tables were removed
+-- 2026-12-05 before this migration reached production.
 -- Separate each statement with a blank line (tests split on `;\s*\n\s*\n`).
 
 CREATE TABLE cms_notice (
@@ -103,28 +104,6 @@ CREATE TABLE fetch_log (
 ) STRICT;
 
 CREATE INDEX idx_fetch_log_source ON fetch_log (source, created_at);
-
-CREATE TABLE push_sub (
-  endpoint   TEXT NOT NULL PRIMARY KEY CHECK (endpoint LIKE 'https://%' AND length(endpoint) <= 600),
-  p256dh     TEXT NOT NULL,
-  auth       TEXT NOT NULL,
-  lang       TEXT NOT NULL CHECK (lang IN ('te','en','hi')),
-  topics     TEXT NOT NULL,
-  created_at TEXT NOT NULL,
-  last_ok_at TEXT,
-  fail_count INTEGER NOT NULL DEFAULT 0
-) STRICT;
-
-CREATE TABLE push_topic_rate (
-  topic        TEXT NOT NULL PRIMARY KEY,
-  last_sent_at TEXT NOT NULL
-) STRICT;
-
-CREATE TABLE alert_seen (
-  alert_id   TEXT NOT NULL PRIMARY KEY,
-  severity   TEXT NOT NULL,
-  pushed_at  TEXT NOT NULL
-) STRICT;
 
 CREATE TABLE youtube_video (
   id            TEXT NOT NULL PRIMARY KEY,

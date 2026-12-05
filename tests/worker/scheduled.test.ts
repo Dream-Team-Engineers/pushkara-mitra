@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import worker, { type Env } from '../../src/index';
-import type { PushQueueMessage } from '../../src/push/queue';
 
 /** A database that fails the test if anything touches it. */
 const untouchedDb = {
@@ -17,29 +16,6 @@ const controller = (cron: string): ScheduledController => ({
   scheduledTime: 0,
   noRetry: () => undefined,
 });
-
-const message = (): PushQueueMessage => ({
-  kind: 'alert-push-batch',
-  severity: 'severe',
-  url: '/alerts',
-  payloadsByLang: {
-    te: { title: 't', body: 'b', url: '/alerts', severity: 'severe' },
-    en: { title: 't', body: 'b', url: '/alerts', severity: 'severe' },
-    hi: { title: 't', body: 'b', url: '/alerts', severity: 'severe' },
-  },
-  targets: [],
-});
-
-const batchOf = (body: PushQueueMessage) => {
-  const ack = vi.fn();
-  const retry = vi.fn();
-  const retryAll = vi.fn();
-  const batch = {
-    messages: [{ body, ack, retry }],
-    retryAll,
-  } as unknown as MessageBatch<PushQueueMessage>;
-  return { batch, ack, retry, retryAll };
-};
 
 describe('scheduled cron dispatch', () => {
   it.each(['*/15 * * * *', '0 * * * *', '0 */6 * * *'])(
@@ -59,19 +35,13 @@ describe('scheduled cron dispatch', () => {
   });
 });
 
-describe('push queue consumer', () => {
-  it('acknowledges a batch it could process', async () => {
-    const { batch, ack, retry } = batchOf(message());
-    await worker.queue(batch, { DB: untouchedDb });
-    expect(ack).toHaveBeenCalledTimes(1);
-    expect(retry).not.toHaveBeenCalled();
-  });
-
-  it('asks for a retry of everything when the database is missing', async () => {
-    const { batch, ack, retryAll } = batchOf(message());
-    await worker.queue(batch, {});
-    expect(retryAll).toHaveBeenCalledTimes(1);
-    expect(ack).not.toHaveBeenCalled();
+describe('no queue or browser push', () => {
+  it('exports no queue consumer and routes no push path', async () => {
+    expect('queue' in worker).toBe(false);
+    for (const path of ['/api/push/config', '/api/push/subscribe']) {
+      const response = await worker.fetch(new Request(`https://pushkaramitra.app${path}`), {});
+      expect(response.status).toBe(404);
+    }
   });
 });
 

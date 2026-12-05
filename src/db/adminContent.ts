@@ -4,15 +4,13 @@ import { currentMonthKey, getMonthlyCharsUsed, MONTHLY_CHAR_LIMIT } from '../goo
 /**
  * Read-only health of the Google content layer for the staff dashboard Worker (ADR 0018): when each feed
  * last worked, the Cloud Translation character budget, and which pieces are switched on. It runs SELECT
- * statements only and never returns a secret, a sheet id, or a push endpoint (only a count).
+ * statements only and never returns a secret or a sheet id.
  */
 export interface ContentHealthEnv {
   readonly GOOGLE_SA_JSON?: string | undefined;
   readonly GOOGLE_SHEET_ID?: string | undefined;
   readonly GOOGLE_TRANSLATE_API_KEY?: string | undefined;
-  readonly FLAG_PUBLIC_PUSH?: string | undefined;
   readonly FLAG_YOUTUBE?: string | undefined;
-  readonly FLAG_GEMINI_SUMMARIES?: string | undefined;
 }
 
 const set = (value: string | undefined): boolean => typeof value === 'string' && value !== '';
@@ -23,7 +21,7 @@ export async function contentHealth(
   nowMs: number,
 ): Promise<Record<string, unknown>> {
   const month = currentMonthKey(nowMs);
-  const [charsUsed, syncRows, logRows, successRows, pushSubCount] = await Promise.all([
+  const [charsUsed, syncRows, logRows, successRows] = await Promise.all([
     getMonthlyCharsUsed(db, month),
     db.prepare('SELECT feed, body_hash, last_checked_at, last_changed_at FROM cms_sync_state').all<{
       feed: string;
@@ -50,7 +48,6 @@ export async function contentHealth(
            FROM fetch_log WHERE status IN ('ok', 'unchanged') GROUP BY source`,
       )
       .all<{ source: string; last_success_at: string }>(),
-    db.prepare('SELECT COUNT(*) AS n FROM push_sub').first<{ n: number }>(),
   ]);
   return {
     status: 'ok',
@@ -65,13 +62,10 @@ export async function contentHealth(
     ),
     syncState: syncRows.results,
     recentFetchLog: logRows.results,
-    pushSubscriptions: pushSubCount?.n ?? 0,
     flags: {
       sheetsConfigured: set(env.GOOGLE_SHEET_ID) && set(env.GOOGLE_SA_JSON),
       translateConfigured: set(env.GOOGLE_TRANSLATE_API_KEY),
-      publicPushEnabled: envFlags(env).isEnabled('public-push'),
       youtubeEnabled: envFlags(env).isEnabled('youtube'),
-      geminiEnabled: envFlags(env).isEnabled('gemini-summaries'),
     },
   };
 }

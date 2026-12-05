@@ -471,7 +471,7 @@ describe('saved copy of the public lists', () => {
   });
 });
 
-describe('push notifications and CMS offline cache', () => {
+describe('partner push and CMS offline cache', () => {
   it('caches /api/public/cms/notices on fetch and serves saved copy offline', async () => {
     let down = false;
     const h = load(['/'], 'v1', (url) => {
@@ -494,7 +494,7 @@ describe('push notifications and CMS offline cache', () => {
     expect(offlineRes?.headers.has('X-Saved-Copy')).toBe(true);
   });
 
-  it('handles empty partner push and alert payload push + notificationclick', async () => {
+  it('shows the fixed partner message for any push and opens the Partners screen on tap', async () => {
     const listeners = new Map<string, (event: unknown) => void>();
     const notifications: Array<{ title: string; options: Record<string, unknown> }> = [];
     const opened: string[] = [];
@@ -551,30 +551,12 @@ describe('push notifications and CMS offline cache', () => {
       options: { body: 'A new request is waiting.', tag: 'partner-nudge' },
     });
 
-    let p2: Promise<unknown> = Promise.resolve();
-    listeners.get('push')?.({
-      data: {
-        json: () => ({
-          title: 'Severe Alert',
-          body: 'Heavy rain',
-          url: '/#/alerts',
-          severity: 'severe',
-        }),
-      },
-      waitUntil: (p: Promise<unknown>) => (p2 = p),
-    });
-    await p2;
-    expect(notifications[1]).toMatchObject({
-      title: 'Severe Alert',
-      options: { body: 'Heavy rain', tag: 'pushkara-alert', data: { url: '/#/alerts' } },
-    });
-
     let c1: Promise<unknown> = Promise.resolve();
     listeners.get('notificationclick')?.({
-      notification: { close: () => undefined, tag: 'pushkara-alert', data: { url: '/#/alerts' } },
+      notification: { close: () => undefined, tag: 'partner-nudge' },
       waitUntil: (p: Promise<unknown>) => (c1 = p),
     });
     await c1;
-    expect(opened).toEqual(['/#/alerts']);
+    expect(opened).toEqual(['/#/partners']);
   });
 });

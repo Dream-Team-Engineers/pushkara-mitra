@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { envFlags } from '../flags';
 
 /**
  * Build-time / admin-triggered Cloud Translation Basic (v2) service.
@@ -8,12 +7,8 @@ import { envFlags } from '../flags';
  * - Enforces a monthly 400,000-character budget guard in D1 (`translation_quota`).
  * - Stores machine results with `is_machine = 1` and `review_status = 'pending'`.
  * - `translations_override` (from Google Sheet) always wins over machine output.
- * - Optional Gemini API summary drafting is strictly OFF by default (`FLAG_GEMINI_SUMMARIES`)
- *   and accepts public English text only (never user input).
  */
 const TRANSLATE_URL = 'https://translation.googleapis.com/language/translate/v2';
-const GEMINI_URL =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
 const FETCH_TIMEOUT_MS = 10_000;
 export const TRANSLATE_BATCH_LIMIT = 100;
 export const MONTHLY_CHAR_LIMIT = 400_000;
@@ -23,8 +18,6 @@ export type TargetLang = 'te' | 'hi';
 export interface TranslateEnv {
   readonly DB?: D1Database | undefined;
   readonly GOOGLE_TRANSLATE_API_KEY?: string | undefined;
-  readonly GEMINI_API_KEY?: string | undefined;
-  readonly FLAG_GEMINI_SUMMARIES?: string | undefined;
 }
 
 export interface TranslationCandidate {
@@ -356,43 +349,6 @@ export async function translateMissingStrings(
     charsUsedMonth: used,
     monthlyLimit: MONTHLY_CHAR_LIMIT,
   };
-}
-
-/**
- * Optional Gemini API helper for drafting longer Telugu/Hindi place summaries from PUBLIC English text only.
- * Strictly OFF by default (`FLAG_GEMINI_SUMMARIES === 'enabled'` required). Never send user input.
- */
-export async function draftPublicPlaceSummary(
-  env: TranslateEnv,
-  publicEnglishText: string,
-  targetLang: TargetLang,
-  fetcher: typeof fetch = fetch,
-): Promise<string | null> {
-  if (!envFlags(env).isEnabled('gemini-summaries')) return null;
-  const apiKey = env.GEMINI_API_KEY?.trim();
-  if (apiKey === undefined || apiKey === '' || publicEnglishText.trim() === '') return null;
-  const languageName = targetLang === 'te' ? 'Telugu' : 'Hindi';
-  const response = await fetcher(`${GEMINI_URL}?key=${encodeURIComponent(apiKey)}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            {
-              text: `Summarize this public pilgrim place description in clear, simple ${languageName} (2-3 sentences). Output only the ${languageName} summary:\n\n${publicEnglishText.slice(0, 2000)}`,
-            },
-          ],
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  if (!response.ok) return null;
-  const body = await response.json<{
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-  }>();
-  return body.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? null;
 }
 
 export interface MergedTranslationEntry {

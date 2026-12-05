@@ -135,7 +135,8 @@ export function LiveMap({
       attributionControl: { compact: true },
       cooperativeGestures: true,
     });
-    instance.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+    // Bottom right: the top of the Map screen carries the Back button, the language button and the chips.
+    instance.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
     instance.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
 
     const applySelection = (): void => {

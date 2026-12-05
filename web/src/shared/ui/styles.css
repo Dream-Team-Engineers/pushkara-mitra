@@ -2929,15 +2929,20 @@ main > a.link-card {
   display: none;
 }
 
-/* One row: the chips share it, and it swipes sideways when the labels (Telugu, Hindi) are too long. */
+/*
+ * One row when the chips fit; a second row when the labels (Telugu, Hindi) or a narrow phone need it.
+ * Nothing scrolls out of sight. The gaps between chips let touches through to the map.
+ */
 .map-stage .place-chips {
+  flex-wrap: wrap;
   gap: var(--space-1);
-  overflow-x: auto;
   padding-inline: var(--space-2);
+  pointer-events: none;
 }
 
 .map-stage .place-chip {
-  flex: 1 0 auto;
+  pointer-events: auto;
+  flex: 1 1 auto;
   justify-content: center;
   min-height: 2.25rem;
   white-space: nowrap;
@@ -3258,9 +3263,19 @@ main > a.link-card {
   height: 1rem;
 }
 
-/* Keep the zoom buttons clear of the chip row that floats over the top of the map. */
-.live-map .maplibregl-ctrl-top-right {
-  top: 3.5rem;
+/*
+ * Map controls. The zoom buttons sit bottom right (never under the chip row at the top) and are a full
+ * 44px touch target. On the Map screen the places sheet covers the bottom 3rem of the map, so the
+ * zoom buttons, scale bar and attribution are lifted to sit just above it.
+ */
+.live-map .maplibregl-ctrl-group button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.app[data-route='map'] .live-map .maplibregl-ctrl-bottom-left,
+.app[data-route='map'] .live-map .maplibregl-ctrl-bottom-right {
+  margin-block-end: 3.5rem;
 }
 
 /*
@@ -3930,12 +3945,13 @@ main > a.link-card {
   inset-block-start: 3.5rem;
 }
 
+/* Above the scale bar (bottom left), which is lifted over the sheet like the zoom buttons. */
 .app[data-route='map'] .map-stage .locate-fab {
-  inset-block-end: 4rem;
+  inset-block-end: 5.75rem;
 }
 
 .app[data-route='map'] .map-sheet {
-  margin-block-start: -3rem;
+  margin-block: -3rem var(--space-3);
 }
 
 .app[data-route='map'] .screen-header {

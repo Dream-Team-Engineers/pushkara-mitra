@@ -202,32 +202,9 @@ async function respondData(path, request, event) {
   }
 }
 
-// Partner phone notifications (ADR 0020) and Pilgrim Alert Web Push (RFC 8291).
-// Empty pushes always show the fixed partner nudge; alert payloads validate same-origin routes.
-// These handlers make no network request and cache nothing.
+// Partner phone notifications (ADR 0020). The push is empty: the notification text is fixed here and
+// names no ghat, kind, person or place. These handlers make no network request and cache nothing.
 self.addEventListener('push', (event) => {
-  let payload = null;
-  if (event.data) {
-    try {
-      payload = event.data.json();
-    } catch {
-      payload = null;
-    }
-  }
-  if (payload && typeof payload.title === 'string' && typeof payload.body === 'string') {
-    const targetUrl =
-      typeof payload.url === 'string' && payload.url.startsWith('/') ? payload.url : '/#/alerts';
-    event.waitUntil(
-      self.registration.showNotification(payload.title, {
-        body: payload.body,
-        icon: '/icon-192.png',
-        tag: 'pushkara-alert',
-        renotify: true,
-        data: { url: targetUrl },
-      }),
-    );
-    return;
-  }
   event.waitUntil(
     self.registration.showNotification('Pushkara Mitra', {
       body: 'A new request is waiting.',
@@ -238,27 +215,17 @@ self.addEventListener('push', (event) => {
   );
 });
 
-// Opens the alert target (for alerts) or the Partners screen (for partner nudges).
+// A tap always opens the app's own Partners screen; nothing from the push can choose the address.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const rawUrl =
-    event.notification && event.notification.data && typeof event.notification.data.url === 'string'
-      ? event.notification.data.url
-      : null;
-  const target =
-    rawUrl !== null && rawUrl.startsWith('/')
-      ? rawUrl
-      : event.notification && event.notification.tag === 'pushkara-alert'
-        ? '/#/alerts'
-        : '/#/partners';
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {
         if ('focus' in client && 'navigate' in client) {
-          return client.focus().then(() => client.navigate(target));
+          return client.focus().then(() => client.navigate('/#/partners'));
         }
       }
-      return self.clients.openWindow(target);
+      return self.clients.openWindow('/#/partners');
     }),
   );
 });

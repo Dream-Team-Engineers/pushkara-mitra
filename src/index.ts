@@ -29,11 +29,8 @@ import {
 import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
 import { handlePublicMedia, PUBLIC_MEDIA_PATH } from './routes/media';
 import { handlePublicCms } from './routes/cms';
-import { handlePublicPush, PUSH_PREFIX } from './routes/push';
 import { syncNoticesFromSheets, syncTimetablesFromSheets } from './google/sheets';
 import { syncYouTubePlaylist } from './google/youtube';
-import { runAlertsJob } from './jobs/alerts';
-import { processPushBatch, type PushQueueMessage } from './push/queue';
 import { handlePublicNews, PUBLIC_NEWS_PATH, type NewsItem } from './routes/news';
 import { handlePublicRiver, PUBLIC_RIVER_PATH, type RiverReading } from './routes/river';
 import { handlePublicStays, PUBLIC_STAYS_PATH, type LiveStay } from './routes/stays';
@@ -126,19 +123,12 @@ export interface Env {
   /** Google Sheets CMS sync: service-account JSON and the sheet id to read curated content from. */
   GOOGLE_SA_JSON?: string;
   GOOGLE_SHEET_ID?: string;
-  /** Machine translation for curated strings; needs an API key, and FLAG_GEMINI_SUMMARIES for summaries. */
+  /** Machine translation for curated strings (not started by anything yet); needs an API key and a billing account. */
   GOOGLE_TRANSLATE_API_KEY?: string;
-  GEMINI_API_KEY?: string;
-  FLAG_GEMINI_SUMMARIES?: string;
   /** Official YouTube videos (FLAG_YOUTUBE) synced from the playlist by the CMS job. */
   FLAG_YOUTUBE?: string;
   YOUTUBE_API_KEY?: string;
   OFFICIAL_PLAYLIST_ID?: string;
-  /** Browser push for CMS notices: flag plus the VAPID private half (the public half is above). */
-  FLAG_PUBLIC_PUSH?: string;
-  VAPID_PRIVATE?: string;
-  /** Queue that carries browser push batches to the consumer in this Worker. */
-  PUSH_QUEUE?: Queue<PushQueueMessage>;
 }
 
 /** The daily retention sweep's schedule; every other cron string runs a content job instead. */
@@ -186,18 +176,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     });
   }
 
-  // CMS public reads (verified notices, timetables, darshan slots, official YouTube videos) and the
-  // browser-push subscription API. The staff routes (/api/health, /admin/notice, /admin/translate,
-  // /admin/sync-sheets) live only on the Access-protected admin Worker and are not routed here.
+  // CMS public reads: verified notices, timetables and darshan slots written by the Google Sheet sync,
+  // and the optional official YouTube list. Nothing here writes. The only staff view is the read-only
+  // /api/health on the Access-protected admin Worker; notices come from the Sheet alone (OQ-058).
   const cmsPath = new URL(request.url).pathname;
-  if (
-    cmsPath === '/api/public/videos' ||
-    cmsPath.startsWith('/api/public/cms/') ||
-    cmsPath.startsWith(PUSH_PREFIX)
-  ) {
+  if (cmsPath === '/api/public/videos' || cmsPath.startsWith('/api/public/cms/')) {
     const cms = await handlePublicCms(request, env);
     if (cms !== null) return cms;
-    return handlePublicPush(request, env);
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -354,7 +339,7 @@ export default {
   /**
    * Cron dispatch by schedule string (see wrangler.toml):
    * `30 3 * * *` retention sweep (ended groups and their first names; partners one year after the event);
-   * every 15 minutes: Sheets notices and the NDMA SACHET alert check; hourly: Sheets timetables;
+   * every 15 minutes: Sheets notices; hourly: Sheets timetables;
    * every 6 hours: official YouTube playlist. Each job is off or a no-op without its flag or secrets,
    * and one failing job never stops the others.
    */
@@ -372,7 +357,6 @@ export default {
     const jobs: Promise<unknown>[] = [];
     if (controller.cron === '*/15 * * * *') {
       if (sheetsConfigured) jobs.push(syncNoticesFromSheets(env));
-      jobs.push(runAlertsJob(env));
     } else if (controller.cron === '0 * * * *') {
       if (sheetsConfigured) jobs.push(syncTimetablesFromSheets(env));
     } else if (controller.cron === '0 */6 * * *') {
@@ -380,20 +364,4 @@ export default {
     }
     await Promise.allSettled(jobs);
   },
-  /** Browser push delivery: one queue message is one batch of up to 25 subscriptions. */
-  async queue(batch: MessageBatch<PushQueueMessage>, env: Env): Promise<void> {
-    const db = env.DB;
-    if (db === undefined) {
-      batch.retryAll();
-      return;
-    }
-    for (const message of batch.messages) {
-      try {
-        await processPushBatch(db, env, message.body);
-        message.ack();
-      } catch {
-        message.retry();
-      }
-    }
-  },
-} satisfies ExportedHandler<Env, PushQueueMessage>;
+} satisfies ExportedHandler<Env>;

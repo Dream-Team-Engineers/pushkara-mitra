@@ -8,7 +8,7 @@ import {
   SHEETS_READONLY_SCOPE,
 } from '../../src/google/auth';
 import { contentHealth } from '../../src/db/adminContent';
-import { handleCmsAdmin, handlePublicCms } from '../../src/routes/cms';
+import { handlePublicCms } from '../../src/routes/cms';
 import {
   noticeRowSchema,
   parseSheetRows,
@@ -409,43 +409,27 @@ describe('Build-time Cloud Translation v2 & 400,000 char budget guard', () => {
   });
 });
 
-describe('Content health, unmounted staff routes and YouTube 30-day cache', () => {
-  const noticeBody = JSON.stringify({
-    id: 'adm-1',
-    title_en: 'River bathing safe at Pushkar Ghat',
-    body_en: 'Normal flow reported.',
-    severity: 'info',
-    topic: 'rjy',
-    source: 'Control Room',
-    verified_on: '2027-06-26',
-  });
-  const post = (path: string, init: RequestInit = {}) =>
-    handleCmsAdmin(
-      new Request(`https://example.test${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: noticeBody,
-        ...init,
-      }),
-      { DB },
-    );
+describe('Content health, no write routes and YouTube 30-day cache', () => {
+  const STAFF_PATHS = ['/api/health', '/admin/notice', '/admin/translate', '/admin/sync-sheets'];
 
-  it('does not route any staff path on the public Worker', async () => {
+  it('has no staff path on the public Worker, and no write route anywhere', async () => {
     const health = await worker.fetch(new Request('https://example.test/api/health'), { DB });
     expect(health.status).toBe(404);
     const notice = await worker.fetch(
-      new Request('https://example.test/admin/notice', { method: 'POST', body: noticeBody }),
+      new Request('https://example.test/admin/notice', { method: 'POST', body: '{}' }),
       { DB },
     );
     expect(notice.status).toBe(405);
-    for (const path of ['/api/health', '/admin/notice', '/admin/translate', '/admin/sync-sheets']) {
+    for (const path of STAFF_PATHS) {
       expect(await handlePublicCms(new Request(`https://example.test${path}`), { DB })).toBeNull();
     }
   });
 
-  it('stores a notice through the unmounted handler, serves it publicly, and reports content health with the translation quota', async () => {
-    const created = await post('/admin/notice');
-    expect(created?.status).toBe(201);
+  it('serves a notice written by the sheet sync, and reports content health with the quota', async () => {
+    await DB.prepare(
+      `INSERT INTO cms_notice (id, title_en, body_en, severity, topic, source, verified_on, active, updated_at)
+       VALUES ('adm-1', 'River bathing safe at Pushkar Ghat', 'Normal flow reported.', 'info', 'rjy', 'Control Room', '2027-06-26', 1, '2027-06-26T00:00:00.000Z')`,
+    ).run();
 
     const pubNotices = await worker.fetch(
       new Request('https://example.test/api/public/cms/notices'),
@@ -458,28 +442,10 @@ describe('Content health, unmounted staff routes and YouTube 30-day cache', () =
     const health = (await contentHealth(DB, {}, NOW)) as {
       translationQuota: { limit: number };
       flags: { youtubeEnabled: boolean; sheetsConfigured: boolean };
-      recentFetchLog: unknown[];
     };
     expect(health.translationQuota.limit).toBe(400_000);
     expect(health.flags).toMatchObject({ youtubeEnabled: false, sheetsConfigured: false });
     expect(JSON.stringify(health)).not.toMatch(/secret|private|endpoint/i);
-  });
-
-  it('refuses cross-site posts and non-JSON notice bodies before touching the database', async () => {
-    const crossSite = await post('/admin/notice', {
-      headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
-    });
-    expect(crossSite?.status).toBe(403);
-    const sameSiteOnly = await post('/admin/sync-sheets', {
-      headers: { 'Sec-Fetch-Site': 'same-site' },
-    });
-    expect(sameSiteOnly?.status).toBe(403);
-    const notJson = await post('/admin/notice', {
-      headers: { 'Content-Type': 'text/plain' },
-    });
-    expect(notJson?.status).toBe(415);
-    const rows = await DB.prepare('SELECT COUNT(*) AS n FROM cms_notice').first<{ n: number }>();
-    expect(rows?.n).toBe(0);
   });
 
   it('keeps YouTube OFF by default and purges cached videos older than 30 days', async () => {
