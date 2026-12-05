@@ -5440,3 +5440,92 @@ a.qcard:active,
   border: 0;
   border-radius: 8px;
 }
+
+/*
+ * Compact cards and strips (owner, 2026-12-05): less empty space above and below the text.
+ * Cards keep 8px above and below; the travel and ghat rows, the Panchangam tiles and the group code
+ * box follow. Colours are unchanged.
+ */
+:root {
+  --card-pad: 0.5rem var(--space-3);
+}
+
+.ghat-card {
+  padding: 0.375rem var(--space-3);
+}
+
+.ghat-card__top .link-card__icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9px;
+}
+
+.ghat-card__summary {
+  min-height: 2rem;
+  justify-content: center;
+}
+
+/* Panchangam: no empty band above the card body, tighter tiles, times directly under their names. */
+.b-card.ghat-card__more {
+  margin-block-start: 0;
+  padding-block-start: 0.5rem;
+  border-block-start: 0;
+  gap: var(--space-1);
+}
+
+.b-card details.note {
+  margin: 0;
+}
+
+.ghat-card__more .tile-grid {
+  gap: var(--space-2);
+  padding: var(--space-2) 0 0;
+}
+
+.ghat-card__more .tile {
+  padding: 0.375rem var(--space-3);
+  border-radius: 14px;
+}
+
+.ghat-card__more .tile dt,
+.ghat-card__more .tile dd {
+  margin: 0;
+}
+
+.ghat-card__more .tile dd {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Group code: "CODE" with the code right beside it in larger type; Copy and Share to the right. */
+.code-ticket {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  padding: 0.5rem var(--space-3);
+  text-align: start;
+}
+
+.code-ticket__label {
+  flex: 0 0 auto;
+  flex-basis: auto;
+  order: 1;
+  font-size: 0.75rem;
+}
+
+.code-ticket__value {
+  flex: 0 0 auto;
+  flex-basis: auto;
+  order: 2;
+  font-size: 1.5rem;
+  letter-spacing: 0.12em;
+}
+
+.code-ticket__actions {
+  flex: 0 0 auto;
+  flex-basis: auto;
+  order: 3;
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
