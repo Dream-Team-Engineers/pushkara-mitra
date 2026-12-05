@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'vite';
+import { pruneMaplibreCssPlugin } from './web/build/pruneMapCss';
 import { serviceWorkerPlugin } from './web/build/sw';
 
 /**
@@ -63,6 +64,8 @@ export default defineConfig(({ mode }) => {
       ),
     },
     plugins: [
+      // Drops MapLibre styles for controls the Map screen never creates (CSS budget, N10).
+      pruneMaplibreCssPlugin(),
       preact(),
       serviceWorkerPlugin(resolve(import.meta.dirname, 'web/build/sw.template.js')),
     ],

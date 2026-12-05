@@ -123,8 +123,6 @@ export interface Env {
   FLAG_CULTURE?: string;
   /** Worker secret: the bearer token that may report crowd levels. Without it the ingest route answers 503. */
   CROWD_INGEST_TOKEN?: string;
-  /** CMS module (google freebies): admin bearer token for /api/health and content sync routes. */
-  ADMIN_TOKEN?: string;
   /** Google Sheets CMS sync: service-account JSON and the sheet id to read curated content from. */
   GOOGLE_SA_JSON?: string;
   GOOGLE_SHEET_ID?: string;
@@ -188,16 +186,13 @@ async function route(request: Request, env: Env): Promise<Response> {
     });
   }
 
-  // CMS public reads (verified notices, timetables, darshan slots, official YouTube videos),
-  // the browser-push subscription API, and the admin /api/health view. Null means the path is
-  // not one of these modules'. The admin write routes (/admin/notice, /admin/translate,
-  // /admin/sync-sheets) belong to the separate Access-protected admin Worker (tests call the
-  // handler directly), so they are deliberately not dispatched here.
+  // CMS public reads (verified notices, timetables, darshan slots, official YouTube videos) and the
+  // browser-push subscription API. The staff routes (/api/health, /admin/notice, /admin/translate,
+  // /admin/sync-sheets) live only on the Access-protected admin Worker and are not routed here.
   const cmsPath = new URL(request.url).pathname;
   if (
     cmsPath === '/api/public/videos' ||
     cmsPath.startsWith('/api/public/cms/') ||
-    cmsPath === '/api/health' ||
     cmsPath.startsWith(PUSH_PREFIX)
   ) {
     const cms = await handlePublicCms(request, env);

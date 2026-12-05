@@ -7,7 +7,8 @@ import {
   getGoogleAccessToken,
   SHEETS_READONLY_SCOPE,
 } from '../../src/google/auth';
-import { handlePublicCms } from '../../src/routes/cms';
+import { contentHealth } from '../../src/db/adminContent';
+import { handleCmsAdmin, handlePublicCms } from '../../src/routes/cms';
 import {
   noticeRowSchema,
   parseSheetRows,
@@ -27,7 +28,6 @@ import worker from '../../src/index';
 
 const DB = (env as unknown as { DB: D1Database }).DB;
 const NOW = 1_800_000_000_000;
-const ADMIN_TOKEN = 'test-admin-token-0123456789';
 
 beforeAll(async () => {
   for (const statement of freebiesMigration.split(/;\s*\n\s*\n/)) {
@@ -409,61 +409,77 @@ describe('Build-time Cloud Translation v2 & 400,000 char budget guard', () => {
   });
 });
 
-describe('Admin /api/health, /admin/notice, and YouTube 30-day cache', () => {
-  it('enforces ADMIN_TOKEN on /api/health and /admin/notice and serves cached notices publicly', async () => {
-    const unauthHealth = await worker.fetch(new Request('https://example.test/api/health'), {
-      DB,
-      ADMIN_TOKEN,
-    });
-    expect(unauthHealth.status).toBe(401);
-
-    // The admin write routes are reached through the CMS handler (they belong behind the
-    // admin Worker's Access in production; the public Worker entry never names /admin —
-    // tests/guards/access-jwt-disabled.test.ts). The handler itself enforces ADMIN_TOKEN.
-    const postNotice = await handlePublicCms(
-      new Request('https://example.test/admin/notice', {
+describe('Content health, unmounted staff routes and YouTube 30-day cache', () => {
+  const noticeBody = JSON.stringify({
+    id: 'adm-1',
+    title_en: 'River bathing safe at Pushkar Ghat',
+    body_en: 'Normal flow reported.',
+    severity: 'info',
+    topic: 'rjy',
+    source: 'Control Room',
+    verified_on: '2027-06-26',
+  });
+  const post = (path: string, init: RequestInit = {}) =>
+    handleCmsAdmin(
+      new Request(`https://example.test${path}`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${ADMIN_TOKEN}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          id: 'adm-1',
-          title_en: 'River bathing safe at Pushkar Ghat',
-          body_en: 'Normal flow reported.',
-          severity: 'info',
-          topic: 'rjy',
-          source: 'Control Room',
-          verified_on: '2027-06-26',
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: noticeBody,
+        ...init,
       }),
-      { DB, ADMIN_TOKEN },
+      { DB },
     );
-    expect(postNotice?.status).toBe(201);
+
+  it('does not route any staff path on the public Worker', async () => {
+    const health = await worker.fetch(new Request('https://example.test/api/health'), { DB });
+    expect(health.status).toBe(404);
+    const notice = await worker.fetch(
+      new Request('https://example.test/admin/notice', { method: 'POST', body: noticeBody }),
+      { DB },
+    );
+    expect(notice.status).toBe(405);
+    for (const path of ['/api/health', '/admin/notice', '/admin/translate', '/admin/sync-sheets']) {
+      expect(await handlePublicCms(new Request(`https://example.test${path}`), { DB })).toBeNull();
+    }
+  });
+
+  it('stores a notice through the unmounted handler, serves it publicly, and reports content health with the translation quota', async () => {
+    const created = await post('/admin/notice');
+    expect(created?.status).toBe(201);
 
     const pubNotices = await worker.fetch(
       new Request('https://example.test/api/public/cms/notices'),
-      {
-        DB,
-      },
+      { DB },
     );
     expect(pubNotices.status).toBe(200);
     const body = await pubNotices.json<{ items: Array<{ id: string }> }>();
     expect(body.items.map((i) => i.id)).toContain('adm-1');
 
-    const health = await worker.fetch(
-      new Request('https://example.test/api/health', {
-        headers: { Authorization: `Bearer ${ADMIN_TOKEN}` },
-      }),
-      { DB, ADMIN_TOKEN },
-    );
-    expect(health.status).toBe(200);
-    const healthJson = await health.json<{
+    const health = (await contentHealth(DB, {}, NOW)) as {
       translationQuota: { limit: number };
-      flags: { youtubeEnabled: boolean };
-    }>();
-    expect(healthJson.translationQuota.limit).toBe(400_000);
-    expect(healthJson.flags.youtubeEnabled).toBe(false);
+      flags: { youtubeEnabled: boolean; sheetsConfigured: boolean };
+      recentFetchLog: unknown[];
+    };
+    expect(health.translationQuota.limit).toBe(400_000);
+    expect(health.flags).toMatchObject({ youtubeEnabled: false, sheetsConfigured: false });
+    expect(JSON.stringify(health)).not.toMatch(/secret|private|endpoint/i);
+  });
+
+  it('refuses cross-site posts and non-JSON notice bodies before touching the database', async () => {
+    const crossSite = await post('/admin/notice', {
+      headers: { 'Content-Type': 'application/json', 'Sec-Fetch-Site': 'cross-site' },
+    });
+    expect(crossSite?.status).toBe(403);
+    const sameSiteOnly = await post('/admin/sync-sheets', {
+      headers: { 'Sec-Fetch-Site': 'same-site' },
+    });
+    expect(sameSiteOnly?.status).toBe(403);
+    const notJson = await post('/admin/notice', {
+      headers: { 'Content-Type': 'text/plain' },
+    });
+    expect(notJson?.status).toBe(415);
+    const rows = await DB.prepare('SELECT COUNT(*) AS n FROM cms_notice').first<{ n: number }>();
+    expect(rows?.n).toBe(0);
   });
 
   it('keeps YouTube OFF by default and purges cached videos older than 30 days', async () => {

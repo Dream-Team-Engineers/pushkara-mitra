@@ -8,6 +8,7 @@ import {
   setUpdateHidden,
 } from '../db/adminPartners';
 import { PUBLISHED_CONTENT } from '../content/publishedContent';
+import { contentHealth, type ContentHealthEnv } from '../db/adminContent';
 import { growth, groupStats, live, tableCounts } from '../db/adminStats';
 import { istPeriods } from '../http/istTime';
 import type { KeyLookup } from '../security/accessJwt';
@@ -33,7 +34,7 @@ import {
  * carrying a token derived from the Access token. Every request is admitted by `admit` first;
  * nothing is shown or changed without a verified Access token.
  */
-export interface AdminEnv extends AdminAccessEnv {
+export interface AdminEnv extends AdminAccessEnv, ContentHealthEnv {
   readonly DB?: D1Database;
   /** Shown on the More tab, e.g. "staging". */
   readonly ENVIRONMENT_NAME?: string;
@@ -232,6 +233,16 @@ export async function handleAdmin(
   }
   if (request.method !== 'GET') return respond('Method not allowed.', 405, 'text/plain');
 
+  // Health of the Google content layer (feeds, translation budget, switches), read-only JSON for staff tools.
+  if (url.pathname === '/api/health') {
+    const db = env.DB;
+    if (db === undefined) return respond('The database is not connected.', 503, 'text/plain');
+    try {
+      return respond(JSON.stringify(await contentHealth(db, env, nowMs)), 200, 'application/json');
+    } catch {
+      return respond('The health view could not read the database.', 503, 'text/plain');
+    }
+  }
   if (url.pathname === '/admin.css') {
     return new Response(ADMIN_CSS, {
       headers: { ...SECURITY_HEADERS, 'Content-Type': 'text/css; charset=utf-8' },

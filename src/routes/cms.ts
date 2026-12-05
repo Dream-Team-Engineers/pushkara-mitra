@@ -1,13 +1,9 @@
 import { z } from 'zod';
-import { sha256Hex } from '../db/ids';
 import { envFlags } from '../flags';
 import { noticeRowSchema, syncAllSheets, type SheetsSyncEnv } from '../google/sheets';
 import {
-  currentMonthKey,
   findMissingTranslations,
-  getMonthlyCharsUsed,
   listEffectiveTranslations,
-  MONTHLY_CHAR_LIMIT,
   translateMissingStrings,
   type TranslateEnv,
 } from '../google/translate';
@@ -16,41 +12,38 @@ import { enqueueAlertPush, type PushQueueMessage } from '../push/queue';
 import type { WebPushEnv } from '../push/webPush';
 
 /**
- * Public D1-cached CMS routes, optional YouTube list, admin notice/translate/sync routes,
- * and admin-only `/api/health` view of fetch_log & quota counters.
+ * Public D1-cached CMS routes and the optional YouTube list (`handlePublicCms`, on the app Worker), and the
+ * staff-only notice/translate/sync routes and `/api/health` view of fetch_log and quota counters
+ * (`handleCmsAdmin`, on the Access-protected admin Worker only).
  */
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 const PUBLIC_CACHE = { 'Cache-Control': 'public, max-age=300' } as const;
 
 export interface CmsEnv extends SheetsSyncEnv, TranslateEnv, WebPushEnv, YouTubeEnv {
-  readonly ADMIN_TOKEN?: string | undefined;
   readonly PUSH_QUEUE?: Queue<PushQueueMessage> | undefined;
 }
 
-function sameText(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
-async function requireAdminToken(request: Request, env: CmsEnv): Promise<Response | null> {
-  const expected = env.ADMIN_TOKEN?.trim();
-  if (expected === undefined || expected === '') {
+/**
+ * Refuses a browser request from another site, and a body that is not JSON. The admin Worker has
+ * already verified the Cloudflare Access token before these handlers run; this keeps a page on another
+ * site from using a signed-in staff browser to post here. Tools such as `cloudflared access curl`
+ * send neither header and pass.
+ */
+function refuseUnsafePost(request: Request, needsJson: boolean): Response | null {
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site === 'cross-site' || site === 'same-site') {
     return Response.json(
-      { error: { code: 'UNAVAILABLE', message: 'Admin endpoint not configured.' } },
-      { status: 503, headers: NO_STORE },
+      { error: { code: 'FORBIDDEN', message: 'Cross-site requests are not allowed.' } },
+      { status: 403, headers: NO_STORE },
     );
   }
-  const auth = request.headers.get('Authorization') ?? '';
-  const given = auth.startsWith('Bearer ') ? auth.slice('Bearer '.length).trim() : '';
-  const matches =
-    given !== '' &&
-    sameText(await sha256Hex(`admin.v1|${given}`), await sha256Hex(`admin.v1|${expected}`));
-  if (!matches) {
+  if (
+    needsJson &&
+    !(request.headers.get('Content-Type') ?? '').toLowerCase().startsWith('application/json')
+  ) {
     return Response.json(
-      { error: { code: 'UNAUTHORIZED', message: 'Valid ADMIN_TOKEN required.' } },
-      { status: 401, headers: { ...NO_STORE, 'WWW-Authenticate': 'Bearer' } },
+      { error: { code: 'INVALID_REQUEST', message: 'Content-Type must be application/json.' } },
+      { status: 415, headers: NO_STORE },
     );
   }
   return null;
@@ -72,92 +65,26 @@ const adminTranslateSchema = z.object({
     .optional(),
 });
 
-export async function handlePublicCms(
+/**
+ * Staff write routes: a notice, a translation run, a Google Sheet sync. NOT MOUNTED on any Worker. The staff
+ * Worker is read-only except for partner data (ADR 0018, ADR 0019, tests/guards/access-jwt-disabled.test.ts),
+ * and the app Worker has no staff paths, so these stay unreachable until the owner decides to amend those
+ * ADRs (OQ-058). Until then notices, timetables and darshan timings are written by the Google Sheet sync only.
+ * A caller must have admitted staff first; this handler does no sign-in check of its own.
+ */
+export async function handleCmsAdmin(
   request: Request,
   env: CmsEnv,
   nowMs: number = Date.now(),
 ): Promise<Response | null> {
-  const url = new URL(request.url);
-  const { pathname } = url;
-
-  if (pathname === '/api/health') {
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
-    }
-    const denied = await requireAdminToken(request, env);
-    if (denied !== null) return denied;
-    if (env.DB === undefined) {
-      return Response.json(
-        { error: { code: 'UNAVAILABLE', message: 'Database unavailable.' } },
-        { status: 503, headers: NO_STORE },
-      );
-    }
-    const month = currentMonthKey(nowMs);
-    const [charsUsed, syncRows, logRows, successRows, pushSubCount] = await Promise.all([
-      getMonthlyCharsUsed(env.DB, month),
-      env.DB.prepare(
-        'SELECT feed, body_hash, last_checked_at, last_changed_at FROM cms_sync_state',
-      ).all<{
-        feed: string;
-        body_hash: string;
-        last_checked_at: string;
-        last_changed_at: string | null;
-      }>(),
-      env.DB.prepare(
-        'SELECT id, source, status, rows_ok, rows_skipped, detail, created_at FROM fetch_log ORDER BY id DESC LIMIT 25',
-      ).all<{
-        id: number;
-        source: string;
-        status: string;
-        rows_ok: number;
-        rows_skipped: number;
-        detail: string | null;
-        created_at: string;
-      }>(),
-      env.DB.prepare(
-        `SELECT source, MAX(created_at) AS last_success_at
-           FROM fetch_log WHERE status IN ('ok', 'unchanged') GROUP BY source`,
-      ).all<{ source: string; last_success_at: string }>(),
-      env.DB.prepare('SELECT COUNT(*) AS n FROM push_sub').first<{ n: number }>(),
-    ]);
-    return Response.json(
-      {
-        status: 'ok',
-        month,
-        translationQuota: {
-          charsUsed,
-          limit: MONTHLY_CHAR_LIMIT,
-          remaining: Math.max(0, MONTHLY_CHAR_LIMIT - charsUsed),
-        },
-        lastSuccessBySource: Object.fromEntries(
-          successRows.results.map((r) => [r.source, r.last_success_at]),
-        ),
-        syncState: syncRows.results,
-        recentFetchLog: logRows.results,
-        pushSubscriptions: pushSubCount?.n ?? 0,
-        flags: {
-          sheetsConfigured:
-            typeof env.GOOGLE_SHEET_ID === 'string' &&
-            env.GOOGLE_SHEET_ID !== '' &&
-            typeof env.GOOGLE_SA_JSON === 'string' &&
-            env.GOOGLE_SA_JSON !== '',
-          translateConfigured:
-            typeof env.GOOGLE_TRANSLATE_API_KEY === 'string' && env.GOOGLE_TRANSLATE_API_KEY !== '',
-          publicPushEnabled: envFlags(env).isEnabled('public-push'),
-          youtubeEnabled: envFlags(env).isEnabled('youtube'),
-          geminiEnabled: envFlags(env).isEnabled('gemini-summaries'),
-        },
-      },
-      { headers: NO_STORE },
-    );
-  }
+  const { pathname } = new URL(request.url);
 
   if (pathname === '/admin/notice') {
     if (request.method !== 'POST') {
       return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
     }
-    const denied = await requireAdminToken(request, env);
-    if (denied !== null) return denied;
+    const refused = refuseUnsafePost(request, true);
+    if (refused !== null) return refused;
     if (env.DB === undefined) {
       return Response.json(
         { error: { code: 'UNAVAILABLE', message: 'Database unavailable.' } },
@@ -252,8 +179,8 @@ export async function handlePublicCms(
     if (request.method !== 'POST') {
       return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
     }
-    const denied = await requireAdminToken(request, env);
-    if (denied !== null) return denied;
+    const refused = refuseUnsafePost(request, false);
+    if (refused !== null) return refused;
     if (env.DB === undefined) {
       return Response.json(
         { error: { code: 'UNAVAILABLE', message: 'Database unavailable.' } },
@@ -278,11 +205,22 @@ export async function handlePublicCms(
     if (request.method !== 'POST') {
       return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
     }
-    const denied = await requireAdminToken(request, env);
-    if (denied !== null) return denied;
+    const refused = refuseUnsafePost(request, false);
+    if (refused !== null) return refused;
     const res = await syncAllSheets(env, fetch, nowMs);
     return Response.json(res, { status: res.status === 'error' ? 502 : 200, headers: NO_STORE });
   }
+
+  return null;
+}
+
+export async function handlePublicCms(
+  request: Request,
+  env: CmsEnv,
+  nowMs: number = Date.now(),
+): Promise<Response | null> {
+  const url = new URL(request.url);
+  const { pathname } = url;
 
   if (pathname.startsWith('/api/public/cms/') || pathname === '/api/public/videos') {
     if (request.method !== 'GET' && request.method !== 'HEAD') {

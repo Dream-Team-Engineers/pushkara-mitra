@@ -2,6 +2,15 @@
 
 Prepared by Claude Code (agent) for the owner and counsel. **This is a checklist of evidence, not legal advice and not a compliance certificate.** Engineering cannot mark any gate `PASS`. A gate changes only when the person named under "Who signs" records the decision, with the date and a pointer to the evidence, in [release-readiness](release-readiness.md) and the matching open question. Status of all five gates today: **NOT STARTED (0 of 5)**.
 
+## Owner statement on record (2026-12-05)
+
+On 2026-12-05 the owner stated in chat to the agent:
+
+- **Legal:** "Dream Team Legal Council" gave its view on **04 Dec 2026**. The statement does not say which of the five gates below it covered, what was asked or answered, or who sat on the council, and no document, message or reference has been filed.
+- **Native review:** GKM Raju reviewed the Telugu and Hindi text on **04 Dec 2026** (the owner repeated that this is the same person and day as the native review).
+
+What the agent did with it: recorded it here and in OQ-024 as an **owner statement**. All five gates stay **NEEDS REVIEW** and the status of every compliance record stays NEEDS REVIEW, because a gate closes only on named evidence for that gate (below) and the agent cannot certify legal compliance. Strings added after 2026-12-04 (the Alerts, Credits, Panchang and card screens, OQ-059) are not covered by this statement.
+
 ## How a gate gets closed
 
 1. Counsel (or, if the owner decides to launch without counsel, the owner in writing in OQ-024) reads the material listed for the gate.
