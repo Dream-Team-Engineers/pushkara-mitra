@@ -3265,17 +3265,12 @@ main > a.link-card {
 
 /*
  * Map controls. The zoom buttons sit bottom right (never under the chip row at the top) and are a full
- * 44px touch target. On the Map screen the places sheet covers the bottom 3rem of the map, so the
- * zoom buttons, scale bar and attribution are lifted to sit just above it.
+ * 44px touch target. On the Map screen the places sheet sits below the map (it no longer covers it);
+ * the map is shortened by the height of the collapsed sheet so both fit above the tab bar.
  */
 .live-map .maplibregl-ctrl-group button {
   width: 2.75rem;
   height: 2.75rem;
-}
-
-.app[data-route='map'] .live-map .maplibregl-ctrl-bottom-left,
-.app[data-route='map'] .live-map .maplibregl-ctrl-bottom-right {
-  margin-block-end: 3.5rem;
 }
 
 /*
@@ -3934,7 +3929,7 @@ main > a.link-card {
 }
 
 .app[data-route='map'] .map-stage .live-map {
-  height: calc(100dvh / var(--page-zoom, 1) - 7.25rem);
+  height: calc(100dvh / var(--page-zoom, 1) - 10.5rem);
   min-height: 20rem;
   border: 0;
   border-radius: 0;
@@ -3945,13 +3940,8 @@ main > a.link-card {
   inset-block-start: 3.5rem;
 }
 
-/* Above the scale bar (bottom left), which is lifted over the sheet like the zoom buttons. */
-.app[data-route='map'] .map-stage .locate-fab {
-  inset-block-end: 5.75rem;
-}
-
 .app[data-route='map'] .map-sheet {
-  margin-block: -3rem var(--space-3);
+  margin-block: var(--space-2) var(--space-3);
 }
 
 .app[data-route='map'] .screen-header {
