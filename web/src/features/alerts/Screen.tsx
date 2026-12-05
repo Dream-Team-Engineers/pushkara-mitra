@@ -18,7 +18,7 @@ const SEVERE: ReadonlySet<string> = new Set(['severe', 'extreme']);
 
 function NoticeCard({ notice }: { readonly notice: CmsNoticeItem }) {
   const lang = locale.value;
-  const machine = notice.isMachine[lang as 'te' | 'hi'] === true;
+  const machine = lang !== 'en' && notice.isMachine[lang];
   const severe = SEVERE.has(notice.severity);
   return (
     <li>
@@ -45,8 +45,7 @@ function NoticeCard({ notice }: { readonly notice: CmsNoticeItem }) {
 export default function AlertsScreen() {
   const alerts = useLiveAlerts();
   const cmsState = useResource(cmsNoticesResource);
-  const notices =
-    cmsState.status === 'ready' && cmsState.data !== null ? cmsState.data : [];
+  const notices = cmsState.status === 'ready' && cmsState.data !== null ? cmsState.data : [];
   return (
     <>
       <ScreenHeader titleKey="alerts.title" subtitleKey="alerts.subtitle" />

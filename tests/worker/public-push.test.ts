@@ -103,14 +103,24 @@ async function decryptAes128Gcm(
   };
   const shared = new Uint8Array(await crypto.subtle.deriveBits(ecdhParams, uaPrivateKey, 256));
   const prkKey = await hmacSha256(authSecret, shared);
-  const keyInfo = concatBytes(new TextEncoder().encode('WebPush: info\0'), uaPublicRaw, asPublicRaw);
+  const keyInfo = concatBytes(
+    new TextEncoder().encode('WebPush: info\0'),
+    uaPublicRaw,
+    asPublicRaw,
+  );
   const ikm = (await hmacSha256(prkKey, concatBytes(keyInfo, new Uint8Array([1])))).slice(0, 32);
   const prk = await hmacSha256(salt, ikm);
   const cek = (
-    await hmacSha256(prk, concatBytes(new TextEncoder().encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))
+    await hmacSha256(
+      prk,
+      concatBytes(new TextEncoder().encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])),
+    )
   ).slice(0, 16);
   const nonce = (
-    await hmacSha256(prk, concatBytes(new TextEncoder().encode('Content-Encoding: nonce\0'), new Uint8Array([1])))
+    await hmacSha256(
+      prk,
+      concatBytes(new TextEncoder().encode('Content-Encoding: nonce\0'), new Uint8Array([1])),
+    )
   ).slice(0, 12);
 
   const aesKey = await crypto.subtle.importKey('raw', cek, { name: 'AES-GCM' }, false, ['decrypt']);
@@ -122,11 +132,17 @@ async function decryptAes128Gcm(
   return new TextDecoder().decode(padded.slice(0, padded.length - 1));
 }
 
-async function makeSubscriber(index: number, lang: 'te' | 'en' | 'hi' = 'te', topics = ['all', 'rjy']) {
+async function makeSubscriber(
+  index: number,
+  lang: 'te' | 'en' | 'hi' = 'te',
+  topics = ['all', 'rjy'],
+) {
   const kp = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
     'deriveBits',
   ])) as CryptoKeyPair;
-  const pubRaw = new Uint8Array((await crypto.subtle.exportKey('raw', kp.publicKey)) as ArrayBuffer);
+  const pubRaw = new Uint8Array(
+    (await crypto.subtle.exportKey('raw', kp.publicKey)) as ArrayBuffer,
+  );
   const auth = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(16)));
   return {
     endpoint: `https://fcm.googleapis.com/fcm/send/sub-${String(index)}`,
@@ -170,7 +186,10 @@ describe('RFC 8291 Web Push payload encryption & subscription API', () => {
       VAPID_PUBLIC: vapidConfig.publicKey,
     };
 
-    const cfg = await worker.fetch(new Request('https://example.test/api/push/config'), envWithPush);
+    const cfg = await worker.fetch(
+      new Request('https://example.test/api/push/config'),
+      envWithPush,
+    );
     expect(cfg.status).toBe(200);
     expect(await cfg.json()).toEqual({ enabled: true, vapidPublicKey: vapidConfig.publicKey });
 
@@ -211,7 +230,9 @@ describe('RFC 8291 Web Push payload encryption & subscription API', () => {
 describe('Queue batching, 410 cleanup, fail_count, and topic rate limiting', () => {
   it('enqueues in batches of 25 and respects 10-minute topic rate limit unless Extreme', async () => {
     const subs = await Promise.all(
-      Array.from({ length: 60 }, (_, i) => makeSubscriber(i + 10, i % 2 === 0 ? 'te' : 'en', ['rjy'])),
+      Array.from({ length: 60 }, (_, i) =>
+        makeSubscriber(i + 10, i % 2 === 0 ? 'te' : 'en', ['rjy']),
+      ),
     );
     await DB.batch(
       subs.map((s) =>
@@ -256,7 +277,11 @@ describe('Queue batching, 410 cleanup, fail_count, and topic rate limiting', () 
     );
     expect(first.targetedSubscriptions).toBe(60);
     expect(first.enqueuedBatches).toBe(3);
-    expect(queuedMessages.map((m) => m.targets.length)).toEqual([PUSH_BATCH_SIZE, PUSH_BATCH_SIZE, 10]);
+    expect(queuedMessages.map((m) => m.targets.length)).toEqual([
+      PUSH_BATCH_SIZE,
+      PUSH_BATCH_SIZE,
+      10,
+    ]);
 
     // Second severe alert for the same topic within 10 min is rate-limited.
     const throttled = await enqueueAlertPush(
@@ -400,7 +425,8 @@ describe('Queue batching, 410 cleanup, fail_count, and topic rate limiting', () 
     const pushedUrls: string[] = [];
     const fetcher: typeof fetch = (url) => {
       const target = typeof url === 'string' ? url : url instanceof URL ? url.href : url.url;
-      if (target.includes('rss_india.xml')) return Promise.resolve(new Response(rss, { status: 200 }));
+      if (target.includes('rss_india.xml'))
+        return Promise.resolve(new Response(rss, { status: 200 }));
       if (target.includes('ap-1.xml')) return Promise.resolve(new Response(cap, { status: 200 }));
       pushedUrls.push(target);
       return Promise.resolve(new Response(null, { status: 201 }));

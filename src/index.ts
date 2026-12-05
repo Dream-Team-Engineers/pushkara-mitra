@@ -193,8 +193,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   ) {
     const cms = await handlePublicCms(request, env);
     if (cms !== null) return cms;
-    const push = await handlePublicPush(request, env);
-    if (push !== null) return push;
+    return handlePublicPush(request, env);
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') {

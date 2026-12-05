@@ -158,8 +158,7 @@ async function hkdfExtract(
   salt: Uint8Array<ArrayBuffer>,
   ikm: Uint8Array<ArrayBuffer>,
 ): Promise<Uint8Array<ArrayBuffer>> {
-  const effectiveSalt =
-    salt.length === 0 ? new Uint8Array(new ArrayBuffer(32)) : salt;
+  const effectiveSalt = salt.length === 0 ? new Uint8Array(new ArrayBuffer(32)) : salt;
   return hmacSha256(effectiveSalt, ikm);
 }
 
@@ -197,11 +196,9 @@ export async function encryptWebPushPayload(
     throw new Error('Invalid subscriber auth secret');
   }
 
-  const asKeyPair = (await crypto.subtle.generateKey(
-    { name: 'ECDH', namedCurve: 'P-256' },
-    true,
-    ['deriveBits'],
-  )) as CryptoKeyPair;
+  const asKeyPair = (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, [
+    'deriveBits',
+  ])) as CryptoKeyPair;
   const asPublic = new Uint8Array(
     (await crypto.subtle.exportKey('raw', asKeyPair.publicKey)) as ArrayBuffer,
   );
@@ -224,11 +221,7 @@ export async function encryptWebPushPayload(
   if (salt.length !== 16) throw new Error('Salt must be 16 bytes');
 
   const prkKey = await hkdfExtract(authSecret, sharedSecret);
-  const keyInfo = concatBytes(
-    new TextEncoder().encode('WebPush: info\0'),
-    uaPublic,
-    asPublic,
-  );
+  const keyInfo = concatBytes(new TextEncoder().encode('WebPush: info\0'), uaPublic, asPublic);
   const ikm = await hkdfExpand(prkKey, keyInfo, 32);
   const prk = await hkdfExtract(salt, ikm);
   const cek = await hkdfExpand(prk, new TextEncoder().encode('Content-Encoding: aes128gcm\0'), 16);
@@ -274,7 +267,8 @@ export async function sendEncryptedPush(
         'Content-Encoding': 'aes128gcm',
         'Content-Type': 'application/octet-stream',
         TTL: String(PUSH_TTL_SECONDS),
-        Urgency: payload.severity === 'extreme' || payload.severity === 'severe' ? 'high' : 'normal',
+        Urgency:
+          payload.severity === 'extreme' || payload.severity === 'severe' ? 'high' : 'normal',
       },
       body,
     });

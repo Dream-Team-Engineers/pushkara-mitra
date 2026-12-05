@@ -76,7 +76,9 @@ export async function findMissingTranslations(
   curatedStrings: readonly { readonly key: string; readonly en: string }[] = [],
 ): Promise<TranslationCandidate[]> {
   const [{ results: overrides }, { results: existing }, { results: notices }] = await Promise.all([
-    db.prepare('SELECT key, lang FROM translations_override').all<{ key: string; lang: TargetLang }>(),
+    db
+      .prepare('SELECT key, lang FROM translations_override')
+      .all<{ key: string; lang: TargetLang }>(),
     db.prepare('SELECT key, lang FROM i18n_translation').all<{ key: string; lang: TargetLang }>(),
     db
       .prepare('SELECT id, title_en, title_te, title_hi, body_en, body_te, body_hi FROM cms_notice')
@@ -188,7 +190,14 @@ export async function translateMissingStrings(
       .prepare(
         'INSERT INTO fetch_log (source, status, rows_ok, rows_skipped, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       )
-      .bind('translate:v2', 'error', 0, candidates.length, 'GOOGLE_TRANSLATE_API_KEY not configured', nowIso)
+      .bind(
+        'translate:v2',
+        'error',
+        0,
+        candidates.length,
+        'GOOGLE_TRANSLATE_API_KEY not configured',
+        nowIso,
+      )
       .run();
     return {
       status: 'error',
@@ -250,7 +259,14 @@ export async function translateMissingStrings(
           .prepare(
             'INSERT INTO fetch_log (source, status, rows_ok, rows_skipped, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)',
           )
-          .bind('translate:v2', 'error', translatedCount, candidates.length - translatedCount, msg, nowIso)
+          .bind(
+            'translate:v2',
+            'error',
+            translatedCount,
+            candidates.length - translatedCount,
+            msg,
+            nowIso,
+          )
           .run();
         return {
           status: 'error',
@@ -269,7 +285,14 @@ export async function translateMissingStrings(
           .prepare(
             'INSERT INTO fetch_log (source, status, rows_ok, rows_skipped, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)',
           )
-          .bind('translate:v2', 'error', translatedCount, candidates.length - translatedCount, msg, nowIso)
+          .bind(
+            'translate:v2',
+            'error',
+            translatedCount,
+            candidates.length - translatedCount,
+            msg,
+            nowIso,
+          )
           .run();
         return {
           status: 'error',
