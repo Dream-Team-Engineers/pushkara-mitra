@@ -25,6 +25,8 @@ import {
  *   POST   /api/v1/groups/{id}/invite  owner gets the group's (permanent) code [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/leave   leave a group                          [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/remove  owner removes a member by handle       [flag FLAG_GROUPS]
+ *   GET    /api/v1/groups/{id}/removed  owner lists the people removed (handle, first name) [flag FLAG_GROUPS]
+ *   POST   /api/v1/groups/{id}/allow    owner lets a removed person back in by handle      [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/transfer  owner hands ownership to another member [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/rename  owner changes the (required, unique) name [flag FLAG_GROUPS]
  *   GET    /api/v1/groups/{id}/members everyone in the group: handle, role, first name [FLAG_GROUPS]
@@ -49,7 +51,8 @@ const GROUP_LIFETIME_SECONDS = 14 * 24 * 60 * 60; // PROPOSAL: should match the 
 /** One code per group for its whole life (owner decision 2026-11-23); the 10-member limit caps joins. */
 const INVITE_USES = 10_000;
 const GROUP_ID = /^[a-z2-7]{26}$/;
-const GROUP_ACTION = /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|members|rename|transfer)$/;
+const GROUP_ACTION =
+  /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|removed|allow|members|rename|transfer)$/;
 /** Longest first name kept for a member (ADR 0017, migration 0009). */
 const MEMBER_NAME_MAX = 20;
 
@@ -122,6 +125,7 @@ const MESSAGES = {
   RATE_LIMITED: 'Too many requests. Try again shortly.',
   UNAVAILABLE: 'The service is not available.',
   INVALID_CODE: 'The code is not valid or has expired.',
+  REMOVED: 'The group owner removed you from this group.',
   ALREADY_MEMBER: 'Already a member.',
   GROUP_FULL: 'The group is full.',
   INVALID_NAME: 'Use up to 16 letters or digits.',
@@ -487,6 +491,55 @@ async function removeMember(
   return new Response(null, { status: 204, headers: NO_STORE });
 }
 
+/** The people the owner removed, by per-group handle and first name. Owner only. */
+async function removedPeople(
+  request: Request,
+  repo: Repository,
+  now: number,
+  signed: Signed,
+  groupId: string,
+): Promise<Response> {
+  if (request.method !== 'GET') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'GET' });
+  // Not the owner, or the group is closed or gone: the same answer, so ids cannot be probed.
+  const rows = await repo.listRemoved(signed.subjectRef, groupId, iso(now));
+  if (rows === null) return fail('NOT_FOUND', 404);
+  return ok({
+    removed: await Promise.all(
+      rows.map(async (row) => ({
+        id: await memberHandle(groupId, row.subjectRef),
+        name: row.name ?? '',
+      })),
+    ),
+  });
+}
+
+/** The owner lifts the block on a removed person, named by their per-group handle. */
+async function allowBack(
+  request: Request,
+  repo: Repository,
+  now: number,
+  signed: Signed,
+  groupId: string,
+): Promise<Response> {
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  const handle = body['member'];
+  if (!hasOnlyKeys(body, ['member']) || typeof handle !== 'string' || !MEMBER_HANDLE.test(handle)) {
+    return fail('INVALID_REQUEST', 400);
+  }
+  // Not the owner, the group is closed or gone, or nobody removed by that handle: the same answer.
+  const rows = await repo.listRemoved(signed.subjectRef, groupId, iso(now));
+  if (rows === null) return fail('NOT_FOUND', 404);
+  let target: string | undefined;
+  for (const row of rows) {
+    if ((await memberHandle(groupId, row.subjectRef)) === handle) target = row.subjectRef;
+  }
+  if (target === undefined || !(await repo.allowBack(groupId, target))) {
+    return fail('NOT_FOUND', 404);
+  }
+  return new Response(null, { status: 204, headers: NO_STORE });
+}
+
 /** The owner hands ownership to another member, named by their per-group handle. */
 async function transferOwner(
   request: Request,
@@ -641,15 +694,20 @@ async function groups(
     }
     if (result.reason === 'already_member') return fail('ALREADY_MEMBER', 409);
     if (result.reason === 'full') return fail('GROUP_FULL', 409);
+    if (result.reason === 'removed') return fail('REMOVED', 403);
     return fail('INVALID_CODE', 400);
   }
 
-  const match = /^\/([a-z2-7]{26})\/(invite|leave|live|remove|members|rename|transfer)$/.exec(rest);
+  const match =
+    /^\/([a-z2-7]{26})\/(invite|leave|live|remove|removed|allow|members|rename|transfer)$/.exec(
+      rest,
+    );
   if (match !== null) {
     const id = match[1] ?? '';
     if (!GROUP_ID.test(id)) return fail('NOT_FOUND', 404);
     if (match[2] === 'live') return live(request, deps, repo, now, signed, id);
     if (match[2] === 'members') return members(request, repo, now, signed, id);
+    if (match[2] === 'removed') return removedPeople(request, repo, now, signed, id);
     if (request.method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
     if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
     if (match[2] === 'leave') {
@@ -661,6 +719,7 @@ async function groups(
     }
     if (match[2] === 'remove') return removeMember(request, deps, repo, now, signed, id);
     if (match[2] === 'transfer') return transferOwner(request, deps, repo, now, signed, id);
+    if (match[2] === 'allow') return allowBack(request, repo, now, signed, id);
     if (match[2] === 'rename') {
       // Only the owner of an active group may rename it; anyone else gets the same answer as a wrong id.
       const body = await readJsonObject(request);

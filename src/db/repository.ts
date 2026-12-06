@@ -45,7 +45,16 @@ export interface GroupMemberRow {
 
 export type JoinResult =
   | { readonly ok: true; readonly groupId: string }
-  | { readonly ok: false; readonly reason: 'invalid_code' | 'already_member' | 'full' };
+  | {
+      readonly ok: false;
+      readonly reason: 'invalid_code' | 'already_member' | 'full' | 'removed';
+    };
+
+/** A person the owner removed: the hidden id and the first name kept at removal, for the owner only. */
+export interface RemovedRow {
+  readonly subjectRef: string;
+  readonly name: string | null;
+}
 
 export type PartnerRole = 'priest' | 'volunteer' | 'vendor' | 'moderator';
 export type PartnerStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
@@ -129,6 +138,17 @@ export interface Repository {
   ): Promise<readonly string[] | null>;
   /** Removes a non-owner member and blocks them from joining this group again with its code. */
   removeMember(groupId: string, subjectRef: string, nowIso: string): Promise<boolean>;
+  /**
+   * The people the owner removed from this active, unexpired group (newest first), only when
+   * `ownerRef` owns it; otherwise null.
+   */
+  listRemoved(
+    ownerRef: string,
+    groupId: string,
+    nowIso: string,
+  ): Promise<readonly RemovedRow[] | null>;
+  /** Lifts the block on a removed person so the group code works for them again. */
+  allowBack(groupId: string, subjectRef: string): Promise<boolean>;
   /**
    * Passes ownership from `ownerRef` to another current member of this active, unexpired group.
    * One transaction, so the group always has exactly one owner. False when the caller is not the
@@ -395,13 +415,13 @@ export function d1Repository(db: D1Database): Repository {
         subjectRef,
       );
       if (existing.length > 0) return { ok: false, reason: 'already_member' };
-      // Removed by the leader: the same answer as a wrong code, so nothing is revealed.
+      // Removed by the owner: told so, so the person knows to ask the owner (the code is theirs already).
       const blocked = await all(
         'SELECT 1 AS ok FROM group_block WHERE group_id = ? AND subject_ref = ?',
         groupId,
         subjectRef,
       );
-      if (blocked.length > 0) return { ok: false, reason: 'invalid_code' };
+      if (blocked.length > 0) return { ok: false, reason: 'removed' };
       const counted = await all<{ n: number }>(
         'SELECT COUNT(*) AS n FROM membership WHERE group_id = ?',
         groupId,
@@ -477,20 +497,51 @@ export function d1Repository(db: D1Database): Repository {
     },
 
     async removeMember(groupId, subjectRef, nowIso) {
-      const removed = await run(
-        "DELETE FROM membership WHERE group_id = ? AND subject_ref = ? AND role = 'member'",
+      // One batch: the block (with the first name, so the owner can recognise the person) is written
+      // from the membership row, then the membership row goes. The code stays the same for the whole
+      // group, so the removed person is blocked instead.
+      const [, removed] = await db.batch([
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO group_block (group_id, subject_ref, blocked_at, display_name)
+             SELECT group_id, subject_ref, ?, display_name FROM membership
+             WHERE group_id = ? AND subject_ref = ? AND role = 'member'`,
+          )
+          .bind(nowIso, groupId, subjectRef),
+        db
+          .prepare(
+            "DELETE FROM membership WHERE group_id = ? AND subject_ref = ? AND role = 'member'",
+          )
+          .bind(groupId, subjectRef),
+      ]);
+      return removed?.meta.changes === 1;
+    },
+
+    async listRemoved(ownerRef, groupId, nowIso) {
+      const owner = await all(
+        `SELECT 1 AS ok FROM membership m JOIN group_ g ON g.id = m.group_id
+         WHERE m.group_id = ? AND m.subject_ref = ? AND m.role = 'owner'
+           AND g.state = 'active' AND g.expires_at > ?`,
         groupId,
-        subjectRef,
-      );
-      if (removed.meta.changes !== 1) return false;
-      // The code stays the same for the whole group, so the removed person is blocked instead.
-      await run(
-        'INSERT OR IGNORE INTO group_block (group_id, subject_ref, blocked_at) VALUES (?, ?, ?)',
-        groupId,
-        subjectRef,
+        ownerRef,
         nowIso,
       );
-      return true;
+      if (owner.length !== 1) return null;
+      const rows = await all<{ subject_ref: string; display_name: string | null }>(
+        `SELECT subject_ref, display_name FROM group_block WHERE group_id = ?
+         ORDER BY blocked_at DESC, rowid DESC`,
+        groupId,
+      );
+      return rows.map((r) => ({ subjectRef: r.subject_ref, name: r.display_name }));
+    },
+
+    async allowBack(groupId, subjectRef) {
+      const result = await run(
+        'DELETE FROM group_block WHERE group_id = ? AND subject_ref = ?',
+        groupId,
+        subjectRef,
+      );
+      return result.meta.changes === 1;
     },
 
     async transferOwner(groupId, ownerRef, newOwnerRef, nowIso) {

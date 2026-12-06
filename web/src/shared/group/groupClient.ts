@@ -175,7 +175,7 @@ export async function renameGroup(
   return 'error';
 }
 
-export type JoinOutcome = 'joined' | 'invalid' | 'already' | 'full' | 'error';
+export type JoinOutcome = 'joined' | 'invalid' | 'already' | 'full' | 'removed' | 'error';
 
 /** The error code in the fixed error envelope, or null. */
 async function errorCode(response: Response): Promise<string | null> {
@@ -197,6 +197,7 @@ export async function joinGroup(code: string, request: Fetch = defaultFetch): Pr
   if (response.status === 409) {
     return (await errorCode(response)) === 'GROUP_FULL' ? 'full' : 'already';
   }
+  if (response.status === 403 && (await errorCode(response)) === 'REMOVED') return 'removed';
   if (response.status === 400) return 'invalid';
   return 'error';
 }
@@ -281,6 +282,57 @@ export async function loadMembers(
     members.push({ id, name, role, you });
   }
   return members;
+}
+
+/** A person the owner removed, as the owner sees them: the handle and the first name kept at removal. */
+export interface RemovedPerson {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** The people the owner removed from this group (owner only). Null when not allowed or unavailable. */
+export async function loadRemoved(
+  groupId: string,
+  request: Fetch = defaultFetch,
+): Promise<readonly RemovedPerson[] | null> {
+  if (!GROUP_ID.test(groupId)) return null;
+  const response = await send(request, `${BASE}/${groupId}/removed`, 'GET');
+  if (response.status !== 200) return null;
+  const body: unknown = await response.json();
+  const list = isRecord(body) ? body['removed'] : undefined;
+  if (!Array.isArray(list)) return null;
+  const people: RemovedPerson[] = [];
+  for (const row of list) {
+    if (!isRecord(row)) return null;
+    const { id, name } = row;
+    if (typeof id !== 'string' || !HANDLE.test(id) || typeof name !== 'string') return null;
+    people.push({ id, name });
+  }
+  return people;
+}
+
+/** The owner lets a removed person back in, named by handle. True when done. */
+export async function allowBack(
+  groupId: string,
+  handle: string,
+  request: Fetch = defaultFetch,
+): Promise<boolean> {
+  if (!HANDLE.test(handle)) return false;
+  const response = await send(request, `${BASE}/${groupId}/allow`, 'POST', { member: handle });
+  return response.status === 204;
+}
+
+/** The people the owner removed, kept in memory while the owner's Group screen shows them. */
+export const removedPeople = signal<readonly RemovedPerson[]>([]);
+
+/** Fetches the removed list again. Keeps the last good list when the fetch fails. */
+export async function refreshRemoved(groupId: string): Promise<void> {
+  try {
+    const list = await loadRemoved(groupId);
+    if (list !== null) removedPeople.value = list;
+  } catch {
+    // The list is a convenience; the members list does not depend on it.
+  }
 }
 
 /**
@@ -615,5 +667,6 @@ export function disconnectLive(): void {
   ws?.close(1000, 'closed');
   liveMembers.value = [];
   roster.value = [];
+  removedPeople.value = [];
   liveStatus.value = 'off';
 }

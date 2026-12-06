@@ -6,6 +6,7 @@ import groupBlock from '../../migrations/0005_group_block.sql?raw';
 import partnersMigration from '../../migrations/0007_partners.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
 import memberName from '../../migrations/0009_member_name.sql?raw';
+import blockName from '../../migrations/0013_group_block_name.sql?raw';
 import { sha256Hex } from '../../src/db/ids';
 import { d1Repository } from '../../src/db/repository';
 import { parseMessage } from '../../src/durable-objects/GroupLocation';
@@ -146,6 +147,7 @@ beforeAll(async () => {
     groupBlock,
     partnersMigration,
     memberName,
+    blockName,
     pushMigration,
   ].join('\n\n');
   for (const statement of migration.split(/;\s*\n\s*\n/)) {
@@ -313,10 +315,11 @@ describe('member limit and removal', () => {
     expect(await closed).toBe(4002);
     await owner.room.next((list) => list.length === 1);
     expect((await upgrade(group.id, memberCookie)).status).toBe(404);
-    // The code is unchanged for everyone else, but the removed person cannot rejoin with it.
-    expect((await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie)).status).toBe(
-      400,
-    );
+    // The code is unchanged for everyone else, but the removed person cannot rejoin with it, and is
+    // told why so they know to ask the owner.
+    const refusedAgain = await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie);
+    expect(refusedAgain.status).toBe(403);
+    expect(await refusedAgain.json()).toMatchObject({ error: { code: 'REMOVED' } });
     expect((await post(path, { member: ravi.id }, ownerCookie)).status).toBe(404);
     const newcomer = await signIn('newcomer-remove', 'Gita');
     expect((await post('/api/v1/groups/join', { code: group.joinCode }, newcomer)).status).toBe(
@@ -371,6 +374,65 @@ describe('member limit and removal', () => {
     expect(
       (await post(`/api/v1/groups/${group.id}/remove`, { member: sita.id }, memberCookie)).status,
     ).toBe(204);
+  });
+});
+
+describe('removed people', () => {
+  it('lets only the owner list the removed by first name and allow them back with the same code', async () => {
+    const ownerCookie = await signIn('owner-allow', 'Asha Rao');
+    const memberCookie = await signIn('member-allow', 'Ravi Kumar');
+    const otherCookie = await signIn('other-allow', 'Sita Devi');
+    const group = await createGroup(ownerCookie);
+    await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie);
+    await post('/api/v1/groups/join', { code: group.joinCode }, otherCookie);
+
+    const listPath = `/api/v1/groups/${group.id}/removed`;
+    const allowPath = `/api/v1/groups/${group.id}/allow`;
+    const removed = async (cookie: string) => {
+      const response = await call(listPath, { headers: { Cookie: cookie } });
+      const body: { removed?: unknown[] } = await response.json();
+      return { status: response.status, body };
+    };
+    const roster = await call(`/api/v1/groups/${group.id}/members`, {
+      headers: { Cookie: ownerCookie },
+    });
+    const rosterBody: { members: { id: string; name: string }[] } = await roster.json();
+    const ravi = rosterBody.members.find((row) => row.name === 'Ravi');
+    if (ravi === undefined) throw new Error('rows missing');
+
+    // Nobody is removed yet; a member sees nothing of the list.
+    expect((await removed(ownerCookie)).body.removed).toEqual([]);
+    expect((await removed(otherCookie)).status).toBe(404);
+
+    expect(
+      (await post(`/api/v1/groups/${group.id}/remove`, { member: ravi.id }, ownerCookie)).status,
+    ).toBe(204);
+    const listed = await removed(ownerCookie);
+    expect(listed.body.removed).toEqual([{ id: ravi.id, name: 'Ravi' }]);
+    expect((await removed(otherCookie)).status).toBe(404);
+    expect((await removed(memberCookie)).status).toBe(404);
+
+    // Only the owner can allow back; bad bodies are refused; unknown handles look like nothing.
+    expect((await post(allowPath, { member: ravi.id }, otherCookie)).status).toBe(404);
+    expect((await post(allowPath, { member: 'nothex' }, ownerCookie)).status).toBe(400);
+    expect((await post(allowPath, { member: ravi.id, x: 1 }, ownerCookie)).status).toBe(400);
+    expect((await post(allowPath, { member: 'f'.repeat(16) }, ownerCookie)).status).toBe(404);
+    expect((await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie)).status).toBe(
+      403,
+    );
+
+    expect((await post(allowPath, { member: ravi.id }, ownerCookie)).status).toBe(204);
+    expect((await removed(ownerCookie)).body.removed).toEqual([]);
+    expect((await post(allowPath, { member: ravi.id }, ownerCookie)).status).toBe(404);
+    // Allowed back means the same code works again, as a plain member.
+    expect((await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie)).status).toBe(
+      200,
+    );
+    const again = await call(`/api/v1/groups/${group.id}/members`, {
+      headers: { Cookie: ownerCookie },
+    });
+    const againBody: { members: { name: string; role: string }[] } = await again.json();
+    expect(againBody.members.find((row) => row.name === 'Ravi')?.role).toBe('member');
   });
 });
 

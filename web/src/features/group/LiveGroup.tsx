@@ -6,6 +6,7 @@ import { user } from '../../shared/auth/google';
 import { tilesAvailable } from '../../shared/data/mapArchive';
 import { FLAGS } from '../../shared/flags/flags';
 import {
+  allowBack,
   cleanGroupName,
   connectLive,
   createGroup,
@@ -19,7 +20,9 @@ import {
   liveStatus,
   loadGroup,
   mergeMembers,
+  refreshRemoved,
   refreshRoster,
+  removedPeople,
   removeMember,
   roster,
   stopSharing,
@@ -145,6 +148,17 @@ export default function LiveGroup() {
     void refresh();
     void refreshRoster(groupId);
   }, [promoted]);
+
+  // The owner sees who was removed (and can allow them back); anyone who is not the owner, or has no
+  // group, keeps no such list in memory.
+  const leaderNow = current.status === 'in' && current.group.role === 'owner';
+  useEffect(() => {
+    if (!leaderNow || groupId === null) {
+      removedPeople.value = [];
+      return;
+    }
+    void refreshRemoved(groupId);
+  }, [leaderNow, groupId]);
 
   // The small map loads only once somebody is sharing and the regional map is on this site.
   const anyoneSharing = liveMembers.value.some((member) => member.pos !== null);
@@ -330,14 +344,17 @@ export default function LiveGroup() {
             </button>
             {joinResult.value === 'invalid' ||
             joinResult.value === 'already' ||
-            joinResult.value === 'full' ? (
+            joinResult.value === 'full' ||
+            joinResult.value === 'removed' ? (
               <p class="group-panel__hint group-panel__hint--alert" role="alert">
                 {t(
                   joinResult.value === 'invalid'
                     ? 'group.live.badCode'
                     : joinResult.value === 'full'
                       ? 'group.live.full'
-                      : 'group.already',
+                      : joinResult.value === 'removed'
+                        ? 'group.live.joinRemoved'
+                        : 'group.already',
                 )}
               </p>
             ) : null}
@@ -599,6 +616,7 @@ export default function LiveGroup() {
                               confirmRemove.value = null;
                               await refresh();
                               await refreshRoster(group.id);
+                              await refreshRemoved(group.id);
                               return true;
                             })
                           }
@@ -657,6 +675,54 @@ export default function LiveGroup() {
             </div>
           ) : null}
         </section>
+
+        {isLeader && removedPeople.value.length > 0 ? (
+          <section class="group-section" aria-labelledby="removed-title">
+            <h2 id="removed-title" class="group-section__title">
+              {t('group.live.removedTitle')}
+            </h2>
+            <ul class="member-list">
+              {removedPeople.value.map((person) => (
+                <li key={person.id} class="member-row member-row--offline">
+                  <MemberAvatar
+                    member={{
+                      id: person.id,
+                      name: person.name,
+                      role: 'member',
+                      you: false,
+                      online: false,
+                      pos: null,
+                    }}
+                  />
+                  <div class="member-row__body">
+                    <p class="member-row__name">{person.name || t('group.live.member')}</p>
+                  </div>
+                  <div class="member-row__actions">
+                    <button
+                      type="button"
+                      class="button button--secondary button--compact"
+                      aria-label={t('group.live.allowNamed', {
+                        name: person.name || t('group.live.member'),
+                      })}
+                      disabled={busy.value}
+                      onClick={() =>
+                        void run(async () => {
+                          const done = await allowBack(group.id, person.id);
+                          if (!done) return false;
+                          await refreshRemoved(group.id);
+                          return true;
+                        })
+                      }
+                    >
+                      {t('group.live.allow')}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p class="group-panel__hint">{t('group.live.allowNote')}</p>
+          </section>
+        ) : null}
 
         {FLAGS.geolocation ? (
           <section class="group-section" aria-labelledby="share-title">

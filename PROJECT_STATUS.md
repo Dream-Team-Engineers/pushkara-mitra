@@ -1,4 +1,4 @@
-## STATUS AT A GLANCE — 2026-12-05 (production at release 15; rollback table and next-session tasks below)
+## STATUS AT A GLANCE — 2026-12-06 (production at release 16; rollback table and next-session tasks below)
 
 **Overall: about 71% finished, about 29% left** (20 of 28 checklist items, up from 18 of 28 on 2026-11-29). This counts checklist items, not hours of effort; it is the agent's estimate and the owner decides what counts as done.
 
@@ -7,6 +7,19 @@
 | A. Product build, v1 scope (12 items)                        | 12     | 0                 | **100%**           |
 | B. Launch readiness: resources, checks, approvals (16 items) | 8      | 8 (2 partly open) | **50%** (50% left) |
 | **Both together (28 items)**                                 | **20** | **8**             | **71% / 29%**      |
+
+## Production release 16: owner can make another member the owner; connection message hidden while live sharing is off — 6 Dec 2026, 10:15 PM IST
+
+- **Source commit:** `0e161f0` on `main` (pushed). Staging deployed first (version `2567b750-eeef-4f7b-8902-e8c0863946e8`), then production (version `587ff84c-51a0-4ae2-aaa0-4fb00bbe3c2c`, created 6 Dec 2026, 10:15 PM IST, owner's go given in chat). No migration. Build number on the About line not checked.
+- **Why:** the owner's phone check of production on 6 Dec found (1) no way to hand the group to another member when it is full, and (2) "Connection lost. Reconnecting…" always shown on the Members header. Cause of (2): production keeps `FLAG_GROUP_LOCATION` off on purpose, so the live address answers 404; the screen read that as a dropped network and retried every 5 seconds forever. (Read from the code; not reproduced.)
+- **Transfer owner:** new `POST /api/v1/groups/{id}/transfer` (owner only, one batch so the group always has exactly one owner, same 404 for every refusal); **Make owner** button with a confirm step beside Remove on each other member's row; the live room clears the old owner's label. Telugu and Hindi strings are drafts and are added to the OQ-059 native review (four strings: `group.live.transfer`, `transferNamed`, `transferConfirm`, `transferNote`).
+- **Connection message:** after a first failed connect the client sends one plain GET to the live address; 404 means live sharing is off, so the header shows nothing and retries stop. A real network drop still shows the message and keeps retrying.
+- **Rename:** already present (pen beside the name, owner only); no change.
+- **Tested:** `npm run check` in PowerShell before the Prettier fix: lint and typecheck clean, 108 test files passed (1 skipped), 1431 tests passed (24 skipped); then `npx prettier --write src/routes/v1.ts` and `npm run format:check` passed. Tests were not re-run after that formatting-only change. New tests: worker test `group-live.test.ts` (transfer permissions and one owner), `groupClient.test.ts` (transfer call, live-off probe).
+- **Verified after deploy:** staging and production `/healthz` answer `{"status":"ok"}`; `/api/v1/groups/{id}/transfer` answers 401 without sign-in on both. **Phone check, 6 Dec 2026, 10:34 PM IST (owner, screenshot):** as owner on production the group card shows the rename pen and "Group Owner" badge, the other member's row shows **Make owner** and **Remove**, and the "Connection lost. Reconnecting…" line is gone; owner reported "all good". The owner then also tried **Make owner** on the phone and reported it worked (stated by the owner; no screenshot of the hand-over). The worker test also covers it.
+- **Rollback:** `npx wrangler rollback 36ec8cb5-20a8-4fe8-90ec-f1b96bf6c687 --env production` (release 15, created 5 Dec 2026, 8:31 PM IST), or `git revert 0e161f0` and `npm run ship:production`.
+- **Dev2 items closed on 6 Dec 2026:** V1 (the 03:30 UTC daily sweep ran, Success, in Cloudflare Cron events; the log has no row counts, so it shows the job ran without error, not what it deleted); N5 phone check of Map, Travel, Stay, Ghats, Help, Panchang, Conditions and Build line passed. The Group owner view (pen, Remove, Make owner) passed as owner on release 16 at 10:34 PM IST; the first test screenshots had shown a Member view after leave and rejoin, which is why the owner controls looked missing. The task table with completion times is in the shared doc "Pushkara Mitra: Pending Tasks Till Launch".
+- **Open from this work:** with live sharing off, every member still reads "Not online now"; owner to decide if that line should also be hidden. Checklist stays at 20 of 28; legal sign-off stays 0 of 5 gates.
 
 ## DAY CLOSE AND PLAN FOR TOMORROW — 5 Dec 2026, 5 Dec 2026, 10:41 PM IST (build #514)
 
