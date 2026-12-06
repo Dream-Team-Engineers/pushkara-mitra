@@ -8,6 +8,36 @@
 | B. Launch readiness: resources, checks, approvals (16 items) | 8      | 8 (2 partly open) | **50%** (50% left) |
 | **Both together (28 items)**                                 | **20** | **8**             | **71% / 29%**      |
 
+## DAY CLOSE AND PLAN FOR TOMORROW — 6 Dec 2026, 11:25 PM IST
+
+**Today (6 Dec 2026): production releases 16 and 17, no PRs.** Checklist stays at 20 of 28 (71%): nothing today closed a launch-readiness item. Legal sign-off stays 0 of 5 gates.
+
+- **Done and checked:** daily sweep ran (V1, Cloudflare Cron events, Success, no row counts); owner phone check of production (N5b all screens; N5a Map and Group owner view); low-end phone test on a weak network (N13c, owner statement, time not recorded); Connection lost message hidden while live sharing is off (G2); Make owner (G1); Removed people and Allow back with a clear message for the removed person (G3). Release 16 `0e161f0`, release 17 `e7337ba`.
+- **N8a (staging live-location test):** step 7 (owner removes a member) passed; steps 8 (deny location permission), 9 (airplane mode) and 10 (Growth tab counts) are open. The task text said "steps 9 to 12"; the plan file numbers them 7 to 10.
+- **Meeting minutes added to the task doc** as M1 to M8 (UI/UX theme, login with splash, rituals, Stays optimisation, Conditions card into Ghats, web app vs Android/iOS decision, refresh rate [owner says = the Connection lost fix, done], icon layout). M7 closed; the rest open.
+- **Incident:** release 17 code reached production before its migration (see that entry); fixed within minutes by the owner applying 0013. Rule from now on: apply the production migration, check `migrations list`, then ship.
+- **Task doc:** "Pushkara Mitra: Pending Tasks Till Launch" has the plan by person and completion times.
+
+**Plan for tomorrow (7 Dec 2026), Day 1**
+
+1. **Lead:** N3 (Updates tab), N7 (Conditions strip; M5 waits for it), N15a to N15c (Google billing, Sheet owner, which new screens stay), A1 (production admin Worker redeploy), N13e (UptimeRobot recipient, phone app, named responder), N2 ghat coordinates (input), M6 decision (web app or Android/iOS, all).
+2. **Dev1:** M4 (Stays optimisation deploy to production), N11 (Dependabot #134 and #137, npm audit), N12 (confirm prototype features stay off).
+3. **Dev2:** N8a steps 8, 9, 10 on staging (the owner runs them; the agent records results).
+4. **Open question for the owner:** with live sharing off every member reads "Not online now"; hide that line too? And check whether the owner's screen refreshes by itself when a removed person rejoins (screenshot suggested not, unconfirmed).
+5. **Native review (OQ-059):** now nine new Telugu and Hindi strings since 4 Dec (four Make owner, five Removed people), all drafts by the agent.
+
+**Engineering readiness and legal sign-off stay separate: legal sign-off is 0 of 5 gates on record.**
+
+## Production release 17: owner can allow removed people back; removed person is told why — 6 Dec 2026, 11:07 PM IST
+
+- **Source commit:** `e7337ba` on `main` (pushed). Staging: version `79e85831-a6be-46f6-b453-e2bb087c1b16` (migration 0013 applied to the staging D1 first). Production: version `816807a1-f120-4de2-8724-a75cbf3563f9`, created 6 Dec 2026, 11:07 PM IST, deployed by the owner from their own terminal.
+- **Why:** the owner's staging test of N8a step 7 (owner removes a member) passed, and showed two gaps: the removed person only saw "The code is not valid or has expired", and the owner had no way to let someone back in.
+- **What changed:** migration `0013_group_block_name.sql` adds `group_block.display_name` (first name kept at removal, owner-only); `GET /api/v1/groups/{id}/removed` and `POST /api/v1/groups/{id}/allow` (owner only, by handle); a join by a removed person now answers 403 `REMOVED` and the screen says to ask the owner; the owner sees a "Removed people" list with **Allow back**. Allowing back lifts the block only; the person rejoins with the same code. Data inventory DI-24 updated (NEEDS REVIEW). Five new te/hi strings are drafts and join the OQ-059 native review.
+- **Tested:** `npm run check` in PowerShell: lint, typecheck and format clean, 108 files passed (1 skipped), 1434 tests passed (24 skipped), 3 new (worker test for list and allow-back permissions, two client tests). The existing removal test was changed from 400 to 403 `REMOVED`.
+- **Incident, same night:** the production migration was applied **after** the code deploy (the automated permission check blocked the agent's migration command; the owner ran the deploy first, then the migration). Between about 11:07 PM and the moment the owner applied the migration (before 11:11 PM IST per the migration list), production Remove would have failed and the removed list would not have loaded. No other screen was affected. Lesson: apply the production migration, check `migrations list`, then ship.
+- **Verified after deploy:** production `/healthz` `{"status":"ok"}`; both new routes answer 401 without sign-in; `wrangler d1 migrations list --env production --remote` reports "No migrations to apply" (checked 11:11 PM IST). **Phone check on production, 6 Dec 2026, about 11:18 PM IST (owner, screenshot, "working"):** the owner's screen showed the "Removed people" list with the removed person's first name and **Allow back**; the other phone showed the person back in the group as a plain Member (2 of 10) after being allowed back. The screenshot does not show the message the removed person sees on a join attempt (that was seen as the old generic error on a different-site test, see below). **Observation:** in that screenshot the owner's screen still showed 1 of 10 and the removed list after the person had rejoined, so with live sharing off the owner's screen does not refresh by itself when someone rejoins (not confirmed; may be screenshot timing). Earlier the same night a join "failed" only because the two phones were on different sites (staging group code tried on production); the staging database showed the group, invitation and block list all healthy. N8a step 7 (owner removes a member) passed on staging earlier that night.
+- **Rollback:** `npx wrangler rollback 587ff84c-51a0-4ae2-aaa0-4fb00bbe3c2c --env production` (release 16). The migration is expand-only, so release 16 runs fine against the new column.
+
 ## Production release 16: owner can make another member the owner; connection message hidden while live sharing is off — 6 Dec 2026, 10:15 PM IST
 
 - **Source commit:** `0e161f0` on `main` (pushed). Staging deployed first (version `2567b750-eeef-4f7b-8902-e8c0863946e8`), then production (version `587ff84c-51a0-4ae2-aaa0-4fb00bbe3c2c`, created 6 Dec 2026, 10:15 PM IST, owner's go given in chat). No migration. Build number on the About line not checked.
