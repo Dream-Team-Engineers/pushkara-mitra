@@ -129,6 +129,17 @@ export interface Repository {
   ): Promise<readonly string[] | null>;
   /** Removes a non-owner member and blocks them from joining this group again with its code. */
   removeMember(groupId: string, subjectRef: string, nowIso: string): Promise<boolean>;
+  /**
+   * Passes ownership from `ownerRef` to another current member of this active, unexpired group.
+   * One transaction, so the group always has exactly one owner. False when the caller is not the
+   * owner, the target is not a plain member, or the group is closed or gone.
+   */
+  transferOwner(
+    groupId: string,
+    ownerRef: string,
+    newOwnerRef: string,
+    nowIso: string,
+  ): Promise<boolean>;
   listGroups(subjectRef: string, nowIso: string): Promise<readonly GroupSummary[]>;
   /** Keeps the member's first name (from sign-in) on their membership row, shown to the group only. */
   setMemberName(groupId: string, subjectRef: string, name: string | null): Promise<void>;
@@ -480,6 +491,31 @@ export function d1Repository(db: D1Database): Repository {
         nowIso,
       );
       return true;
+    },
+
+    async transferOwner(groupId, ownerRef, newOwnerRef, nowIso) {
+      if (ownerRef === newOwnerRef) return false;
+      // Promote first (only a plain member, only while the caller is the owner of a live group),
+      // then demote the caller only if that promotion happened; both run in one batch.
+      const [promoted, demoted] = await db.batch([
+        db
+          .prepare(
+            `UPDATE membership SET role = 'owner'
+             WHERE group_id = ? AND subject_ref = ? AND role = 'member'
+               AND EXISTS (SELECT 1 FROM membership m JOIN group_ g ON g.id = m.group_id
+                           WHERE m.group_id = ? AND m.subject_ref = ? AND m.role = 'owner'
+                             AND g.state = 'active' AND g.expires_at > ?)`,
+          )
+          .bind(groupId, newOwnerRef, groupId, ownerRef, nowIso),
+        db
+          .prepare(
+            `UPDATE membership SET role = 'member'
+             WHERE group_id = ? AND subject_ref = ? AND role = 'owner'
+               AND (SELECT COUNT(*) FROM membership WHERE group_id = ? AND role = 'owner') = 2`,
+          )
+          .bind(groupId, ownerRef, groupId),
+      ]);
+      return promoted?.meta.changes === 1 && demoted?.meta.changes === 1;
     },
 
     async listGroups(subjectRef, nowIso) {

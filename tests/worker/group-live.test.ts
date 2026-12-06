@@ -324,6 +324,54 @@ describe('member limit and removal', () => {
     );
     owner.socket.close(1000, 'done');
   });
+
+  it('lets only the owner hand ownership to another member, leaving exactly one owner', async () => {
+    const ownerCookie = await signIn('owner-transfer', 'Asha Rao');
+    const memberCookie = await signIn('member-transfer', 'Ravi Kumar');
+    const otherCookie = await signIn('other-transfer', 'Sita Devi');
+    const group = await createGroup(ownerCookie);
+    await post('/api/v1/groups/join', { code: group.joinCode }, memberCookie);
+    await post('/api/v1/groups/join', { code: group.joinCode }, otherCookie);
+
+    const roster = async (cookie: string) => {
+      const response = await call(`/api/v1/groups/${group.id}/members`, {
+        headers: { Cookie: cookie },
+      });
+      const body: { members: { id: string; name: string; role: string; you: boolean }[] } =
+        await response.json();
+      return body.members;
+    };
+    const before = await roster(ownerCookie);
+    const ravi = before.find((row) => row.name === 'Ravi');
+    const asha = before.find((row) => row.you);
+    if (ravi === undefined || asha === undefined) throw new Error('rows missing');
+    const path = `/api/v1/groups/${group.id}/transfer`;
+
+    // A member cannot hand it over; the owner cannot hand it to themselves; bad bodies are refused.
+    expect((await post(path, { member: ravi.id }, otherCookie)).status).toBe(404);
+    expect((await post(path, { member: asha.id }, ownerCookie)).status).toBe(404);
+    expect((await post(path, { member: 'nothex' }, ownerCookie)).status).toBe(400);
+    expect((await post(path, { member: ravi.id, x: 1 }, ownerCookie)).status).toBe(400);
+    expect((await post(path, { member: 'f'.repeat(16) }, ownerCookie)).status).toBe(404);
+    expect((await roster(ownerCookie)).filter((row) => row.role === 'owner')).toHaveLength(1);
+
+    expect((await post(path, { member: ravi.id }, ownerCookie)).status).toBe(204);
+    const after = await roster(memberCookie);
+    expect(after.filter((row) => row.role === 'owner')).toHaveLength(1);
+    expect(after.find((row) => row.name === 'Ravi')?.role).toBe('owner');
+    expect(after.find((row) => row.name === 'Asha')?.role).toBe('member');
+
+    // The previous owner has lost the owner powers; the new owner has them.
+    expect((await post(path, { member: ravi.id }, ownerCookie)).status).toBe(404);
+    expect(
+      (await post(`/api/v1/groups/${group.id}/remove`, { member: ravi.id }, ownerCookie)).status,
+    ).toBe(404);
+    const sita = after.find((row) => row.name === 'Sita');
+    if (sita === undefined) throw new Error('rows missing');
+    expect(
+      (await post(`/api/v1/groups/${group.id}/remove`, { member: sita.id }, memberCookie)).status,
+    ).toBe(204);
+  });
 });
 
 describe('permanent join code', () => {
