@@ -4,16 +4,22 @@ import { hrefFor } from '../../app/router';
 import type { UpdateFixture, UpdateKind } from '../../shared/data/fixtures';
 import { updatesResource } from '../../shared/data/resources';
 import { useLiveCulture } from '../../shared/data/culture';
+import { useYouTubeVideos } from '../../shared/data/cms';
+import { useLiveLandmarks, type LandmarkCategory } from '../../shared/data/landmarks';
 import { useLiveNews } from '../../shared/data/news';
 import { CULTURE_LINKS, SIGNIFICANCE } from '../../shared/data/sourceLinks';
-import { formatDate, locale, t, type MessageKey } from '../../shared/i18n/i18n';
+import { formatDate, formatNumber, locale, t, type MessageKey } from '../../shared/i18n/i18n';
+import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
 import { LinkCards } from '../../shared/ui/LinkCards';
 import { ChipGroup, type ChipOption } from '../../shared/ui/Chips';
 import { ScreenHeader } from '../../shared/ui/Layout';
+import { PanchangStrip } from '../../shared/ui/PanchangStrip';
+import { PhotoCredit } from '../../shared/ui/PhotoCredit';
 import { RevealList } from '../../shared/ui/motion/RevealList';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { SourceStamp } from '../../shared/ui/Status';
+import { YouTubeEmbed } from '../../shared/ui/YouTubeEmbed';
 
 type Tab = 'today' | 'news' | 'events' | 'rituals';
 
@@ -61,6 +67,9 @@ function LiveNews() {
                     <Icon name="news" />
                   </span>
                   <span class="card__title ghat-card__name">{item.title}</span>
+                  {item.official === true ? (
+                    <span class="badge">{t('news.officialBadge')}</span>
+                  ) : null}
                 </span>
                 <span class="card__meta ghat-card__meta">
                   {t('news.age', {
@@ -79,6 +88,79 @@ function LiveNews() {
                 </a>
               </div>
             </details>
+          </li>
+        ))}
+      </RevealList>
+    </section>
+  );
+}
+
+const LANDMARK_CAT_LABELS = {
+  temple: 'landmarks.cat.temple',
+  heritage: 'landmarks.cat.heritage',
+  ghat: 'landmarks.cat.ghat',
+  town: 'landmarks.cat.town',
+} as const satisfies Record<LandmarkCategory, MessageKey>;
+
+function Landmarks() {
+  const lang = locale.value;
+  const items = useLiveLandmarks(lang);
+  if (items === null || items.length === 0) return null;
+  return (
+    <section class="section" aria-labelledby="landmarks-title">
+      <h2 id="landmarks-title" class="section__title">
+        <Bi k="landmarks.heading" />
+      </h2>
+      <p class="note">{t('landmarks.note')}</p>
+      <RevealList key={`landmarks-${lang}`}>
+        {items.map((place) => (
+          <li key={place.id} class="card ghat-card__more">
+            {place.image === null ? null : <PhotoCredit image={place.image} />}
+            <div class="weather__pills">
+              <span class="badge">{t(LANDMARK_CAT_LABELS[place.category])}</span>
+              {place.langFallback ? (
+                <span class="badge badge--warn">{t('landmarks.englishFallback')}</span>
+              ) : null}
+              <span class="weather__pill">
+                {t('stay.distanceFromGhat', { km: formatNumber(place.distanceKm) })}
+              </span>
+            </div>
+            <h3 class="card__title" lang={place.lang}>
+              {place.title}
+            </h3>
+            {place.description === null ? null : (
+              <p class="card__meta" lang={place.lang}>
+                {place.description}
+              </p>
+            )}
+            <p class="card__meta" lang={place.lang}>
+              {place.extract}
+            </p>
+            <p class="stamp">
+              <span>{t('state.source', { source: place.source })}</span>
+            </p>
+            <div class="weather__pills">
+              <a
+                class="button button--secondary"
+                href={hrefFor('map')}
+                onClick={() => {
+                  mapFocus.value = {
+                    id: `landmark-${place.id}`,
+                    name: place.title,
+                    subtitle: place.description ?? t(LANDMARK_CAT_LABELS[place.category]),
+                    lat: place.lat,
+                    lng: place.lng,
+                  };
+                }}
+              >
+                <Icon name="map" size={18} />
+                <span>{t('stay.osm.viewMap')}</span>
+              </a>
+              <a class="card__link" href={place.url} target="_blank" rel="noopener noreferrer">
+                <span>{t('culture.wiki.readMore')}</span>
+                <Icon name="external" size={16} />
+              </a>
+            </div>
           </li>
         ))}
       </RevealList>
@@ -121,6 +203,7 @@ export function Culture() {
                     )}
                   </summary>
                   <div class="ghat-card__more">
+                    {article.image === undefined ? null : <PhotoCredit image={article.image} />}
                     <p class="card__meta" lang={article.lang}>
                       {article.extract}
                     </p>
@@ -163,6 +246,30 @@ export function Culture() {
   );
 }
 
+export function OfficialVideos() {
+  const videos = useYouTubeVideos();
+  if (videos === null || videos.length === 0) return null;
+  return (
+    <section class="section" aria-labelledby="official-videos-title">
+      <h2 id="official-videos-title" class="section__title">
+        <Bi k="updates.tab.events" />
+      </h2>
+      <ul class="card-list">
+        {videos.map((v) => (
+          <li key={v.id}>
+            <YouTubeEmbed
+              videoId={v.id}
+              title={v.title}
+              channelTitle={v.channel_title}
+              publishedAt={v.published_at}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default function UpdatesScreen() {
   const tab = useSignal<Tab>('today');
   const hasLiveNews = (useLiveNews()?.length ?? 0) > 0;
@@ -182,8 +289,15 @@ export default function UpdatesScreen() {
           tab.value = value;
         }}
       />
+      {tab.value === 'today' || tab.value === 'rituals' ? <PanchangStrip /> : null}
       {tab.value === 'today' || tab.value === 'news' ? <LiveNews /> : null}
-      {tab.value === 'today' || tab.value === 'rituals' ? <Culture /> : null}
+      {tab.value === 'today' || tab.value === 'events' ? <OfficialVideos /> : null}
+      {tab.value === 'today' || tab.value === 'rituals' ? (
+        <>
+          <Landmarks />
+          <Culture />
+        </>
+      ) : null}
       <ResourceView
         resource={updatesResource}
         render={(items) => {

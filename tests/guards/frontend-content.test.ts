@@ -40,6 +40,14 @@ describe('frontend content guard', () => {
      */
     /** Map attribution link (OpenStreetMap licence page), shown on the map as the ODbL requires. */
     'features/map/mapStyle.ts': ['https://www.openstreetmap.org/copyright'],
+    /** Travel guide source links (OQ-055): the district How to Reach page and APSRTC, opened in a new tab. */
+    'shared/data/travelGuide.ts': [
+      'https://eastgodavari.ap.gov.in/how-to-reach/',
+      'https://www.apsrtconline.in/',
+      'https://www.incredibleindia.gov.in/en/andhra-pradesh/rajahmundry',
+      'https://en.wikipedia.org/wiki/Rajahmundry_railway_station',
+      'https://en.wikipedia.org/wiki/Godavari_railway_station',
+    ],
     /** Weather credit link: MET Norway's crediting page, shown with the weather (CC BY 4.0, OQ-049). */
     'shared/data/weather.ts': [
       'https://www.met.no/en/free-meteorological-data/Licensing-and-crediting',
@@ -56,6 +64,7 @@ describe('frontend content guard', () => {
       'https://www.openstreetmap.org/search?query=',
       'https://www.openstreetmap.org/?mlat=',
     ],
+    'shared/ui/YouTubeEmbed.tsx': ['https://www.youtube-nocookie.com/embed/'],
   };
 
   it('hard-codes no external URLs in application code', () => {

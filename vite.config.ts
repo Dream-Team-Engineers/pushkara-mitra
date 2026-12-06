@@ -2,6 +2,7 @@ import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'vite';
+import { pruneMaplibreCssPlugin } from './web/build/pruneMapCss';
 import { serviceWorkerPlugin } from './web/build/sw';
 
 /**
@@ -19,10 +20,29 @@ import { serviceWorkerPlugin } from './web/build/sw';
 const GOOGLE_CLIENT_ID_PUBLIC =
   '433695131529-igclhmojpijekd1nq65m2jnue5rno8tr.apps.googleusercontent.com';
 
-/** Short commit of the source being built, shown in the app so a stale copy is easy to spot. */
+/**
+ * What the app shows as "Build ...": short commit, the build time in India time (12-hour clock) and a
+ * number: the pull request number when the commit message has one ("(#123)"), otherwise the commit
+ * count (there are no pull requests since the owner's 2026-11-14 direction).
+ */
 function buildId(): string {
+  const git = (args: string): string => execSync(`git ${args}`, { encoding: 'utf8' }).trim();
   try {
-    return execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim();
+    const sha = git('rev-parse --short HEAD');
+    const pr = /\(#(\d+)\)/.exec(git('log -1 --format=%s'))?.[1];
+    const number = pr ?? git('rev-list --count HEAD');
+    const when = new Intl.DateTimeFormat('en-IN', {
+      timeZone: 'Asia/Kolkata',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    })
+      .format(new Date())
+      .replace(/\s*(am|pm)$/i, (_all, meridiem: string) => ` ${meridiem.toUpperCase()}`);
+    return `${sha} · ${when} IST · #${number}`;
   } catch {
     return 'unknown';
   }
@@ -36,7 +56,7 @@ export default defineConfig(({ mode }) => {
     root: 'web',
     define: {
       'import.meta.env.VITE_BUILD_ID': JSON.stringify(
-        `${buildId()}${mode === 'staging' ? ' staging' : ''}`,
+        `${buildId()}${mode === 'staging' ? ' · staging' : ''}`,
       ),
       'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(
         staging || release ? GOOGLE_CLIENT_ID_PUBLIC : '',
@@ -50,12 +70,21 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_PARTNERS': JSON.stringify(staging || release ? 'enabled' : ''),
       // App-open and install counters for the staff dashboard: staging build only (ADR 0018).
       'import.meta.env.VITE_METRICS': JSON.stringify(mode === 'staging' ? 'enabled' : ''),
+      // New Travel guide screen: staging and release builds (owner approved for production
+      // 2026-12-04). ROLLBACK to the previous Travel screen: change `staging || release` below to
+      // `false`, rebuild and redeploy.
+      'import.meta.env.VITE_TRAVEL_GUIDE': JSON.stringify(staging || release ? 'enabled' : ''),
+      // Live Conditions screen (wave strips, gauges, alert banner): staging only. Production keeps
+      // the previous screen (owner decision 2026-12-04).
+      'import.meta.env.VITE_CONDITIONS_LIVE': JSON.stringify(staging ? 'enabled' : ''),
       // Labelled sample rows and the sample sponsored strip: every build except production (OQ-044).
       'import.meta.env.VITE_SHOW_SAMPLES': JSON.stringify(
         mode === 'production' || release ? '' : 'enabled',
       ),
     },
     plugins: [
+      // Drops MapLibre styles for controls the Map screen never creates (CSS budget, N10).
+      pruneMaplibreCssPlugin(),
       preact(),
       serviceWorkerPlugin(resolve(import.meta.dirname, 'web/build/sw.template.js')),
     ],

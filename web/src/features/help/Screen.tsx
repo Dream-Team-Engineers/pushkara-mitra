@@ -15,7 +15,8 @@ import { ResourceView } from '../../shared/ui/ResourceView';
 import { Skeleton, SourceStamp } from '../../shared/ui/Status';
 
 /**
- * Emergency / Help. There is no SOS control while flag `sosDispatch` is off: nothing is dispatched.
+ * Emergency / Help (flag `sosDispatch` is off): there is no SOS button because nothing is dispatched.
+ * The screen offers confirmed one-tap calls, the helpline list, the group link and help points.
  * Helpline numbers appear only from owner-approved, officially sourced data; each can be called
  * only after an explicit confirmation (HelplineList). The app never replaces police, ambulance or
  * any government service.
@@ -74,7 +75,10 @@ export default function HelpScreen() {
   return (
     <>
       <ScreenHeader titleKey="module.help.title" subtitleKey="module.help.subtitle" />
-      <section class="sos" aria-label={t('module.help.title')}>
+      <section class="sos" aria-labelledby="sos-title">
+        <h2 id="sos-title" class="visually-hidden">
+          {t('module.help.title')}
+        </h2>
         <EmergencyCall />
       </section>
       <ul class="card-list card-list--flush help-rows">

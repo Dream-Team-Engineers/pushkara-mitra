@@ -13,6 +13,7 @@ const CONDITIONS: readonly string[] = ['clear', 'partly', 'cloudy', 'rain', 'thu
 export interface Weather {
   readonly updatedAt: string;
   readonly tempC: number;
+  readonly feelsLikeC?: number;
   readonly humidity: number;
   readonly windKmh: number;
   readonly condition: WeatherCondition | null;
@@ -38,6 +39,8 @@ export function isWeather(value: unknown): value is Weather {
     isNumber(r['tempC']) &&
     r['tempC'] >= -50 &&
     r['tempC'] <= 60 &&
+    (r['feelsLikeC'] === undefined ||
+      (isNumber(r['feelsLikeC']) && r['feelsLikeC'] >= -50 && r['feelsLikeC'] <= 70)) &&
     isNumber(r['humidity']) &&
     r['humidity'] >= 0 &&
     r['humidity'] <= 100 &&

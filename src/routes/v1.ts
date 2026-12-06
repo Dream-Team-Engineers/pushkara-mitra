@@ -26,6 +26,7 @@ import {
  *   POST   /api/v1/groups/{id}/newcode owner replaces the code; old one stops  [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/leave   leave a group                          [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/remove  owner removes a member by handle       [flag FLAG_GROUPS]
+ *   POST   /api/v1/groups/{id}/transfer  owner hands ownership to another member [flag FLAG_GROUPS]
  *   POST   /api/v1/groups/{id}/rename  owner changes the (required, unique) name [flag FLAG_GROUPS]
  *   GET    /api/v1/groups/{id}/members everyone in the group: handle, role, first name [FLAG_GROUPS]
  *   GET    /api/v1/groups/{id}/live    WebSocket to the in-memory live room   [+ FLAG_GROUP_LOCATION]
@@ -55,7 +56,8 @@ export function groupExpirySeconds(now: number): number {
 /** Joins allowed on one code, counting people who leave and rejoin; the leader can replace it. */
 const INVITE_USES = 50;
 const GROUP_ID = /^[a-z2-7]{26}$/;
-const GROUP_ACTION = /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|members|rename|newcode)$/;
+const GROUP_ACTION =
+  /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|members|rename|newcode|transfer)$/;
 /** Longest first name kept for a member (ADR 0017, migration 0009). */
 const MEMBER_NAME_MAX = 20;
 
@@ -493,6 +495,38 @@ async function removeMember(
   return new Response(null, { status: 204, headers: NO_STORE });
 }
 
+/** The owner hands ownership to another member, named by their per-group handle. */
+async function transferOwner(
+  request: Request,
+  deps: V1Deps,
+  repo: Repository,
+  now: number,
+  signed: Signed,
+  groupId: string,
+): Promise<Response> {
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  const handle = body['member'];
+  if (!hasOnlyKeys(body, ['member']) || typeof handle !== 'string' || !MEMBER_HANDLE.test(handle)) {
+    return fail('INVALID_REQUEST', 400);
+  }
+  // Not the owner, the group is closed or gone, or no such member: the same answer every time.
+  const refs = await repo.listMembersForOwner(signed.subjectRef, groupId, iso(now));
+  if (refs === null) return fail('NOT_FOUND', 404);
+  let target: string | undefined;
+  for (const ref of refs) {
+    if ((await memberHandle(groupId, ref)) === handle) target = ref;
+  }
+  if (
+    target === undefined ||
+    !(await repo.transferOwner(groupId, signed.subjectRef, target, iso(now)))
+  ) {
+    return fail('NOT_FOUND', 404);
+  }
+  await announceOwner(deps, repo, groupId);
+  return new Response(null, { status: 204, headers: NO_STORE });
+}
+
 /**
  * Everyone in the group, for its members only: per-group handle, role and first name. Never the
  * pseudonym, email or anything about position; who is online comes from the live room.
@@ -619,7 +653,8 @@ async function groups(
     return fail('INVALID_CODE', 400);
   }
 
-  const match = /^\/([a-z2-7]{26})\/(invite|leave|live|remove|members|rename|newcode)$/.exec(rest);
+  const match =
+    /^\/([a-z2-7]{26})\/(invite|leave|live|remove|members|rename|newcode|transfer)$/.exec(rest);
   if (match !== null) {
     const id = match[1] ?? '';
     if (!GROUP_ID.test(id)) return fail('NOT_FOUND', 404);
@@ -642,6 +677,7 @@ async function groups(
       return ok({ joinCode: await codeFor(id, group.expiresAt, version) }, 201);
     }
     if (match[2] === 'remove') return removeMember(request, deps, repo, now, signed, id);
+    if (match[2] === 'transfer') return transferOwner(request, deps, repo, now, signed, id);
     if (match[2] === 'rename') {
       // Only the owner of an active group may rename it; anyone else gets the same answer as a wrong id.
       const body = await readJsonObject(request);

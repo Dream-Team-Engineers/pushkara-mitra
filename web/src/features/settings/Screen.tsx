@@ -6,7 +6,7 @@ import { THEMES, type Theme } from '../../shared/prefs/preferences';
 import { ScreenHeader } from '../../shared/ui/Layout';
 import { setTheme, theme } from '../../shared/ui/theme';
 import { PublishedInformation } from './PublishedInformation';
-import { FONT_NOTICES, SOFTWARE_NOTICES, type Notice } from './notices';
+import { DATA_SOURCE_NOTICES, FONT_NOTICES, SOFTWARE_NOTICES, type Notice } from './notices';
 
 const THEME_LABELS = {
   light: 'settings.theme.light',
@@ -93,6 +93,10 @@ export default function SettingsScreen() {
           <Bi k="settings.about.software" />
         </h3>
         <NoticeList items={SOFTWARE_NOTICES} />
+        <h3>
+          <Bi k="settings.about.dataSources" />
+        </h3>
+        <NoticeList items={DATA_SOURCE_NOTICES} />
         <PublishedInformation />
         <p class="notice" role="note">
           {t('settings.about.reviewPending')}

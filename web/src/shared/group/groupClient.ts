@@ -49,7 +49,8 @@ export type GroupLoad =
   | { readonly status: 'none' }
   | { readonly status: 'in'; readonly group: MyGroup };
 
-export type LiveStatus = 'off' | 'connecting' | 'on' | 'lost';
+/** `unavailable`: the server has live sharing switched off, so the screen says nothing and stops trying. */
+export type LiveStatus = 'off' | 'connecting' | 'on' | 'lost' | 'unavailable';
 
 const BASE = '/api/v1/groups';
 const TIMEOUT_MS = 10_000;
@@ -234,6 +235,17 @@ export async function removeMember(
 ): Promise<boolean> {
   if (!HANDLE.test(handle)) return false;
   const response = await send(request, `${BASE}/${groupId}/remove`, 'POST', { member: handle });
+  return response.status === 204;
+}
+
+/** The owner hands ownership to another member, named by the handle the live room shows. True when done. */
+export async function transferOwner(
+  groupId: string,
+  handle: string,
+  request: Fetch = defaultFetch,
+): Promise<boolean> {
+  if (!HANDLE.test(handle)) return false;
+  const response = await send(request, `${BASE}/${groupId}/transfer`, 'POST', { member: handle });
   return response.status === 204;
 }
 
@@ -467,12 +479,37 @@ function sendPosition(force: boolean): void {
   socket.send(message);
 }
 
+/**
+ * True when the server has live sharing switched off. A plain GET of the live address answers 404
+ * then, and 426 (upgrade required) when it is on; a network failure counts as not switched off.
+ */
+export async function liveSwitchedOff(
+  groupId: string,
+  request: Fetch = defaultFetch,
+): Promise<boolean> {
+  try {
+    const response = await send(request, `${BASE}/${groupId}/live`, 'GET');
+    return response.status === 404;
+  } catch {
+    return false;
+  }
+}
+
+function scheduleRetry(groupId: string): void {
+  retry = setTimeout(() => {
+    retry = null;
+    if (wanted !== null) open(groupId);
+  }, RECONNECT_MS);
+}
+
 function open(groupId: string): void {
   liveStatus.value = 'connecting';
   const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${scheme}//${location.host}${BASE}/${groupId}/live`);
   socket = ws;
+  let opened = false;
   ws.addEventListener('open', () => {
+    opened = true;
     liveStatus.value = 'on';
     lastSent = 0;
     sendPosition(true);
@@ -507,11 +544,23 @@ function open(groupId: string): void {
       liveStatus.value = 'off';
       return;
     }
+    if (!opened) {
+      // Never connected: either live sharing is switched off on the server (say nothing, stop
+      // trying) or the network is down (keep trying, and say so).
+      liveStatus.value = 'connecting';
+      void liveSwitchedOff(groupId).then((switchedOff) => {
+        if (wanted !== groupId || socket !== null) return;
+        if (switchedOff) {
+          liveStatus.value = 'unavailable';
+          return;
+        }
+        liveStatus.value = 'lost';
+        scheduleRetry(groupId);
+      });
+      return;
+    }
     liveStatus.value = 'lost';
-    retry = setTimeout(() => {
-      retry = null;
-      if (wanted !== null) open(wanted);
-    }, RECONNECT_MS);
+    scheduleRetry(groupId);
   });
 }
 

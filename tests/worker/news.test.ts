@@ -131,4 +131,26 @@ describe('handlePublicNews', () => {
     );
     expect(response.status).toBe(400);
   });
+
+  it('matches Telugu and Hindi Pushkaralu items and marks official PIB feeds', () => {
+    const teFeed = rss(
+      item(
+        'గోదావరి పుష్కరాలు 2027 ఏర్పాట్లు',
+        'https://pib.gov.in/PressReleasePage.aspx?PRID=1',
+        'Mon, 16 Nov 2026 18:45:26 +0000',
+      ),
+    );
+    const hiFeed = rss(
+      item(
+        'गोदावरी पुष्करालु की तैयारियां',
+        'https://pib.gov.in/PressReleasePage.aspx?PRID=2',
+        'Mon, 16 Nov 2026 18:45:26 +0000',
+      ),
+    );
+    expect(parseNewsFeed(teFeed, 'PIB India (Telugu)', true)[0]).toMatchObject({
+      source: 'PIB India (Telugu)',
+      official: true,
+    });
+    expect(parseNewsFeed(hiFeed, 'PIB India (Hindi)', true)[0]?.official).toBe(true);
+  });
 });

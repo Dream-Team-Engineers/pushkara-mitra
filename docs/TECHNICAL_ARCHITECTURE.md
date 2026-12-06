@@ -226,7 +226,7 @@ flowchart LR
 - No database, sessions store, WebSocket, SOS, maps, Pilgrim Pass or staff console exists in code.
 - No load test has been run. Capacity figures in ADR 0012 are arithmetic on placeholder assumptions (OQ-025). Workers Free cannot carry festival traffic (OQ-028).
 - D1 and Durable Objects cannot be pinned to India (OQ-026). Residency for the few personal-data tables needs counsel.
-- Google-only login excludes pilgrims without a Google account; acceptable only if the anonymous path covers their needs (OQ-059).
+- Google-only login excludes pilgrims without a Google account; acceptable only if the anonymous path covers their needs (OQ-064).
 - Staging serves the Google CSP; production config has no `GOOGLE_CLIENT_ID` yet.
 - Device testing, accessibility review and native-language review are not done.
 

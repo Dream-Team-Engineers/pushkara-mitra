@@ -12,6 +12,7 @@ export interface NewsItem {
   readonly title: string;
   readonly summary?: string | null;
   readonly source: string;
+  readonly official?: boolean;
   readonly url: string;
   readonly publishedAt: string;
 }

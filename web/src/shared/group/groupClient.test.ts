@@ -13,7 +13,9 @@ import {
   recordGroupConsent,
   groupConsentRecorded,
   withdrawGroupConsent,
+  liveSwitchedOff,
   removeMember,
+  transferOwner,
   sharing,
 } from './groupClient';
 
@@ -182,6 +184,27 @@ describe('group client: groups API', () => {
     expect(good.calls[0]?.url).toBe(`/api/v1/groups/${GROUP_ID}/remove`);
     expect(good.calls[0]?.init?.body).toBe('{"member":"0123456789abcdef"}');
     expect(await removeMember(GROUP_ID, '0123456789abcdef', fake(404).request)).toBe(false);
+  });
+
+  it('tells live sharing switched off (404) from switched on (426) and from a network failure', async () => {
+    const off = fake(404);
+    expect(await liveSwitchedOff(GROUP_ID, off.request)).toBe(true);
+    expect(off.calls[0]?.url).toBe(`/api/v1/groups/${GROUP_ID}/live`);
+    expect(await liveSwitchedOff(GROUP_ID, fake(426).request)).toBe(false);
+    expect(await liveSwitchedOff(GROUP_ID, fake(401).request)).toBe(false);
+    const down: typeof fetch = () => Promise.reject(new Error('offline'));
+    expect(await liveSwitchedOff(GROUP_ID, down)).toBe(false);
+  });
+
+  it('hands ownership to a member by handle only, and only reports success on 204', async () => {
+    const bad = fake(204);
+    expect(await transferOwner(GROUP_ID, 'Ravi', bad.request)).toBe(false);
+    expect(bad.calls).toHaveLength(0);
+    const good = fake(204);
+    expect(await transferOwner(GROUP_ID, '0123456789abcdef', good.request)).toBe(true);
+    expect(good.calls[0]?.url).toBe(`/api/v1/groups/${GROUP_ID}/transfer`);
+    expect(good.calls[0]?.init?.body).toBe('{"member":"0123456789abcdef"}');
+    expect(await transferOwner(GROUP_ID, '0123456789abcdef', fake(404).request)).toBe(false);
   });
 
   it('records group consent with the notice version and locale', async () => {

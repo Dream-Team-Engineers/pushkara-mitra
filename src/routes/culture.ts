@@ -1,6 +1,7 @@
 import type { Store } from '../http/edgeCache';
 import { publicError } from '../http/errors';
 import { parseStrictQuery } from '../http/query';
+import { commonsFileFromUrl, fetchCommonsMeta, mediaProxyPath } from './media';
 
 /**
  * GET /api/public/culture?lang=en|te|hi: concise heritage and sacred-place summaries fetched
@@ -17,6 +18,15 @@ export const PUBLIC_CULTURE_PATH = '/api/public/culture';
 
 export type CultureLocale = 'en' | 'te' | 'hi';
 
+export interface CultureImage {
+  readonly src: string;
+  readonly alt: string;
+  readonly artist: string;
+  readonly license: string;
+  readonly licenseUrl: string | null;
+  readonly commonsUrl: string;
+}
+
 export interface CultureArticle {
   readonly id: string;
   readonly lang: CultureLocale;
@@ -25,6 +35,7 @@ export interface CultureArticle {
   readonly extract: string;
   readonly source: string;
   readonly url: string;
+  readonly image?: CultureImage;
 }
 
 export interface CultureTopic {
@@ -91,6 +102,9 @@ export function parseWikiSummary(body: unknown, topic: CultureTopic): CultureArt
   const rawUrl = desktop?.['page'];
   const fallbackUrl = `https://${topic.lang}.wikipedia.org/wiki/${encodeURIComponent(topic.slug)}`;
   const url = isWikiHttps(rawUrl) ? rawUrl : fallbackUrl;
+  const thumb = isRecord(body['thumbnail']) ? body['thumbnail']['source'] : null;
+  const orig = isRecord(body['originalimage']) ? body['originalimage']['source'] : null;
+  const file = commonsFileFromUrl(thumb) ?? commonsFileFromUrl(orig);
   return {
     id: `${topic.lang}-${topic.id}`,
     lang: topic.lang,
@@ -99,10 +113,34 @@ export function parseWikiSummary(body: unknown, topic: CultureTopic): CultureArt
     extract,
     source: 'Wikipedia (CC BY-SA 4.0)',
     url,
+    ...(file === null
+      ? {}
+      : {
+          image: {
+            src: mediaProxyPath(file, 640),
+            alt: title,
+            artist: 'Wikimedia Commons contributor',
+            license: 'CC / Wikimedia Commons',
+            licenseUrl: null,
+            commonsUrl: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replaceAll(' ', '_'))}`,
+          },
+        }),
   };
 }
 
 export type CultureFetcher = (url: string, init: RequestInit) => Promise<Response>;
+
+function withoutImage(article: CultureArticle): CultureArticle {
+  return {
+    id: article.id,
+    lang: article.lang,
+    title: article.title,
+    description: article.description,
+    extract: article.extract,
+    source: article.source,
+    url: article.url,
+  };
+}
 
 async function fetchTopic(
   topic: CultureTopic,
@@ -116,7 +154,30 @@ async function fetchTopic(
   });
   if (!response.ok) return null;
   const text = (await response.text()).slice(0, MAX_BYTES);
-  return parseWikiSummary(JSON.parse(text), topic);
+  const article = parseWikiSummary(JSON.parse(text), topic);
+  if (article === null || article.image === undefined) return article;
+  const file = new URL(article.image.src, 'https://pushkaramitra.app').searchParams.get('file');
+  if (file === null) return article;
+  try {
+    const meta = await fetchCommonsMeta(file, 640, fetcher);
+    if (meta === null) {
+      // Omit image if per-file licence cannot be verified against the CC allow-list.
+      return withoutImage(article);
+    }
+    return {
+      ...article,
+      image: {
+        src: mediaProxyPath(file, 640),
+        alt: article.title,
+        artist: meta.artist,
+        license: meta.license,
+        licenseUrl: meta.licenseUrl,
+        commonsUrl: meta.commonsUrl,
+      },
+    };
+  } catch {
+    return withoutImage(article);
+  }
 }
 
 const BROWSER_CACHE_SECONDS = 5 * 60;

@@ -8,7 +8,7 @@ Related: [ADR 0004](0004-ephemeral-location.md), [0005](0005-log-residency-and-m
 
 Collect and store as little personal data as the product needs. Data that never reaches a server cannot be breached, retained too long or produced on demand. The briefs' core idea, which this ADR adopts as a design goal: **anonymous by default, login only for contributors, local-first storage on the device, location in Durable Object memory only.**
 
-The briefs add that DPDP obligations "only attach to personal data collected or stored on servers". That sentence is **not adopted**: it is a legal claim nobody has verified, and the Act is written around processing of digital personal data, not around where it sits (OQ-057). The design goal stands without it, because less server-side data is better regardless.
+The briefs add that DPDP obligations "only attach to personal data collected or stored on servers". That sentence is **not adopted**: it is a legal claim nobody has verified, and the Act is written around processing of digital personal data, not around where it sits (OQ-062). The design goal stands without it, because less server-side data is better regardless.
 
 ## 2. What the proposal adopts (engineering decisions, pending approval)
 
@@ -26,12 +26,12 @@ The briefs add that DPDP obligations "only attach to personal data collected or 
 
 ## 3. Retention matrix: what the brief says and what is verified
 
-The brief's table lists statutory retention periods (one year for consent, access and grievance records; 180 days for CERT-In logs). **None of those periods or the rule numbers it cites has been checked against the Gazette text, so they are NOT relied on here (OQ-055).** The table below states only the design intent.
+The brief's table lists statutory retention periods (one year for consent, access and grievance records; 180 days for CERT-In logs). **None of those periods or the rule numbers it cites has been checked against the Gazette text, so they are NOT relied on here (OQ-060).** The table below states only the design intent.
 
 | Data                               | Server?                  | Design intent                                           | Retention period                        |
 | ---------------------------------- | ------------------------ | ------------------------------------------------------- | --------------------------------------- |
-| Consent and withdrawal records     | Yes, compact             | D8                                                      | NEEDS REVIEW (OQ-055)                   |
-| Access and security logs           | Yes, in a log sink       | ADR 0005; no coordinates, bodies or tokens              | NEEDS REVIEW (OQ-055, OQ-007)           |
+| Consent and withdrawal records     | Yes, compact             | D8                                                      | NEEDS REVIEW (OQ-060)                   |
+| Access and security logs           | Yes, in a log sink       | ADR 0005; no coordinates, bodies or tokens              | NEEDS REVIEW (OQ-060, OQ-007)           |
 | Grievance and deletion tickets     | Yes, active tickets only | Small ticket table                                      | NEEDS REVIEW; brief proposes 90-day SLA |
 | Contributor reports and moderation | Yes                      | Needs a retention rule and a deletion path that fits D9 | NEEDS REVIEW                            |
 | Group and GPS location             | **No**                   | D4                                                      | None (memory only)                      |
@@ -43,8 +43,8 @@ The brief's table lists statutory retention periods (one year for consent, acces
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Section 3 of the DPDP Act exempts publicly available data", so contributor posts need only a warning | Section 3(c)(ii) excludes personal data that the **data principal** made public, or that someone made public under a legal obligation. A contributor posting **another person's** details is not covered. The warning (D6) is good practice, but moderation and removal handling are still needed. Source: see section 7. |
 | Salted hash of the Google subject ID makes the database "near zero"                                   | A hash of a stable identifier is still a persistent identifier. Treat it as personal data (pseudonymous), not anonymous.                                                                                                                                                                                                  |
-| 18+ self-declaration "avoids" verifiable parental consent                                             | Not established. Whether a checkbox is enough, and how this fits ADR 0006, needs counsel (OQ-056). The age gate may still be a sensible first control.                                                                                                                                                                    |
-| 30-day post-event wipe "retaining only anonymised 1-year statutory logs"                              | Mixes two things: a deletion schedule (ours) and statutory retention (unverified). Statutory logs may not be anonymous. Counsel to decide (OQ-055, OQ-042).                                                                                                                                                               |
+| 18+ self-declaration "avoids" verifiable parental consent                                             | Not established. Whether a checkbox is enough, and how this fits ADR 0006, needs counsel (OQ-061). The age gate may still be a sensible first control.                                                                                                                                                                    |
+| 30-day post-event wipe "retaining only anonymised 1-year statutory logs"                              | Mixes two things: a deletion schedule (ours) and statutory retention (unverified). Statutory logs may not be anonymous. Counsel to decide (OQ-060, OQ-042).                                                                                                                                                               |
 | The GPS / Group Location row shows retention rules "Yes (Rule 6 & 8)" beside a "No (ADR 0004)" cell   | The matrix is garbled in the PDF: rows and columns are misaligned. Do not infer a retention rule for location. The ADR 0004 position (no storage) stands.                                                                                                                                                                 |
 
 ## 5. Dates (from secondary sources, retrieved 2026-11-18; confirm in the Gazette)
@@ -55,7 +55,7 @@ Secondary sources report that the DPDP Rules were notified on 13 November 2025, 
 
 - Smaller breach and retention surface, and a smaller database, if D1-D3 hold.
 - Contributor features need identity, so the anonymous/contributor split must be designed so the offline shell never depends on sign-in.
-- Features that looked like they needed accounts (Pilgrim Pass, My Group) must be redesigned around device-local state or ephemeral codes, or be explicitly kept behind login (OQ-059).
+- Features that looked like they needed accounts (Pilgrim Pass, My Group) must be redesigned around device-local state or ephemeral codes, or be explicitly kept behind login (OQ-064).
 - Does not remove the need for a privacy notice, a grievance process, deletion handling or counsel review.
 
 ## 7. Sources used for the verified facts above (retrieved 2026-11-18)

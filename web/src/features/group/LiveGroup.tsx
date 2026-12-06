@@ -24,6 +24,7 @@ import {
   removeMember,
   roster,
   stopSharing,
+  transferOwner,
   type GroupLoad,
   type JoinOutcome,
 } from '../../shared/group/groupClient';
@@ -95,6 +96,7 @@ export default function LiveGroup() {
   const actionFailed = useSignal(false);
   const confirmLeave = useSignal(false);
   const confirmRemove = useSignal<string | null>(null);
+  const confirmTransfer = useSignal<string | null>(null);
   const wasRemoved = useSignal(false);
   const liveMap = useSignal<ComponentType<LiveMapProps> | null>(null);
 
@@ -539,9 +541,11 @@ export default function LiveGroup() {
             <h2 id="members-title" class="group-section__title">
               {t('group.live.membersTitle')}
             </h2>
-            <span class="group-panel__meta" role="status">
-              {t(`group.live.status.${liveStatus.value}`)}
-            </span>
+            {liveStatus.value === 'unavailable' ? null : (
+              <span class="group-panel__meta" role="status">
+                {t(`group.live.status.${liveStatus.value}`)}
+              </span>
+            )}
           </div>
           <FlipList class="member-list" orderKey={members.map((m) => m.id).join(',')}>
             {members.map((member) => (
@@ -570,7 +574,36 @@ export default function LiveGroup() {
                 </div>
                 {isLeader && !member.you ? (
                   <div class="member-row__actions">
-                    {confirmRemove.value === member.id ? (
+                    {confirmTransfer.value === member.id ? (
+                      <>
+                        <button
+                          type="button"
+                          class="button button--primary button--compact"
+                          disabled={busy.value}
+                          onClick={() =>
+                            void run(async () => {
+                              const done = await transferOwner(group.id, member.id);
+                              if (!done) return false;
+                              confirmTransfer.value = null;
+                              await refresh();
+                              await refreshRoster(group.id);
+                              return true;
+                            })
+                          }
+                        >
+                          {t('group.live.transferConfirm')}
+                        </button>
+                        <button
+                          type="button"
+                          class="button button--secondary button--compact"
+                          onClick={() => {
+                            confirmTransfer.value = null;
+                          }}
+                        >
+                          {t('group.live.cancel')}
+                        </button>
+                      </>
+                    ) : confirmRemove.value === member.id ? (
                       <>
                         <button
                           type="button"
@@ -600,16 +633,30 @@ export default function LiveGroup() {
                         </button>
                       </>
                     ) : (
-                      <button
-                        type="button"
-                        class="button button--secondary button--compact"
-                        aria-label={t('group.live.removeNamed', { name: memberLabel(member) })}
-                        onClick={() => {
-                          confirmRemove.value = member.id;
-                        }}
-                      >
-                        {t('group.live.remove')}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          class="button button--secondary button--compact"
+                          aria-label={t('group.live.transferNamed', { name: memberLabel(member) })}
+                          onClick={() => {
+                            confirmRemove.value = null;
+                            confirmTransfer.value = member.id;
+                          }}
+                        >
+                          {t('group.live.transfer')}
+                        </button>
+                        <button
+                          type="button"
+                          class="button button--secondary button--compact"
+                          aria-label={t('group.live.removeNamed', { name: memberLabel(member) })}
+                          onClick={() => {
+                            confirmTransfer.value = null;
+                            confirmRemove.value = member.id;
+                          }}
+                        >
+                          {t('group.live.remove')}
+                        </button>
+                      </>
                     )}
                   </div>
                 ) : null}
@@ -649,6 +696,7 @@ export default function LiveGroup() {
           <p>{t('group.live.onlyOpen')}</p>
           {people.length > 0 ? <p>{t('group.live.mapNote')}</p> : null}
           {isLeader ? <p>{t('group.live.removeNote')}</p> : null}
+          {isLeader ? <p>{t('group.live.transferNote')}</p> : null}
         </details>
 
         {confirmLeave.value && isLeader && group.memberCount > 1 ? (

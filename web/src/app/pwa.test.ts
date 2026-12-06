@@ -470,3 +470,93 @@ describe('saved copy of the public lists', () => {
     expect(stores.has('pushkara-data-v1')).toBe(true);
   });
 });
+
+describe('partner push and CMS offline cache', () => {
+  it('caches /api/public/cms/notices on fetch and serves saved copy offline', async () => {
+    let down = false;
+    const h = load(['/'], 'v1', (url) => {
+      if (url.endsWith('/api/public/cms/notices')) {
+        if (down) throw new Error('offline');
+        return new Response('{"kind":"notices","items":[]}', { status: 200 });
+      }
+      return new Response('x', { status: 200 });
+    });
+    await installed(h);
+    const live = fetchEvent('https://app.test/api/public/cms/notices');
+    h.listeners.get('fetch')?.(live.event);
+    expect(await (await live.result())?.text()).toBe('{"kind":"notices","items":[]}');
+
+    down = true;
+    const offline = fetchEvent('https://app.test/api/public/cms/notices');
+    h.listeners.get('fetch')?.(offline.event);
+    const offlineRes = await offline.result();
+    expect(await offlineRes?.text()).toBe('{"kind":"notices","items":[]}');
+    expect(offlineRes?.headers.has('X-Saved-Copy')).toBe(true);
+  });
+
+  it('shows the fixed partner message for any push and opens the Partners screen on tap', async () => {
+    const listeners = new Map<string, (event: unknown) => void>();
+    const notifications: Array<{ title: string; options: Record<string, unknown> }> = [];
+    const opened: string[] = [];
+    const sandbox = {
+      self: {
+        location: { origin: 'https://app.test' },
+        addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn),
+        skipWaiting: () => Promise.resolve(),
+        registration: {
+          showNotification: (title: string, options: Record<string, unknown>) => {
+            notifications.push({ title, options });
+            return Promise.resolve();
+          },
+        },
+        clients: {
+          claim: () => Promise.resolve(),
+          matchAll: () => Promise.resolve([]),
+          openWindow: (url: string) => {
+            opened.push(url);
+            return Promise.resolve(null);
+          },
+        },
+      },
+      caches: {
+        open: () => Promise.resolve({}),
+        keys: () => Promise.resolve([]),
+        delete: () => Promise.resolve(true),
+      },
+      fetch,
+      Request,
+      Response,
+      Headers,
+      Date,
+      setTimeout,
+      clearTimeout,
+      URL,
+      Set,
+      Promise,
+      Error,
+    };
+    const source = renderServiceWorker(
+      TEMPLATE,
+      { precache: ['/'], optional: [], map: [] },
+      'v1',
+      'm1',
+    );
+    runInContext(source, createContext(sandbox));
+
+    let p1: Promise<unknown> = Promise.resolve();
+    listeners.get('push')?.({ data: null, waitUntil: (p: Promise<unknown>) => (p1 = p) });
+    await p1;
+    expect(notifications[0]).toMatchObject({
+      title: 'Pushkara Mitra',
+      options: { body: 'A new request is waiting.', tag: 'partner-nudge' },
+    });
+
+    let c1: Promise<unknown> = Promise.resolve();
+    listeners.get('notificationclick')?.({
+      notification: { close: () => undefined, tag: 'partner-nudge' },
+      waitUntil: (p: Promise<unknown>) => (c1 = p),
+    });
+    await c1;
+    expect(opened).toEqual(['/#/partners']);
+  });
+});

@@ -22,7 +22,8 @@ export type KillSwitch =
   | 'stays'
   | 'travel'
   | 'help-points'
-  | 'culture';
+  | 'culture'
+  | 'youtube';
 
 export interface FlagProvider {
   isEnabled(flag: KillSwitch): boolean;
@@ -49,6 +50,7 @@ export const FLAG_VARIABLES: Readonly<Record<KillSwitch, string>> = {
   travel: 'FLAG_TRAVEL',
   'help-points': 'FLAG_HELP_POINTS',
   culture: 'FLAG_CULTURE',
+  youtube: 'FLAG_YOUTUBE',
 };
 
 /** Fails closed: every risky feature is off. */

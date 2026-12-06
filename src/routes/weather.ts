@@ -38,6 +38,7 @@ export interface Weather {
   /** ISO 8601 UTC time of the forecast hour used. */
   readonly updatedAt: string;
   readonly tempC: number;
+  readonly feelsLikeC?: number;
   readonly humidity: number;
   readonly windKmh: number;
   readonly condition: WeatherCondition | null;
@@ -84,6 +85,7 @@ export function parseForecast(body: unknown): Weather | null {
   const details = data['instant']['details'];
   if (!isRecord(details)) return null;
   const temp = details['air_temperature'];
+  const feels = details['apparent_air_temperature'];
   const humidity = details['relative_humidity'];
   const wind = details['wind_speed'];
   if (!finite(temp) || !finite(humidity) || !finite(wind)) return null;
@@ -98,6 +100,7 @@ export function parseForecast(body: unknown): Weather | null {
     kind: 'weather',
     updatedAt: new Date(time).toISOString(),
     tempC: Math.round(temp),
+    ...(finite(feels) && feels >= -50 && feels <= 70 ? { feelsLikeC: Math.round(feels) } : {}),
     humidity: Math.round(humidity),
     windKmh: Math.round(wind * 3.6),
     condition: conditionFor(summary),

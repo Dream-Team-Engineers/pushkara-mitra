@@ -110,7 +110,8 @@ export class GroupLocation implements DurableObject {
     }
     if (pathname === '/owner' && request.method === 'POST') {
       for (const peer of this.peers.values()) {
-        if (peer.handle === handle) peer.role = 'owner';
+        // One owner at a time: a hand-over demotes the previous owner's label as well.
+        peer.role = peer.handle === handle ? 'owner' : 'member';
       }
       this.broadcast();
       return new Response(null, { status: 204 });

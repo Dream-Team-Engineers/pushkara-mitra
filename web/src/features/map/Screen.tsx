@@ -41,7 +41,7 @@ import {
 import { Bi } from '../../shared/ui/Bi';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
-import { PrototypeBanner, ScreenHeader } from '../../shared/ui/Layout';
+import { ScreenHeader } from '../../shared/ui/Layout';
 import { Spinner } from '../../shared/ui/Status';
 import { theme } from '../../shared/ui/theme';
 import type { LiveMapProps } from './LiveMap';
@@ -387,34 +387,15 @@ function MapSheet({
   );
 }
 
-function Schematic() {
+/** Shown when the live map cannot load (no tiles, or the map code failed). No sample drawing. */
+export function MapUnavailable({ onRetry }: { readonly onRetry: () => void }) {
   return (
-    <>
-      <figure class="map-figure">
-        <svg viewBox="0 0 320 200" role="img" aria-label={t('map.alt')}>
-          <rect class="map__land" x="0" y="0" width="320" height="200" />
-          <path
-            class="map__river"
-            d="M-10 120 C 60 70, 110 150, 170 105 S 270 60, 330 90 L 330 140 C 270 110, 200 160, 150 145 S 40 110, -10 160 Z"
-          />
-          <rect class="map__ghat" x="96" y="108" width="14" height="14" />
-          <rect class="map__ghat" x="206" y="84" width="14" height="14" />
-          <circle class="map__pin map__pin--live" cx="150" cy="60" r="8" />
-          <circle class="map__pin map__pin--stale" cx="250" cy="150" r="8" />
-        </svg>
-        <figcaption>{t('map.schematic')}</figcaption>
-      </figure>
-      <ul class="legend">
-        <li>
-          <span class="legend__swatch legend__swatch--live" aria-hidden="true" />
-          {t('map.legend.live')}
-        </li>
-        <li>
-          <span class="legend__swatch legend__swatch--stale" aria-hidden="true" />
-          {t('map.legend.stale')}
-        </li>
-      </ul>
-    </>
+    <div class="notice notice--warn" role="alert">
+      <p>{t('map.unavailable')}</p>
+      <button type="button" class="button button--secondary" onClick={onRetry}>
+        {t('state.retry')}
+      </button>
+    </div>
   );
 }
 
@@ -533,6 +514,7 @@ export default function MapScreen() {
   const live = useSignal<ComponentType<LiveMapProps> | null>(null);
   // 'pending' until we know whether the real map can load, so the schematic sample is not flashed first.
   const phase = useSignal<'pending' | 'fallback'>('pending');
+  const attempt = useSignal(0);
   const outside = useSignal(false);
   const places = useSignal<readonly Place[]>([]);
   const filter = useSignal<Filter>('all');
@@ -563,7 +545,7 @@ export default function MapScreen() {
       // Leaving the screen forgets the position and stops following the device.
       stopDeviceLocation();
     };
-  }, []);
+  }, [attempt.value]);
 
   const position = deviceLocation.value.status === 'on' ? deviceLocation.value.position : null;
   const focused = mapFocus.value;
@@ -584,13 +566,14 @@ export default function MapScreen() {
             <div class="map-skeleton" aria-hidden="true">
               <Spinner />
             </div>
-          ) : null}
-          <PrototypeBanner />
-          <p class="state-line" role="status">
-            <span class="state-line__dot" aria-hidden="true" />
-            {t('map.sharing.off')}
-          </p>
-          <Schematic />
+          ) : (
+            <MapUnavailable
+              onRetry={() => {
+                phase.value = 'pending';
+                attempt.value += 1;
+              }}
+            />
+          )}
         </div>
       ) : (
         <>

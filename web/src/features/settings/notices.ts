@@ -41,3 +41,18 @@ export const SOFTWARE_NOTICES: readonly Notice[] = [
   },
   { name: 'Map data © OpenStreetMap contributors', licence: 'ODbL 1.0' },
 ];
+
+export const DATA_SOURCE_NOTICES: readonly Notice[] = [
+  { name: 'Weather: MET Norway Locationforecast 2.0', licence: 'CC BY 4.0' },
+  { name: 'Heritage & Landmark Text: Wikipedia', licence: 'CC BY-SA 4.0' },
+  {
+    name: 'Landmark Photos: Wikimedia Commons contributors',
+    licence: 'Per-file CC0 / PD / CC BY / CC BY-SA',
+  },
+  { name: 'Places, Stays, Transit & Amenities: OpenStreetMap', licence: 'ODbL 1.0' },
+  { name: 'Disaster & Weather Warnings: NDMA SACHET / AP SDMA', licence: 'Public domain' },
+  {
+    name: 'Official Press Releases: Press Information Bureau, Govt. of India',
+    licence: 'Attributed reproduction',
+  },
+];

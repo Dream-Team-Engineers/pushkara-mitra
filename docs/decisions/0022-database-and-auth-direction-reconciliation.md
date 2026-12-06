@@ -46,14 +46,14 @@ This recommendation reverses two chat decisions from 2026-11-15, so it is **not 
 ## 5. What changes in the build plan if Position B is accepted
 
 - Phase 3 (backend) shrinks to: a D1 schema with migrations for four small tables, the existing Google session code, and the consent and deletion flows.
-- Pilgrim Pass and My Group must work without an account (device-local pass, ephemeral group codes) or be explicitly kept behind Google sign-in. Decide with OQ-059.
+- Pilgrim Pass and My Group must work without an account (device-local pass, ephemeral group codes) or be explicitly kept behind Google sign-in. Decide with OQ-064.
 - Hono and its RPC client, MapLibre with PMTiles, and the multi-channel SOS design ([0015](0015-sos-multichannel-delivery.md), [0016](0016-api-hono-rpc-and-maps-pmtiles.md)) are unaffected.
 
 ## 6. Decisions needed
 
-1. **Owner:** accept Position B in whole or part, keep Position A, or choose a mix (OQ-058).
-2. **Owner:** confirm the Pass and Group identity model (OQ-059).
-3. **Counsel:** residency, retention periods, age gate, and the on-device question (OQ-026, OQ-055, OQ-056, OQ-057).
+1. **Owner:** accept Position B in whole or part, keep Position A, or choose a mix (OQ-063).
+2. **Owner:** confirm the Pass and Group identity model (OQ-064).
+3. **Counsel:** residency, retention periods, age gate, and the on-device question (OQ-026, OQ-060, OQ-061, OQ-062).
 
 ## 7. Sources for the facts checked here (retrieved 2026-11-18)
 

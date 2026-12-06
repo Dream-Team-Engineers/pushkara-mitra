@@ -6,6 +6,15 @@ import { useResource } from './useResource';
  * Client for GET /api/public/culture?lang=en|te|hi (Wikipedia summaries fetched and cached by the
  * Worker under CC BY-SA 4.0). Returns null on 404 so screens fall back to offline notes.
  */
+export interface CultureImage {
+  readonly src: string;
+  readonly alt: string;
+  readonly artist: string;
+  readonly license: string;
+  readonly licenseUrl: string | null;
+  readonly commonsUrl: string;
+}
+
 export interface CultureArticle {
   readonly id: string;
   readonly lang: Locale;
@@ -14,6 +23,7 @@ export interface CultureArticle {
   readonly extract: string;
   readonly source: string;
   readonly url: string;
+  readonly image?: CultureImage;
 }
 
 const CULTURE_PATH = '/api/public/culture';
@@ -26,6 +36,22 @@ function isHttps(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function isCultureImage(value: unknown): value is CultureImage {
+  if (typeof value !== 'object' || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r['src'] === 'string' &&
+    r['src'].startsWith('/api/public/media?') &&
+    typeof r['alt'] === 'string' &&
+    typeof r['artist'] === 'string' &&
+    typeof r['license'] === 'string' &&
+    (r['licenseUrl'] === null ||
+      (typeof r['licenseUrl'] === 'string' && isHttps(r['licenseUrl']))) &&
+    typeof r['commonsUrl'] === 'string' &&
+    isHttps(r['commonsUrl'])
+  );
 }
 
 export function isCultureArticle(value: unknown): value is CultureArticle {
@@ -43,7 +69,8 @@ export function isCultureArticle(value: unknown): value is CultureArticle {
     typeof r['source'] === 'string' &&
     r['source'] !== '' &&
     typeof r['url'] === 'string' &&
-    isHttps(r['url'])
+    isHttps(r['url']) &&
+    (r['image'] === undefined || isCultureImage(r['image']))
   );
 }
 

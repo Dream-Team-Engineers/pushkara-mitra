@@ -1,6 +1,12 @@
 import { useSignal } from '@preact/signals';
 import { useEffect } from 'preact/hooks';
 import { hrefFor } from '../../app/router';
+import {
+  nearestAmenities,
+  useLiveAmenities,
+  type AmenityKind,
+  type PublicAmenity,
+} from '../../shared/data/amenities';
 import { useLiveCrowd, type LiveCrowd } from '../../shared/data/crowd';
 import type { District, Facility, GhatFixture } from '../../shared/data/fixtures';
 import { loadPlaces, type Place } from '../../shared/data/places';
@@ -77,18 +83,31 @@ function matchPlace(ghat: GhatFixture, places: readonly Place[]): Place | undefi
   return places.find((p) => p.category === 'ghat' && p.name.toLowerCase().includes(needle));
 }
 
+const AMENITY_LABELS = {
+  water: 'facility.water',
+  toilets: 'facility.toilets',
+  firstAid: 'facility.firstAid',
+  parking: 'facility.parking',
+} as const satisfies Record<AmenityKind, MessageKey>;
+
 function GhatCard({
   ghat,
   live,
   place,
+  amenities,
 }: {
   readonly ghat: GhatFixture;
   readonly live: LiveCrowd | null;
   readonly place: Place | undefined;
+  readonly amenities: readonly PublicAmenity[] | null;
 }) {
   const local = localName(ghat);
   // A fresh staff report wins; otherwise the record's own level, which is "No data" for approved ghats.
   const crowd = live?.[ghat.id] ?? ghat.crowd;
+  const nearby =
+    place !== undefined && amenities !== null && amenities.length > 0
+      ? nearestAmenities(place.lat, place.lng, amenities)
+      : [];
   // Compact by default so four or five ghats fit on a screen; tap a card for facilities, source and directions.
   return (
     <li data-flip-id={ghat.id}>
@@ -126,6 +145,24 @@ function GhatCard({
               ))}
             </ul>
           )}
+          {nearby.length === 0 ? null : (
+            <div class="ghat-card__more">
+              <p class="stamp">
+                <span>{t('ghats.nearbyOsm')}</span>
+              </p>
+              <ul class="tags" aria-label={t('ghats.nearbyOsm')}>
+                {nearby.map((item) => (
+                  <li key={item.kind}>
+                    {t('ghats.amenityWalk', {
+                      kind: t(AMENITY_LABELS[item.kind]),
+                      min: item.walkMin,
+                      m: item.distanceM,
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <SourceStamp meta={ghat} />
           <a
             class="button button--secondary"
@@ -155,6 +192,7 @@ export default function GhatsScreen() {
   const filter = useSignal<Filter>('all');
   const places = useSignal<readonly Place[]>([]);
   const live = useLiveCrowd();
+  const amenities = useLiveAmenities();
   useEffect(() => {
     let active = true;
     void loadPlaces().then((list) => {
@@ -207,6 +245,7 @@ export default function GhatsScreen() {
                             ghat={ghat}
                             live={live}
                             place={matchPlace(ghat, places.value)}
+                            amenities={amenities}
                           />
                         ))}
                       </FlipList>

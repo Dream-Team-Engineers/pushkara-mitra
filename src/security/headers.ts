@@ -69,6 +69,7 @@ export function withSecurityHeaders(
   response: Response,
   googleSignIn = false,
   deviceLocation = false,
+  youtubeEnabled = false,
 ): Response {
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
@@ -80,6 +81,14 @@ export function withSecurityHeaders(
   if (googleSignIn) {
     headers.set('Content-Security-Policy', CONTENT_SECURITY_POLICY_GOOGLE);
     headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  }
+  if (youtubeEnabled) {
+    const baseCsp = headers.get('Content-Security-Policy') ?? CONTENT_SECURITY_POLICY;
+    const ytFrame = 'https://www.youtube-nocookie.com';
+    const nextCsp = baseCsp.includes('frame-src ')
+      ? baseCsp.replace('frame-src ', `frame-src ${ytFrame} `)
+      : `${baseCsp}; frame-src ${ytFrame}`;
+    headers.set('Content-Security-Policy', nextCsp);
   }
   // A WebSocket upgrade must keep its socket; the headers above still apply.
   if (response.status === 101) {

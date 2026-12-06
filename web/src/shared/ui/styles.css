@@ -821,52 +821,6 @@ details.note summary {
   border-radius: 999px;
 }
 
-.map-figure {
-  margin: var(--space-3) var(--space-4) 0;
-}
-
-.map-figure svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-card);
-}
-
-.map-figure figcaption {
-  margin-block-start: var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--text-caption);
-}
-
-.map__land {
-  fill: var(--ground);
-}
-
-.map__river {
-  fill: var(--primary-soft);
-  stroke: var(--primary);
-  stroke-width: 2;
-}
-
-.map__ghat {
-  fill: var(--text);
-}
-
-.map__pin {
-  stroke: var(--text);
-  stroke-width: 3;
-}
-
-.map__pin--live {
-  fill: var(--primary-fill);
-}
-
-.map__pin--stale {
-  fill: var(--surface);
-  stroke-dasharray: 4 3;
-}
-
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -879,22 +833,6 @@ details.note summary {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.legend__swatch {
-  width: 1rem;
-  height: 1rem;
-  border: 3px solid var(--text);
-  border-radius: 999px;
-}
-
-.legend__swatch--live {
-  background: var(--primary-fill);
-}
-
-.legend__swatch--stale {
-  border-style: dashed;
-  background: var(--surface);
 }
 
 .sos {
@@ -2978,15 +2916,20 @@ main > a.link-card {
   display: none;
 }
 
-/* One row: the chips share it, and it swipes sideways when the labels (Telugu, Hindi) are too long. */
+/*
+ * One row when the chips fit; a second row when the labels (Telugu, Hindi) or a narrow phone need it.
+ * Nothing scrolls out of sight. The gaps between chips let touches through to the map.
+ */
 .map-stage .place-chips {
+  flex-wrap: wrap;
   gap: var(--space-1);
-  overflow-x: auto;
   padding-inline: var(--space-2);
+  pointer-events: none;
 }
 
 .map-stage .place-chip {
-  flex: 1 0 auto;
+  pointer-events: auto;
+  flex: 1 1 auto;
   justify-content: center;
   min-height: 2.25rem;
   white-space: nowrap;
@@ -3307,9 +3250,14 @@ main > a.link-card {
   height: 1rem;
 }
 
-/* Keep the zoom buttons clear of the chip row that floats over the top of the map. */
-.live-map .maplibregl-ctrl-top-right {
-  top: 3.5rem;
+/*
+ * Map controls. The zoom buttons sit bottom right (never under the chip row at the top) and are a full
+ * 44px touch target. On the Map screen the places sheet sits below the map (it no longer covers it);
+ * the map is shortened by the height of the collapsed sheet so both fit above the tab bar.
+ */
+.live-map .maplibregl-ctrl-group button {
+  width: 2.75rem;
+  height: 2.75rem;
 }
 
 /*
@@ -3968,7 +3916,7 @@ main > a.link-card {
 }
 
 .app[data-route='map'] .map-stage .live-map {
-  height: calc(100dvh / var(--page-zoom, 1) - 7.25rem);
+  height: calc(100dvh / var(--page-zoom, 1) - 10.5rem);
   min-height: 20rem;
   border: 0;
   border-radius: 0;
@@ -3979,12 +3927,8 @@ main > a.link-card {
   inset-block-start: 3.5rem;
 }
 
-.app[data-route='map'] .map-stage .locate-fab {
-  inset-block-end: 4rem;
-}
-
 .app[data-route='map'] .map-sheet {
-  margin-block-start: -3rem;
+  margin-block: var(--space-2) var(--space-3);
 }
 
 .app[data-route='map'] .screen-header {
@@ -4132,16 +4076,6 @@ main > a.link-card {
 .pv-mode .choice-group:last-child:not(:first-child) {
   background: transparent;
   border-style: dashed;
-}
-
-.pv-kind .card__title,
-.pv-kind .choice {
-  font-size: 0.75rem;
-}
-
-.pv-kind .choice {
-  min-height: 1.875rem;
-  padding: 0 var(--space-2);
 }
 
 .volunteer-strip,
@@ -5467,4 +5401,118 @@ a.qcard:active,
   .group-radar__dot {
     animation: none;
   }
+}
+
+/* ---- Travel guide: list of accordions, built from the ghat-card classes (VITE_TRAVEL_GUIDE) ---- */
+.tg-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 var(--space-3) var(--space-3);
+}
+
+.rich-media__img {
+  display: block;
+  width: 100%;
+  max-height: 12.5rem;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.credits-ofl {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.yt-embed {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 8px;
+}
+
+/*
+ * Compact cards and strips (owner, 2026-12-05): less empty space above and below the text.
+ * Cards keep 8px above and below; the travel and ghat rows, the Panchangam tiles and the group code
+ * box follow. Colours are unchanged.
+ */
+:root {
+  --card-pad: 0.5rem var(--space-3);
+}
+
+.ghat-card {
+  padding: 0.375rem var(--space-3);
+}
+
+.ghat-card__top .link-card__icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9px;
+}
+
+.ghat-card__summary {
+  min-height: 2rem;
+  justify-content: center;
+}
+
+/* Panchangam: no empty band above the card body, tighter tiles, times directly under their names. */
+.b-card.ghat-card__more {
+  margin-block-start: 0;
+  padding-block-start: 0.5rem;
+  border-block-start: 0;
+  gap: var(--space-1);
+}
+
+.b-card details.note {
+  margin: 0;
+}
+
+.ghat-card__more .tile-grid {
+  gap: var(--space-2);
+  padding: var(--space-2) 0 0;
+}
+
+.ghat-card__more .tile {
+  padding: 0.375rem var(--space-3);
+  border-radius: 14px;
+}
+
+.ghat-card__more .tile dt,
+.ghat-card__more .tile dd {
+  margin: 0;
+}
+
+.ghat-card__more .tile dd {
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Group code: "CODE" with the code right beside it in larger type; Copy and Share to the right. */
+.code-ticket {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+  padding: 0.5rem var(--space-3);
+  text-align: start;
+}
+
+.code-ticket__label {
+  flex: 0 0 auto;
+  flex-basis: auto;
+  order: 1;
+  font-size: 0.75rem;
+}
+
+.code-ticket__value {
+  flex: 0 0 auto;
+  flex-basis: auto;
+  order: 2;
+  font-size: 1.5rem;
+  letter-spacing: 0.12em;
+}
+
+.code-ticket__actions {
+  flex: 0 0 auto;
+  flex-basis: auto;
+  order: 3;
+  margin-inline-start: auto;
+  justify-content: flex-end;
 }

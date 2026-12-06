@@ -42,6 +42,17 @@ export default function AboutScreen() {
               </span>
             </a>
           </li>
+          <li>
+            <a class="b-row" href={hrefFor('credits')}>
+              <span class="b-tile">
+                <Icon name="book" size={20} />
+              </span>
+              <span class="b-row__label">{t('about.creditsLink')}</span>
+              <span class="b-row__go">
+                <Icon name="next" size={18} />
+              </span>
+            </a>
+          </li>
         </ul>
       </section>
       <ContactUs />

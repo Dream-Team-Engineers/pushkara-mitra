@@ -3,6 +3,11 @@ import { GroupLocation } from './durable-objects/GroupLocation';
 import { memoryStore } from './http/edgeCache';
 import { envFlags } from './flags';
 import { publicError } from './http/errors';
+import {
+  handlePublicAmenities,
+  PUBLIC_AMENITIES_PATH,
+  type PublicAmenity,
+} from './routes/amenities';
 import { handlePublicAlerts, PUBLIC_ALERTS_PATH, type Alert } from './routes/alerts';
 import {
   handlePublicCulture,
@@ -16,7 +21,16 @@ import {
   PUBLIC_HELP_POINTS_PATH,
   type LiveHelpPoint,
 } from './routes/helpPoints';
+import {
+  handlePublicLandmarks,
+  PUBLIC_LANDMARKS_PATH,
+  type LandmarkCard,
+} from './routes/landmarks';
 import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
+import { handlePublicMedia, PUBLIC_MEDIA_PATH } from './routes/media';
+import { handlePublicCms } from './routes/cms';
+import { syncNoticesFromSheets, syncTimetablesFromSheets } from './google/sheets';
+import { syncYouTubePlaylist } from './google/youtube';
 import { handlePublicNews, PUBLIC_NEWS_PATH, type NewsItem } from './routes/news';
 import { handlePublicRiver, PUBLIC_RIVER_PATH, type RiverReading } from './routes/river';
 import { handlePublicStays, PUBLIC_STAYS_PATH, type LiveStay } from './routes/stays';
@@ -37,6 +51,7 @@ const alertStore = memoryStore<readonly Alert[]>();
 const staysStore = memoryStore<readonly LiveStay[]>();
 const travelStore = memoryStore<readonly TransitHub[]>();
 const helpPointsStore = memoryStore<readonly LiveHelpPoint[]>();
+const amenitiesStore = memoryStore<readonly PublicAmenity[]>();
 const riverStore = memoryStore<readonly RiverReading[]>();
 const cultureStores: Record<
   CultureLocale,
@@ -45,6 +60,14 @@ const cultureStores: Record<
   en: memoryStore<readonly CultureArticle[]>(),
   te: memoryStore<readonly CultureArticle[]>(),
   hi: memoryStore<readonly CultureArticle[]>(),
+};
+const landmarkStores: Record<
+  CultureLocale,
+  ReturnType<typeof memoryStore<readonly LandmarkCard[]>>
+> = {
+  en: memoryStore<readonly LandmarkCard[]>(),
+  te: memoryStore<readonly LandmarkCard[]>(),
+  hi: memoryStore<readonly LandmarkCard[]>(),
 };
 
 export interface Env {
@@ -97,7 +120,19 @@ export interface Env {
   FLAG_CULTURE?: string;
   /** Worker secret: the bearer token that may report crowd levels. Without it the ingest route answers 503. */
   CROWD_INGEST_TOKEN?: string;
+  /** Google Sheets CMS sync: service-account JSON and the sheet id to read curated content from. */
+  GOOGLE_SA_JSON?: string;
+  GOOGLE_SHEET_ID?: string;
+  /** Machine translation for curated strings (not started by anything yet); needs an API key and a billing account. */
+  GOOGLE_TRANSLATE_API_KEY?: string;
+  /** Official YouTube videos (FLAG_YOUTUBE) synced from the playlist by the CMS job. */
+  FLAG_YOUTUBE?: string;
+  YOUTUBE_API_KEY?: string;
+  OFFICIAL_PLAYLIST_ID?: string;
 }
+
+/** The daily retention sweep's schedule; every other cron string runs a content job instead. */
+const RETENTION_CRON = '30 3 * * *';
 
 /** Vite output: the file name carries a hash of the content, so a name never changes meaning. */
 const VERSIONED_ASSET = /^\/assets\/[^/]+-[A-Za-z0-9_-]{8}\.(?:js|mjs|css)$/;
@@ -139,6 +174,15 @@ async function route(request: Request, env: Env): Promise<Response> {
         ? {}
         : { limiter: bindingRateLimiter(env.AUTH_RATE_LIMIT) }),
     });
+  }
+
+  // CMS public reads: verified notices, timetables and darshan slots written by the Google Sheet sync,
+  // and the optional official YouTube list. Nothing here writes. The only staff view is the read-only
+  // /api/health on the Access-protected admin Worker; notices come from the Sheet alone (OQ-058).
+  const cmsPath = new URL(request.url).pathname;
+  if (cmsPath === '/api/public/videos' || cmsPath.startsWith('/api/public/cms/')) {
+    const cms = await handlePublicCms(request, env);
+    if (cms !== null) return cms;
   }
 
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -221,6 +265,18 @@ async function route(request: Request, env: Env): Promise<Response> {
       : publicError('CONTENT_UNAVAILABLE', 404);
   }
 
+  if (pathname === PUBLIC_LANDMARKS_PATH) {
+    return envFlags(env).isEnabled('culture')
+      ? handlePublicLandmarks(new URL(request.url), undefined, landmarkStores)
+      : publicError('CONTENT_UNAVAILABLE', 404);
+  }
+
+  if (pathname === PUBLIC_MEDIA_PATH) {
+    return envFlags(env).isEnabled('culture')
+      ? handlePublicMedia(new URL(request.url))
+      : publicError('CONTENT_UNAVAILABLE', 404);
+  }
+
   if (pathname === PUBLIC_STAYS_PATH) {
     // Off: nothing is asked of the map server and the screen shows no list.
     return envFlags(env).isEnabled('stays')
@@ -237,6 +293,12 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (pathname === PUBLIC_HELP_POINTS_PATH) {
     return envFlags(env).isEnabled('help-points')
       ? handlePublicHelpPoints(new URL(request.url), undefined, helpPointsStore)
+      : publicError('CONTENT_UNAVAILABLE', 404);
+  }
+
+  if (pathname === PUBLIC_AMENITIES_PATH) {
+    return envFlags(env).isEnabled('help-points')
+      ? handlePublicAmenities(new URL(request.url), undefined, amenitiesStore)
       : publicError('CONTENT_UNAVAILABLE', 404);
   }
 
@@ -271,14 +333,34 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const googleSignIn = env.GOOGLE_CLIENT_ID !== undefined && env.GOOGLE_CLIENT_ID !== '';
     const deviceLocation = env.DEVICE_LOCATION === 'enabled';
-    return withSecurityHeaders(await route(request, env), googleSignIn, deviceLocation);
+    const youtube = envFlags(env).isEnabled('youtube');
+    return withSecurityHeaders(await route(request, env), googleSignIn, deviceLocation, youtube);
   },
-  /** Daily retention sweep: ended groups and their first names; partners one year after the event. */
-  async scheduled(_controller: ScheduledController, env: Env): Promise<void> {
-    const repo = repositoryFor(env);
-    if (repo === undefined) return;
-    const now = new Date().toISOString();
-    await repo.purgeEndedGroups(now);
-    await repo.purgePartners(now, PARTNER_RETENTION_ENDS_AT);
+  /**
+   * Cron dispatch by schedule string (see wrangler.toml):
+   * `30 3 * * *` retention sweep (ended groups and their first names; partners one year after the event);
+   * the every-15-minutes schedule is the one schedule for all content jobs (Workers Free allows 5 cron schedules per account):
+   * every run syncs Sheets notices; on the hour (UTC) it also syncs Sheets timetables; every sixth hour
+   * it also refreshes the official YouTube playlist. Each job is off or a no-op without its flag or
+   * secrets, and one failing job never stops the others.
+   */
+  async scheduled(controller: ScheduledController, env: Env): Promise<void> {
+    if (controller.cron === RETENTION_CRON) {
+      const repo = repositoryFor(env);
+      if (repo === undefined) return;
+      const now = new Date().toISOString();
+      await repo.purgeEndedGroups(now);
+      await repo.purgePartners(now, PARTNER_RETENTION_ENDS_AT);
+      return;
+    }
+    const sheetsConfigured =
+      (env.GOOGLE_SHEET_ID ?? '').trim() !== '' && (env.GOOGLE_SA_JSON ?? '').trim() !== '';
+    const jobs: Promise<unknown>[] = [];
+    const at = new Date(controller.scheduledTime);
+    const onTheHour = at.getUTCMinutes() === 0;
+    if (sheetsConfigured) jobs.push(syncNoticesFromSheets(env));
+    if (sheetsConfigured && onTheHour) jobs.push(syncTimetablesFromSheets(env));
+    if (onTheHour && at.getUTCHours() % 6 === 0) jobs.push(syncYouTubePlaylist(env));
+    await Promise.allSettled(jobs);
   },
 } satisfies ExportedHandler<Env>;

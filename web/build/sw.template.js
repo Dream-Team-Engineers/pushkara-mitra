@@ -29,6 +29,12 @@ const DATA = [
   '/api/public/content/help-points',
 ];
 const DATA_SET = new Set(DATA);
+const CMS_DATA_SET = new Set([
+  '/api/public/cms/notices',
+  '/api/public/cms/timetables',
+  '/api/public/cms/darshan',
+  '/api/public/cms/translations',
+]);
 // Set on the stored copy, so the page can say it is showing saved information.
 const SAVED_HEADER = 'X-Saved-Copy';
 // On a weak signal, answer from the saved copy before the page gives up (it waits 8 seconds).
@@ -134,7 +140,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || request.headers.has('Authorization')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.search !== '') return;
-  if (DATA_SET.has(url.pathname)) {
+  if (DATA_SET.has(url.pathname) || CMS_DATA_SET.has(url.pathname)) {
     event.respondWith(respondData(url.pathname, request, event));
     return;
   }
