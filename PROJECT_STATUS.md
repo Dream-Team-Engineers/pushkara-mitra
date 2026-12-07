@@ -1,4 +1,4 @@
-## STATUS AT A GLANCE — 2026-12-06 (production at release 16; rollback table and next-session tasks below)
+## STATUS AT A GLANCE — 2026-12-07 (production at release 19; rollback table and next-session tasks below)
 
 **Overall: about 71% finished, about 29% left** (20 of 28 checklist items, up from 18 of 28 on 2026-11-29). This counts checklist items, not hours of effort; it is the agent's estimate and the owner decides what counts as done.
 
@@ -7,6 +7,24 @@
 | A. Product build, v1 scope (12 items)                        | 12     | 0                 | **100%**           |
 | B. Launch readiness: resources, checks, approvals (16 items) | 8      | 8 (2 partly open) | **50%** (50% left) |
 | **Both together (28 items)**                                 | **20** | **8**             | **71% / 29%**      |
+
+## DAY UPDATE — 7 Dec 2026: production releases 18 and 19, no PRs
+
+Checklist stays at 20 of 28 (71%): nothing today closed a launch-readiness item by itself. Legal sign-off stays 0 of 5 gates.
+
+- **Release 18 (Conditions merged into Ghats; Partner card in Quick Access).** Source `added80` on `main` (pushed). Staging version `ab953adf-81f1-4cd8-a800-89fc3ac79b3d`; production version `bc44a269-2443-4ffd-91ae-a6f493f14042`. The Conditions card is gone from Home; a "Partner with us" card replaces it; Partner is removed from the More sheet. The weather, river gauge and safety notes now sit under the ghat list on the Ghats tab (the empty Stay and Parking tiles were dropped). The `/conditions` route still exists for old links. The `VITE_CONDITIONS_LIVE` gate no longer hides these notes on Ghats; each live feed has its own flag. Closes M5; M8 (icons) partly done. Rollback: `npx wrangler rollback 816807a1-f120-4de2-8724-a75cbf3563f9 --env production` (release 17).
+- **Release 19 (Partners separate from Volunteers).** Source `c3455c0` on `main` (pushed). Migration `0014_business_partners.sql` (tables `business_profile`, `business_listing`; expand-only) applied to the staging and production D1 first and checked with `migrations list`, then code shipped. Staging: app `20b40284-b47a-4f28-916b-83541238a8a1`, admin `fa8faac7-524e-4db3-97cc-3ccf608ba38c`. Production: app `2cd1e009-46bf-4316-8066-d29836379ad2`, admin `11ac374e-40a3-4aa5-bc85-6c551a88f0f6`. Rollback: `npx wrangler rollback bc44a269-2443-4ffd-91ae-a6f493f14042 --env production` (release 18); no rollback version recorded for the admin Worker.
+  - **What changed:** Volunteers is volunteer only (availability, notifications, updates; the change-role box is gone). Partner with us is for Pandit, Shop owner, Small business owner and Other: a fixed service list per category, one or more ghats with a date range each (up to 10 places per person), name and email from the person's own Google sign-in, separate staff approval, and a listing on each Ghat card ("Partners at this ghat": name, category, service, dates; no contact detail). The admin Partners tab has a "Business partners" section with Approve, Reject and Suspend. A person can be both a volunteer and a partner.
+  - **Data:** DI-27 added (NEEDS REVIEW, OQ-024, OQ-045). Rejected registrants lose name and email after 30 days; all business rows go on 14 Jul 2028 and on account erasure. Existing priest/vendor/moderator rows in the volunteer table were not migrated; none were checked for in production.
+  - **Tested:** `npm run check` in PowerShell: lint, typecheck and format clean, 109 files passed (1 skipped), 1443 tests passed (24 skipped); 7 new worker tests in `tests/worker/business-partners.test.ts`. Not tested: the screens in a browser, and the admin approval flow on staging or production.
+  - **Verified after deploy:** staging and production `/healthz` answer `{"status":"ok"}`; the public list `/api/v1/partners/business/list` answers `{"listings":[]}` on both.
+  - **Open:** the owner's end-to-end check (register, staff approve, listing on Ghats) is not recorded yet. The new Telugu and Hindi strings (about 40, including the reworded `pv.intro`) are drafts by the agent and join the OQ-059 native review. Partners have no phone or other contact detail, so pilgrims can see them but not reach them; adding one needs a privacy decision from the owner.
+- **A1:** production admin Worker redeployed 7 Dec 2026 (version `11ac374e`); `/api/health` was not checked.
+- **Still open from 6 Dec:** N8a steps 8, 9, 10 on staging; Lead decisions N3, N7, N15a to N15c, N13e, N2 coordinates, M6; Dev1 M4, N11, N12. Staging was redeployed twice today, so rerun any staging step on the new build.
+
+**Plan for tomorrow (8 Dec 2026), Day 2:** owner end-to-end check of the partner flow; native review of the new te/hi strings; M4 (Stays deploy to production, apply any migration first); N11 and N12; N8a steps 8 to 10; M6 decision; the Day 2 items in the task doc.
+
+**Engineering readiness and legal sign-off stay separate: legal sign-off is 0 of 5 gates on record.**
 
 ## DAY CLOSE AND PLAN FOR TOMORROW — 6 Dec 2026, 11:25 PM IST
 
