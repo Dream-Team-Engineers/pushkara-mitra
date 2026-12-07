@@ -7,6 +7,7 @@ import groupBlock from '../../migrations/0005_group_block.sql?raw';
 import metric from '../../migrations/0006_daily_metric.sql?raw';
 import partnersMigration from '../../migrations/0007_partners.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
+import businessMigration from '../../migrations/0014_business_partners.sql?raw';
 import { handleAdmin, type AdminEnv } from '../../src/admin/index';
 import { escapeHtml } from '../../src/admin/render';
 import worker, { type Env } from '../../src/index';
@@ -83,6 +84,7 @@ beforeAll(async () => {
     metric,
     partnersMigration,
     pushMigration,
+    businessMigration,
   ].join('\n\n');
   for (const statement of migration.split(/;\s*\n\s*\n/)) {
     const sql = statement.replaceAll(/^--.*$/gm, '').trim();

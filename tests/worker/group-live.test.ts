@@ -5,6 +5,7 @@ import groupName from '../../migrations/0004_group_name.sql?raw';
 import groupBlock from '../../migrations/0005_group_block.sql?raw';
 import partnersMigration from '../../migrations/0007_partners.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
+import businessMigration from '../../migrations/0014_business_partners.sql?raw';
 import memberName from '../../migrations/0009_member_name.sql?raw';
 import blockName from '../../migrations/0013_group_block_name.sql?raw';
 import { sha256Hex } from '../../src/db/ids';
@@ -149,6 +150,7 @@ beforeAll(async () => {
     memberName,
     blockName,
     pushMigration,
+    businessMigration,
   ].join('\n\n');
   for (const statement of migration.split(/;\s*\n\s*\n/)) {
     const sql = statement.replaceAll(/^--.*$/gm, '').trim();

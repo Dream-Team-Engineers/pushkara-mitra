@@ -70,6 +70,29 @@ export interface PartnerRecord {
 
 export type ApplyResult = 'created' | 'exists' | 'cooldown';
 
+export type BusinessCategory = 'pandit' | 'shop' | 'small_business' | 'misc';
+
+/** One place or service of a business partner: fixed choices only. */
+export interface BusinessListing {
+  readonly id: string;
+  readonly category: BusinessCategory;
+  readonly service: string;
+  readonly ghatId: string;
+  readonly fromDate: string;
+  readonly toDate: string;
+}
+
+/** What the person themselves may know about their partner registration (never the name or email). */
+export interface BusinessRecord {
+  readonly status: PartnerStatus;
+  readonly listings: readonly BusinessListing[];
+}
+
+/** A listing as pilgrims see it: the partner's display name and fixed choices, no contact detail. */
+export interface PublicBusinessListing extends BusinessListing {
+  readonly name: string;
+}
+
 export interface PartnerNudge {
   readonly id: string;
   readonly kind: PartnerKind;
@@ -245,6 +268,33 @@ export interface Repository {
   }): Promise<string>;
   /** Latest unhidden update per kind and ghat from approved partners, newer than `sinceIso`. */
   listPublicPartnerUpdates(sinceIso: string): Promise<readonly PublicPartnerUpdate[]>;
+
+  /** Business partners (migration 0014), separate from volunteers. */
+  getBusiness(subjectRef: string): Promise<BusinessRecord | null>;
+  applyBusiness(input: {
+    subjectRef: string;
+    name: string;
+    email: string;
+    nowIso: string;
+    cooldownBeforeIso: string;
+  }): Promise<ApplyResult>;
+  /** Adds a listing; 'limit' when the person already has `max`, 'none' when they have no registration. */
+  addBusinessListing(input: {
+    subjectRef: string;
+    category: BusinessCategory;
+    service: string;
+    ghatId: string;
+    fromDate: string;
+    toDate: string;
+    nowIso: string;
+    max: number;
+  }): Promise<'created' | 'limit' | 'none'>;
+  removeBusinessListing(subjectRef: string, id: string): Promise<boolean>;
+  /** Listings of approved partners that have not ended by `todayDate` (YYYY-MM-DD), newest first. */
+  listPublicBusiness(
+    todayDate: string,
+    ghatId: string | null,
+  ): Promise<readonly PublicBusinessListing[]>;
 
   /**
    * Retention: deletes every group whose end time has passed, with its members (and their first
@@ -895,11 +945,146 @@ export function d1Repository(db: D1Database): Repository {
       }));
     },
 
+    async getBusiness(subjectRef) {
+      const profile = await all<{ status: PartnerStatus }>(
+        'SELECT status FROM business_profile WHERE subject_ref = ?',
+        subjectRef,
+      );
+      const p = profile[0];
+      if (p === undefined) return null;
+      const rows = await all<{
+        id: string;
+        category: BusinessCategory;
+        service: string;
+        ghat_id: string;
+        from_date: string;
+        to_date: string;
+      }>(
+        `SELECT id, category, service, ghat_id, from_date, to_date FROM business_listing
+         WHERE subject_ref = ? ORDER BY created_at, id`,
+        subjectRef,
+      );
+      return {
+        status: p.status,
+        listings: rows.map((r) => ({
+          id: r.id,
+          category: r.category,
+          service: r.service,
+          ghatId: r.ghat_id,
+          fromDate: r.from_date,
+          toDate: r.to_date,
+        })),
+      };
+    },
+
+    async applyBusiness({ subjectRef, name, email, nowIso, cooldownBeforeIso }) {
+      const inserted = await run(
+        `INSERT OR IGNORE INTO business_profile (subject_ref, status, name, email, applied_at)
+         VALUES (?, 'pending', ?, ?, ?)`,
+        subjectRef,
+        name,
+        email,
+        nowIso,
+      );
+      if (inserted.meta.changes === 1) return 'created';
+      const renewed = await run(
+        `UPDATE business_profile SET status = 'pending', name = ?, email = ?, applied_at = ?,
+                decided_at = NULL, decided_by = NULL
+         WHERE subject_ref = ? AND status = 'rejected' AND decided_at IS NOT NULL AND decided_at <= ?`,
+        name,
+        email,
+        nowIso,
+        subjectRef,
+        cooldownBeforeIso,
+      );
+      if (renewed.meta.changes === 1) return 'created';
+      const rows = await all<{ status: PartnerStatus }>(
+        'SELECT status FROM business_profile WHERE subject_ref = ?',
+        subjectRef,
+      );
+      return rows[0]?.status === 'rejected' ? 'cooldown' : 'exists';
+    },
+
+    async addBusinessListing({
+      subjectRef,
+      category,
+      service,
+      ghatId,
+      fromDate,
+      toDate,
+      nowIso,
+      max,
+    }) {
+      const id = randomId();
+      // One statement so the cap and the registration check cannot be raced.
+      const result = await run(
+        `INSERT INTO business_listing (id, subject_ref, category, service, ghat_id, from_date, to_date, created_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE EXISTS (SELECT 1 FROM business_profile WHERE subject_ref = ? AND status IN ('pending','approved'))
+           AND (SELECT COUNT(*) FROM business_listing WHERE subject_ref = ?) < ?`,
+        id,
+        subjectRef,
+        category,
+        service,
+        ghatId,
+        fromDate,
+        toDate,
+        nowIso,
+        subjectRef,
+        subjectRef,
+        max,
+      );
+      if (result.meta.changes === 1) return 'created';
+      const exists = await all<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM business_profile WHERE subject_ref = ? AND status IN ('pending','approved')",
+        subjectRef,
+      );
+      return (exists[0]?.n ?? 0) === 0 ? 'none' : 'limit';
+    },
+
+    async removeBusinessListing(subjectRef, id) {
+      const result = await run(
+        'DELETE FROM business_listing WHERE id = ? AND subject_ref = ?',
+        id,
+        subjectRef,
+      );
+      return result.meta.changes === 1;
+    },
+
+    async listPublicBusiness(todayDate, ghatId) {
+      const rows = await all<{
+        id: string;
+        category: BusinessCategory;
+        service: string;
+        ghat_id: string;
+        from_date: string;
+        to_date: string;
+        name: string | null;
+      }>(
+        `SELECT l.id, l.category, l.service, l.ghat_id, l.from_date, l.to_date, p.name
+         FROM business_listing l JOIN business_profile p ON p.subject_ref = l.subject_ref
+         WHERE p.status = 'approved' AND l.to_date >= ? AND (? IS NULL OR l.ghat_id = ?)
+         ORDER BY l.from_date, l.id LIMIT 200`,
+        todayDate,
+        ghatId,
+        ghatId,
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        category: r.category,
+        service: r.service,
+        ghatId: r.ghat_id,
+        fromDate: r.from_date,
+        toDate: r.to_date,
+        name: r.name ?? '',
+      }));
+    },
+
     async purgePartners(nowIso, endsAtIso) {
       if (nowIso < endsAtIso) return 0;
       const results = await db.batch([
         db.prepare(
-          "UPDATE partner_audit SET target = 'removed' WHERE target IN (SELECT subject_ref FROM partner)",
+          "UPDATE partner_audit SET target = 'removed' WHERE target IN (SELECT subject_ref FROM partner UNION SELECT subject_ref FROM business_profile)",
         ),
         db.prepare(
           'DELETE FROM partner_nudge_read WHERE subject_ref IN (SELECT subject_ref FROM partner)',
@@ -909,6 +1094,8 @@ export function d1Repository(db: D1Database): Repository {
         ),
         db.prepare('DELETE FROM partner_push'),
         db.prepare('DELETE FROM partner'),
+        db.prepare('DELETE FROM business_listing'),
+        db.prepare('DELETE FROM business_profile'),
       ]);
       return results[4]?.meta.changes ?? 0;
     },
@@ -940,6 +1127,8 @@ export function d1Repository(db: D1Database): Repository {
         // Partner data (ADR 0019): application, name and email, reads, updates. The audit trail keeps
         // the admin's decision but loses the person.
         db.prepare('DELETE FROM partner WHERE subject_ref = ?').bind(subjectRef),
+        db.prepare('DELETE FROM business_listing WHERE subject_ref = ?').bind(subjectRef),
+        db.prepare('DELETE FROM business_profile WHERE subject_ref = ?').bind(subjectRef),
         db.prepare('DELETE FROM partner_nudge_read WHERE subject_ref = ?').bind(subjectRef),
         db.prepare('DELETE FROM partner_push WHERE subject_ref = ?').bind(subjectRef),
         db.prepare('DELETE FROM partner_update WHERE subject_ref = ?').bind(subjectRef),

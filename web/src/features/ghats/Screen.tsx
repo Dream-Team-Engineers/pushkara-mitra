@@ -12,6 +12,12 @@ import type { District, Facility, GhatFixture } from '../../shared/data/fixtures
 import { loadPlaces, type Place } from '../../shared/data/places';
 import { FLAGS } from '../../shared/flags/flags';
 import { ConditionsExtras } from '../conditions/Screen';
+import { CATEGORY_LABEL, SERVICE_LABEL } from '../partner/BusinessPartner';
+import {
+  publicBusinessResource,
+  type PublicBusinessListing,
+} from '../../shared/partners/businessClient';
+import { useResource } from '../../shared/data/useResource';
 import { ghatsResource } from '../../shared/data/resources';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
@@ -96,11 +102,13 @@ function GhatCard({
   live,
   place,
   amenities,
+  partners,
 }: {
   readonly ghat: GhatFixture;
   readonly live: LiveCrowd | null;
   readonly place: Place | undefined;
   readonly amenities: readonly PublicAmenity[] | null;
+  readonly partners: readonly PublicBusinessListing[];
 }) {
   const local = localName(ghat);
   // A fresh staff report wins; otherwise the record's own level, which is "No data" for approved ghats.
@@ -164,6 +172,22 @@ function GhatCard({
               </ul>
             </div>
           )}
+          {partners.length === 0 ? null : (
+            <div class="ghat-card__more">
+              <p class="stamp">
+                <span>{t('business.find.title')}</span>
+              </p>
+              <ul class="tags" aria-label={t('business.find.title')}>
+                {partners.map((item) => (
+                  <li key={item.id}>
+                    {item.name} · {t(CATEGORY_LABEL[item.category])} ·{' '}
+                    {t(SERVICE_LABEL[item.service] ?? 'business.service.other')} ·{' '}
+                    {t('business.find.dates', { from: item.fromDate, to: item.toDate })}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <SourceStamp meta={ghat} />
           <a
             class="button button--secondary"
@@ -194,6 +218,13 @@ export default function GhatsScreen() {
   const places = useSignal<readonly Place[]>([]);
   const live = useLiveCrowd();
   const amenities = useLiveAmenities();
+  const business = useResource(publicBusinessResource);
+  const partnersByGhat = new Map<string, PublicBusinessListing[]>();
+  if (business.status === 'ready' && business.data !== null) {
+    for (const item of business.data) {
+      partnersByGhat.set(item.ghatId, [...(partnersByGhat.get(item.ghatId) ?? []), item]);
+    }
+  }
   useEffect(() => {
     let active = true;
     void loadPlaces().then((list) => {
@@ -247,6 +278,7 @@ export default function GhatsScreen() {
                             live={live}
                             place={matchPlace(ghat, places.value)}
                             amenities={amenities}
+                            partners={partnersByGhat.get(ghat.id) ?? []}
                           />
                         ))}
                       </FlipList>

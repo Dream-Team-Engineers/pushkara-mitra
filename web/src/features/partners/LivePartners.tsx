@@ -25,7 +25,6 @@ import {
   type PushResult,
 } from '../../shared/partners/partnersClient';
 import { Bi } from '../../shared/ui/Bi';
-import { ChipGroup, type ChipOption } from '../../shared/ui/Chips';
 import { ScreenHeader } from '../../shared/ui/Layout';
 import { KIND_LABELS } from './VolunteerStrip';
 
@@ -34,17 +33,6 @@ import { KIND_LABELS } from './VolunteerStrip';
  * text, photo, contact detail or position is asked for or sent. Name and email are never typed here:
  * the server takes them from a fresh Google token (DI-20). Nothing is kept in the browser.
  */
-type Mode = 'volunteer' | 'partner';
-const MODES: readonly ChipOption<Mode>[] = [
-  { value: 'volunteer', label: 'pv.mode.volunteer' },
-  { value: 'partner', label: 'pv.mode.partner' },
-];
-/** The kinds of partner; a volunteer is chosen with the toggle above them. */
-const PARTNER_ROLES: readonly ChipOption<Exclude<PartnerRole, 'volunteer'>>[] = [
-  { value: 'priest', label: 'pv.role.priest' },
-  { value: 'vendor', label: 'pv.role.vendor' },
-  { value: 'moderator', label: 'pv.role.moderator' },
-];
 const ROLE_NAME: Readonly<Record<PartnerRole, MessageKey>> = {
   priest: 'pv.roleName.priest',
   volunteer: 'pv.roleName.volunteer',
@@ -99,18 +87,7 @@ function GhatSelect({
   );
 }
 
-function ApplyForm({
-  onApplied,
-  initialMode = 'volunteer',
-  locked = false,
-}: {
-  readonly onApplied: () => void;
-  readonly initialMode?: Mode;
-  /** The screen already decides volunteer or partner (owner request 2026-11-29): no switch is shown. */
-  readonly locked?: boolean;
-}) {
-  const mode = useSignal<Mode>(initialMode);
-  const kind = useSignal<Exclude<PartnerRole, 'volunteer'>>('priest');
+function ApplyForm({ onApplied }: { readonly onApplied: () => void }) {
   const ghat = useSignal('');
   const consent = useSignal(false);
   const adult = useSignal(false);
@@ -130,7 +107,7 @@ function ApplyForm({
       sending.value = true;
       applyAsPartner({
         credential,
-        role: mode.value === 'volunteer' ? 'volunteer' : kind.value,
+        role: 'volunteer',
         ghatId: ghat.value === '' ? null : ghat.value,
         locale: locale.value,
       })
@@ -152,28 +129,6 @@ function ApplyForm({
   return (
     <>
       <p class="note">{t('pv.intro')}</p>
-      <div class="pv-mode">
-        {locked ? null : (
-          <ChipGroup
-            legend="pv.mode.legend"
-            options={MODES}
-            selected={mode.value}
-            onSelect={(value) => {
-              mode.value = value;
-            }}
-          />
-        )}
-        {mode.value === 'partner' ? (
-          <ChipGroup
-            legend="pv.mode.kind"
-            options={PARTNER_ROLES}
-            selected={kind.value}
-            onSelect={(value) => {
-              kind.value = value;
-            }}
-          />
-        ) : null}
-      </div>
       <GhatSelect
         id="pv-ghat"
         label="pv.ghat.label"
@@ -546,7 +501,6 @@ function ApprovedView({
       </section>
       <Inbox unread={me.unread} onRead={reload} onReport={goToReport} />
       {me.available ? <PostUpdate /> : <p class="note">{t('pv.post.needAvailable')}</p>}
-      <ChangeRole onApplied={reload} />
       <div class="pv-foot">
         <p class="note">{t('pv.status.approvedAs', { role: t(ROLE_NAME[me.role]) })}</p>
         <p class="note">{t('pv.available.note')}</p>
@@ -559,51 +513,7 @@ function ApprovedView({
   );
 }
 
-/**
- * Another role (owner request 2026-11-26): an approved or waiting partner can ask to be a priest,
- * vendor, moderator or volunteer instead. The new request waits for staff like the first one.
- */
-function ChangeRole({ onApplied }: { readonly onApplied: () => void }) {
-  const open = useSignal(false);
-  return (
-    <section class="b-card" aria-labelledby="pv-change-title">
-      <h2 id="pv-change-title" class="section__title">
-        <Bi k="pv.change.title" />
-      </h2>
-      <p class="note">{t('pv.change.note')}</p>
-      {open.value ? (
-        <>
-          <ApplyForm onApplied={onApplied} initialMode="partner" />
-          <div class="actions">
-            <button
-              type="button"
-              class="button button--secondary"
-              onClick={() => {
-                open.value = false;
-              }}
-            >
-              {t('pv.change.cancel')}
-            </button>
-          </div>
-        </>
-      ) : (
-        <div class="actions">
-          <button
-            type="button"
-            class="button button--secondary"
-            onClick={() => {
-              open.value = true;
-            }}
-          >
-            {t('pv.change.start')}
-          </button>
-        </div>
-      )}
-    </section>
-  );
-}
-
-export default function LivePartners({ audience = 'volunteer' }: { readonly audience?: Mode }) {
+export default function LivePartners() {
   const me = useSignal<PartnerMe | null>(null);
   const failed = useSignal(false);
   const signedIn = user.value !== null;
@@ -647,14 +557,13 @@ export default function LivePartners({ audience = 'volunteer' }: { readonly audi
       </p>
     );
   } else if (me.value.status === 'none') {
-    body = <ApplyForm onApplied={reload} initialMode={audience} locked />;
+    body = <ApplyForm onApplied={reload} />;
   } else if (me.value.status === 'approved') {
     body = <ApprovedView me={me.value} reload={reload} />;
   } else if (me.value.status === 'pending') {
     body = (
       <>
         <p class="notice">{t('pv.status.pending')}</p>
-        <ChangeRole onApplied={reload} />
       </>
     );
   } else {
@@ -663,11 +572,7 @@ export default function LivePartners({ audience = 'volunteer' }: { readonly audi
 
   return (
     <>
-      {audience === 'partner' ? (
-        <ScreenHeader titleKey="module.partner.title" subtitleKey="module.partner.subtitle" />
-      ) : (
-        <ScreenHeader titleKey="module.partners.title" subtitleKey="module.partners.subtitle" />
-      )}
+      <ScreenHeader titleKey="module.partners.title" subtitleKey="module.partners.subtitle" />
       {body}
       <p class="note">
         <a href={hrefFor('help')}>{t('partners.emergency')}</a>

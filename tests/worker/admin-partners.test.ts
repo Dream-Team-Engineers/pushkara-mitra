@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import core from '../../migrations/0002_backend_core.sql?raw';
 import partnersMigration from '../../migrations/0007_partners.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
+import businessMigration from '../../migrations/0014_business_partners.sql?raw';
 import { handleAdmin, type AdminEnv } from '../../src/admin/index';
 import { setUpdateHidden } from '../../src/db/adminPartners';
 import type { KeyLookup } from '../../src/security/accessJwt';
@@ -126,7 +127,7 @@ beforeAll(async () => {
   privateKey = pair.privateKey;
   const jwk = (await crypto.subtle.exportKey('jwk', pair.publicKey)) as JsonWebKey;
   lookupKey = (kid) => Promise.resolve(kid === 'k1' ? jwk : null);
-  for (const migration of [core, partnersMigration, pushMigration]) {
+  for (const migration of [core, partnersMigration, pushMigration, businessMigration]) {
     for (const statement of migration.split(/;\s*\n\s*\n/)) {
       const sql = statement.replaceAll(/^--.*$/gm, '').trim();
       if (sql !== '') await DB.prepare(sql).run();

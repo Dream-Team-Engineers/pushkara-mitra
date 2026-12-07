@@ -1,4 +1,5 @@
 import {
+  decideBusiness,
   decidePartner,
   partnerOverview,
   pushTargets,
@@ -81,7 +82,12 @@ const PUSH_PARAM = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const REF = /^[A-Za-z0-9_-]{8,128}$/;
 const ID = /^[a-f0-9]{32}$/;
 const GHAT = /^[a-z0-9][a-z0-9/-]{0,63}$/;
-const WRITE_PATHS = ['/partners/decide', '/partners/nudge', '/partners/hide'];
+const WRITE_PATHS = [
+  '/partners/decide',
+  '/partners/business/decide',
+  '/partners/nudge',
+  '/partners/hide',
+];
 
 /** Token for the forms: unknown to another site because it is derived from this session's Access token. */
 async function csrfToken(jwt: string | null): Promise<string> {
@@ -162,6 +168,19 @@ async function partnerWrite(
         return backToPartners('invalid');
       }
       const done = await decidePartner(db, admin, ref, choice, nowMs);
+      return backToPartners(
+        done
+          ? { approve: 'approved', reject: 'rejected', suspend: 'suspended' }[choice]
+          : 'invalid',
+      );
+    }
+    if (path === '/partners/business/decide') {
+      const ref = form.get('ref') ?? '';
+      const choice = form.get('do');
+      if (!REF.test(ref) || (choice !== 'approve' && choice !== 'reject' && choice !== 'suspend')) {
+        return backToPartners('invalid');
+      }
+      const done = await decideBusiness(db, admin, ref, choice, nowMs);
       return backToPartners(
         done
           ? { approve: 'approved', reject: 'rejected', suspend: 'suspended' }[choice]

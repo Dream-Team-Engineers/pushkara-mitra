@@ -31,7 +31,18 @@ export interface UpdateRow {
   readonly hidden: boolean;
 }
 
+/** A business partner (migration 0014) with a one-line summary of each listing. For admins only. */
+export interface BusinessRow {
+  readonly ref: string;
+  readonly name: string;
+  readonly email: string;
+  readonly status: 'pending' | 'approved' | 'rejected' | 'suspended';
+  readonly appliedAt: string;
+  readonly listings: readonly string[];
+}
+
 export interface PartnerOverview {
+  readonly business: readonly BusinessRow[];
   readonly priestsAvailable: number;
   readonly volunteersAvailable: number;
   readonly pending: number;
@@ -99,6 +110,11 @@ export async function purgeDuePartnerData(db: D1Database, nowMs: number): Promis
         "UPDATE partner SET name = NULL, email = NULL WHERE status = 'rejected' AND decided_at IS NOT NULL AND decided_at < ?",
       )
       .bind(iso(nowMs - REJECTED_DETAILS_SECONDS * 1000)),
+    db
+      .prepare(
+        "UPDATE business_profile SET name = NULL, email = NULL WHERE status = 'rejected' AND decided_at IS NOT NULL AND decided_at < ?",
+      )
+      .bind(iso(nowMs - REJECTED_DETAILS_SECONDS * 1000)),
     // Nudges are deleted 24 hours after they open; their read marks follow.
     db
       .prepare('DELETE FROM partner_push WHERE failed_at IS NOT NULL AND failed_at < ?')
@@ -119,51 +135,92 @@ export async function purgeDuePartnerData(db: D1Database, nowMs: number): Promis
 export async function partnerOverview(db: D1Database, nowMs: number): Promise<PartnerOverview> {
   const nowIso = iso(nowMs);
   const dayStartIso = iso(nowMs - DAY);
-  const [counts, nudges, pending, partners, updates] = await Promise.all([
-    db
-      .prepare(
-        `SELECT
+  const [counts, nudges, pending, partners, updates, businessRows, listingRows] = await Promise.all(
+    [
+      db
+        .prepare(
+          `SELECT
            COALESCE(SUM(status = 'approved' AND role = 'priest' AND available_until > ?), 0) AS priests,
            COALESCE(SUM(status = 'approved' AND role = 'volunteer' AND available_until > ?), 0) AS volunteers,
            COALESCE(SUM(status = 'pending'), 0) AS pending,
            COALESCE(SUM(status = 'approved'), 0) AS approved
          FROM partner`,
-      )
-      .bind(nowIso, nowIso)
-      .first<{ priests: number; volunteers: number; pending: number; approved: number }>(),
-    db
-      .prepare("SELECT COUNT(*) AS n FROM partner_audit WHERE action = 'nudge' AND at >= ?")
-      .bind(dayStartIso)
-      .first<{ n: number }>(),
-    db
-      .prepare(
-        "SELECT * FROM partner WHERE status = 'pending' ORDER BY applied_at, subject_ref LIMIT 50",
-      )
-      .all<RawPartner>(),
-    db
-      .prepare(
-        "SELECT * FROM partner WHERE status IN ('approved','suspended') ORDER BY status, applied_at, subject_ref LIMIT 100",
-      )
-      .all<RawPartner>(),
-    db
-      .prepare(
-        `SELECT u.id, COALESCE(p.name, '(removed)') AS partner_name, u.kind, u.ghat_id, u.value,
+        )
+        .bind(nowIso, nowIso)
+        .first<{ priests: number; volunteers: number; pending: number; approved: number }>(),
+      db
+        .prepare("SELECT COUNT(*) AS n FROM partner_audit WHERE action = 'nudge' AND at >= ?")
+        .bind(dayStartIso)
+        .first<{ n: number }>(),
+      db
+        .prepare(
+          "SELECT * FROM partner WHERE status = 'pending' ORDER BY applied_at, subject_ref LIMIT 50",
+        )
+        .all<RawPartner>(),
+      db
+        .prepare(
+          "SELECT * FROM partner WHERE status IN ('approved','suspended') ORDER BY status, applied_at, subject_ref LIMIT 100",
+        )
+        .all<RawPartner>(),
+      db
+        .prepare(
+          `SELECT u.id, COALESCE(p.name, '(removed)') AS partner_name, u.kind, u.ghat_id, u.value,
                 u.created_at, u.hidden_at
          FROM partner_update u LEFT JOIN partner p ON p.subject_ref = u.subject_ref
          WHERE u.created_at >= ? ORDER BY u.created_at DESC, u.id LIMIT 50`,
-      )
-      .bind(dayStartIso)
-      .all<{
-        id: string;
-        partner_name: string;
-        kind: string;
-        ghat_id: string;
-        value: string;
-        created_at: string;
-        hidden_at: string | null;
-      }>(),
-  ]);
+        )
+        .bind(dayStartIso)
+        .all<{
+          id: string;
+          partner_name: string;
+          kind: string;
+          ghat_id: string;
+          value: string;
+          created_at: string;
+          hidden_at: string | null;
+        }>(),
+      db
+        .prepare(
+          `SELECT subject_ref, name, email, status, applied_at FROM business_profile
+         WHERE status IN ('pending','approved','suspended')
+         ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, applied_at, subject_ref LIMIT 100`,
+        )
+        .all<{
+          subject_ref: string;
+          name: string | null;
+          email: string | null;
+          status: BusinessRow['status'];
+          applied_at: string;
+        }>(),
+      db
+        .prepare(
+          `SELECT subject_ref, category, service, ghat_id, from_date, to_date FROM business_listing
+         ORDER BY created_at, id LIMIT 1000`,
+        )
+        .all<{
+          subject_ref: string;
+          category: string;
+          service: string;
+          ghat_id: string;
+          from_date: string;
+          to_date: string;
+        }>(),
+    ],
+  );
+  const listingsBy = new Map<string, string[]>();
+  for (const l of listingRows.results) {
+    const line = `${l.category}/${l.service} · ${l.ghat_id} · ${l.from_date} to ${l.to_date}`;
+    listingsBy.set(l.subject_ref, [...(listingsBy.get(l.subject_ref) ?? []), line]);
+  }
   return {
+    business: businessRows.results.map((r) => ({
+      ref: r.subject_ref,
+      name: r.name ?? '(removed)',
+      email: r.email ?? '',
+      status: r.status,
+      appliedAt: r.applied_at,
+      listings: listingsBy.get(r.subject_ref) ?? [],
+    })),
     priestsAvailable: counts?.priests ?? 0,
     volunteersAvailable: counts?.volunteers ?? 0,
     pending: counts?.pending ?? 0,
@@ -221,6 +278,33 @@ export async function decidePartner(
   if (action !== 'approve') {
     await db.prepare('DELETE FROM partner_push WHERE subject_ref = ?').bind(ref).run();
   }
+  await audit(db, admin, action, ref, nowIso).run();
+  return true;
+}
+
+/** Approve (also re-approves a suspended one), reject a waiting registration, or suspend: business partners. */
+export async function decideBusiness(
+  db: D1Database,
+  admin: string,
+  ref: string,
+  action: PartnerAction,
+  nowMs: number,
+): Promise<boolean> {
+  const nowIso = iso(nowMs);
+  const [from, to] =
+    action === 'approve'
+      ? (["('pending','suspended')", 'approved'] as const)
+      : action === 'reject'
+        ? (["('pending')", 'rejected'] as const)
+        : (["('approved')", 'suspended'] as const);
+  const result = await db
+    .prepare(
+      `UPDATE business_profile SET status = ?, decided_at = ?, decided_by = ?
+       WHERE subject_ref = ? AND status IN ${from}`,
+    )
+    .bind(to, nowIso, admin, ref)
+    .run();
+  if (result.meta.changes !== 1) return false;
   await audit(db, admin, action, ref, nowIso).run();
   return true;
 }
