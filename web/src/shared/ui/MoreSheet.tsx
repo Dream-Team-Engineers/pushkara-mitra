@@ -27,7 +27,6 @@ function tiles(): readonly Tile[] {
   return [
     { route: 'about', icon: 'book', label: 'more.about', tone: 'saffron', show: true },
     { route: 'advertise', icon: 'megaphone', label: 'more.advertise', tone: 'saffron', show: true },
-    { route: 'partner', icon: 'group', label: 'more.partner', tone: 'plain', show: FLAGS.partners },
     {
       route: 'partners',
       icon: 'partners',

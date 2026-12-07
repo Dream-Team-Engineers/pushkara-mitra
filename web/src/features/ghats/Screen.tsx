@@ -11,6 +11,7 @@ import { useLiveCrowd, type LiveCrowd } from '../../shared/data/crowd';
 import type { District, Facility, GhatFixture } from '../../shared/data/fixtures';
 import { loadPlaces, type Place } from '../../shared/data/places';
 import { FLAGS } from '../../shared/flags/flags';
+import { ConditionsExtras } from '../conditions/Screen';
 import { ghatsResource } from '../../shared/data/resources';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
@@ -259,6 +260,7 @@ export default function GhatsScreen() {
                       <p class="note">{t('ghats.namesUnverified')}</p>
                     ) : null}
                     {FLAGS.partners ? <VolunteerDisclaimer /> : null}
+                    <ConditionsExtras />
                   </>
                 );
               })()}
