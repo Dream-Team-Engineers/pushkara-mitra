@@ -631,7 +631,7 @@ export default function LivePartners({ audience = 'volunteer' }: { readonly audi
   if (!signedIn) {
     body = (
       <p class="notice">
-        {t('pv.signin')} <a href={hrefFor('pass')}>{t('nav.me')}</a>
+        {t('pv.signin')} <a href={hrefFor('profile')}>{t('fg.nav.profile')}</a>
       </p>
     );
   } else if (failed.value) {
@@ -643,7 +643,7 @@ export default function LivePartners({ audience = 'volunteer' }: { readonly audi
   } else if (me.value.status === 'signin') {
     body = (
       <p class="notice">
-        {t('pv.signin')} <a href={hrefFor('pass')}>{t('nav.me')}</a>
+        {t('pv.signin')} <a href={hrefFor('profile')}>{t('fg.nav.profile')}</a>
       </p>
     );
   } else if (me.value.status === 'none') {

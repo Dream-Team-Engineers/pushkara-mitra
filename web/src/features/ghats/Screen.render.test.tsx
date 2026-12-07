@@ -67,8 +67,10 @@ describe('Ghats screen: favourites', () => {
     expect(html.match(/class="star"/g)).toHaveLength(NAMES.length - 1);
   });
 
-  it('puts the Favourites filter on the screen as one of the chips', async () => {
-    const { Screen, i18n } = await load(false);
+  it('adds the Favourites filter once a ghat is starred', async () => {
+    const { Screen, favs, i18n } = await load(false);
+    expect(render(<Screen />)).not.toContain(i18n.t('ghats.filter.favourites'));
+    favs.favourites.value = [IDS[1] ?? ''];
     expect(render(<Screen />)).toContain(i18n.t('ghats.filter.favourites'));
   });
 });

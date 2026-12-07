@@ -204,6 +204,14 @@ export function osmPointUrl(lat: number, lng: number): string {
 }
 
 /** Search link into OpenStreetMap (open data, no key). Opens in a new tab; nothing is sent from here. */
+/** Directions to a place, opened in a new tab. Only the destination is sent. */
+export function osmDirectionsUrl(lat: number, lng: number): string {
+  return (
+    'https://www.openstreetmap.org/directions?to=' +
+    encodeURIComponent(`${String(lat)},${String(lng)}`)
+  );
+}
+
 export function osmSearchUrl(query: string): string {
   return 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(query);
 }

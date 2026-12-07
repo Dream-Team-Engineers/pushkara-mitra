@@ -94,11 +94,11 @@
 
 /* light · Godavari green (default) */
 [data-theme='light'][data-accent='green'] {
-  --primary: #166534;
-  --primary-fill: #166534;
-  --primary-soft: #e3f3e8;
-  --header-bg: #0f3d24;
-  --header-glow: #1d6b40;
+  --primary: #185b3a;
+  --primary-fill: #185b3a;
+  --primary-soft: #e8f1e9;
+  --header-bg: #123d2b;
+  --header-glow: #2e7650;
 }
 
 /* light · kumkum saffron */

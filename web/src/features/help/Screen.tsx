@@ -1,14 +1,15 @@
 import { helpPointsLiveResource, type LiveHelpPoint } from '../../shared/data/helpPoints';
 import { helplinesResource, helpPointsResource } from '../../shared/data/resources';
 import { useResource } from '../../shared/data/useResource';
-import type { HelpPointKind } from '../../shared/data/fixtures';
+import { useSignal } from '@preact/signals';
+import type { HelplineKind, HelpPointKind } from '../../shared/data/fixtures';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { hrefFor } from '../../app/router';
 import { Bi } from '../../shared/ui/Bi';
 import { Icon } from '../../shared/ui/Icon';
-import { EmergencyCall, HelplineList } from './HelplineList';
-import { ScreenHeader } from '../../shared/ui/Layout';
+import { CallConfirm, HelplineList, LINE_LABELS } from './HelplineList';
+import { TopBar } from '../../shared/ui/Layout';
 import { CountUp } from '../../shared/ui/motion/CountUp';
 import { RevealList } from '../../shared/ui/motion/RevealList';
 import { ResourceView } from '../../shared/ui/ResourceView';
@@ -69,18 +70,115 @@ function LivePointCard({ point }: { readonly point: LiveHelpPoint }) {
   );
 }
 
+/** A number is dialled only after the confirmation that names it. */
+function SosPanel() {
+  const state = useResource(helplinesResource);
+  const lines = state.status === 'ready' ? state.data : [];
+  const calling = useSignal<{ kind: HelplineKind; number: string } | null>(null);
+  const find = (...kinds: readonly HelplineKind[]) =>
+    kinds
+      .map((kind) => lines.find((line) => line.kind === kind && line.number !== null))
+      .find((line) => line !== undefined);
+  const call = (kind: HelplineKind, number: string | null | undefined): void => {
+    if (typeof number === 'string') calling.value = { kind, number };
+  };
+  const emergency = find('emergency');
+  const medical = find('medical', 'ambulance');
+  const police = find('police');
+  const contacts = [find('localControl', 'control'), emergency].filter(
+    (line) => line !== undefined,
+  );
+  return (
+    <>
+      <button
+        type="button"
+        class="fg-sos"
+        aria-label={t('fg.sos.button')}
+        onClick={() => {
+          call('emergency', emergency?.number ?? '112');
+        }}
+      >
+        <img src="/design/sos-art.webp" width={390} height={186} alt="" aria-hidden="true" />
+      </button>
+      <p class="fg-sos__caption">{t('fg.sos.help')}</p>
+      <div class="fg-sos-tiles">
+        <button
+          type="button"
+          onClick={() => {
+            call(medical?.kind ?? 'emergency', medical?.number ?? '112');
+          }}
+        >
+          <Icon name="plus" size={32} />
+          {t('fg.sos.medical')}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            call(police?.kind ?? 'emergency', police?.number ?? '112');
+          }}
+        >
+          <Icon name="shield" size={32} />
+          {t('fg.sos.police')}
+        </button>
+        <a href={hrefFor('partners')}>
+          <Icon name="group" size={32} />
+          {t('fg.sos.volunteer')}
+        </a>
+      </div>
+      <a class="fg-card fg-line-card" href={hrefFor('group')}>
+        <span class="fg-chip-icon fg-chip-icon--round fg-chip-icon--green">
+          <Icon name="pin" size={22} />
+        </span>
+        <span class="fg-line-card__text">
+          <b>{t('fg.sos.shareTitle')}</b>
+          <small>{t('fg.sos.shareSub')}</small>
+        </span>
+        <Icon name="next" size={18} />
+      </a>
+      {contacts.length === 0 ? null : (
+        <div class="fg-contacts">
+          <h2 class="fg-contacts-title">{t('fg.sos.contacts')}</h2>
+          {contacts.map((line) => (
+            <button
+              key={line.id}
+              type="button"
+              class="fg-card fg-line-card"
+              onClick={() => {
+                call(line.kind, line.number);
+              }}
+            >
+              <span class="fg-chip-icon fg-chip-icon--round">
+                <Icon name="phone" size={20} />
+              </span>
+              <span class="fg-line-card__text">
+                <b>{t(LINE_LABELS[line.kind])}</b>
+                <small>{line.number}</small>
+              </span>
+              <Icon name="phone" size={20} />
+            </button>
+          ))}
+        </div>
+      )}
+      {calling.value === null ? null : (
+        <CallConfirm
+          kind={calling.value.kind}
+          number={calling.value.number}
+          onClose={() => {
+            calling.value = null;
+          }}
+        />
+      )}
+    </>
+  );
+}
+
 export default function HelpScreen() {
   const liveState = useResource(helpPointsLiveResource);
   const livePoints = liveState.status === 'ready' ? (liveState.data ?? []) : [];
   return (
     <>
-      <ScreenHeader titleKey="module.help.title" subtitleKey="module.help.subtitle" />
-      <section class="sos" aria-labelledby="sos-title">
-        <h2 id="sos-title" class="visually-hidden">
-          {t('module.help.title')}
-        </h2>
-        <EmergencyCall />
-      </section>
+      <TopBar title={t('fg.sos.title')} />
+      <SosPanel />
       <ul class="card-list card-list--flush help-rows">
         <li>
           <a class="card link-card" href={hrefFor('map')}>

@@ -58,7 +58,7 @@ export function PartnerPanel() {
         />
       </div>
       <div class="actions">
-        <a class="button" href={hrefFor('pass')}>
+        <a class="button" href={hrefFor('profile')}>
           <Bi k="account.signin" />
         </a>
       </div>

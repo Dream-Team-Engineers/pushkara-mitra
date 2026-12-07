@@ -6,9 +6,9 @@ import { hrefFor } from '../../app/router';
 import { user } from '../../shared/auth/google';
 import { formatNumber, t } from '../../shared/i18n/i18n';
 import { ChipGroup, type ChipOption } from '../../shared/ui/Chips';
-import { PrototypeBanner, ScreenHeader } from '../../shared/ui/Layout';
+import { PrototypeBanner } from '../../shared/ui/Layout';
+import { GroupDetail, GroupList } from './GroupDesign';
 import { FlipList } from '../../shared/ui/motion/FlipList';
-import { GroupHero, GroupStoryGrid } from './GroupHero';
 import { memberTone } from './members';
 
 /**
@@ -80,7 +80,8 @@ export default function GroupScreen() {
   return FLAGS.myGroup ? <LiveGroup /> : <PrototypeGroup />;
 }
 
-function PrototypeGroup() {
+/** `initiallyOpen` shows the group itself instead of the list. */
+export function PrototypeGroup({ initiallyOpen = false }: { readonly initiallyOpen?: boolean }) {
   const tab = useSignal<Tab>('create');
   const groupName = useSignal('');
   const code = useSignal('');
@@ -89,15 +90,13 @@ function PrototypeGroup() {
   const members = useSignal<readonly Member[]>(INITIAL_MEMBERS);
   // The person starts in the sample group (themselves plus two members), and can be in only one.
   const inGroup = useSignal(true);
+  const opened = useSignal(initiallyOpen);
   const newName = useSignal('');
   const addError = useSignal<'empty' | 'duplicate' | 'full' | null>(null);
   const nextId = useSignal(4);
 
-  return (
+  const body = (
     <>
-      <ScreenHeader titleKey="module.group.title" subtitleKey="module.group.subtitle" />
-      <PrototypeBanner />
-      <GroupHero compact memberCount={members.value.length} />
       <ChipGroup
         legend="group.tab.legend"
         options={TABS}
@@ -261,7 +260,7 @@ function PrototypeGroup() {
         </FlipList>
         {user.value === null ? (
           <p class="notice member-add">
-            {t('group.add.signin')} <a href={hrefFor('pass')}>{t('nav.me')}</a>
+            {t('group.add.signin')} <a href={hrefFor('profile')}>{t('fg.nav.profile')}</a>
           </p>
         ) : (
           <div class="field member-add">
@@ -354,8 +353,46 @@ function PrototypeGroup() {
           {t('group.leave')}
         </button>
       </div>
-      <GroupStoryGrid />
       <p class="note">{t('proto.notSent')}</p>
     </>
+  );
+
+  if (!opened.value) {
+    return (
+      <>
+        <GroupList
+          groups={
+            inGroup.value
+              ? [
+                  {
+                    name: t('fg.groups.sample'),
+                    members: members.value.length,
+                    status: t('fg.groups.active'),
+                  },
+                ]
+              : []
+          }
+          onOpen={() => {
+            opened.value = true;
+          }}
+        >
+          {body}
+        </GroupList>
+        <PrototypeBanner />
+      </>
+    );
+  }
+  return (
+    <GroupDetail
+      name={t('fg.groups.sample')}
+      members={members.value.length}
+      sharing={0}
+      onBack={() => {
+        opened.value = false;
+      }}
+    >
+      <PrototypeBanner />
+      {body}
+    </GroupDetail>
   );
 }

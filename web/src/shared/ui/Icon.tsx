@@ -45,9 +45,40 @@ export type IconName =
   | 'edit'
   | 'more'
   | 'whatsapp'
-  | 'next';
+  | 'next'
+  | 'pin'
+  | 'qr'
+  | 'bell'
+  | 'search'
+  | 'layers'
+  | 'plus'
+  | 'chat'
+  | 'calendar'
+  | 'dots'
+  | 'download'
+  | 'bookmark'
+  | 'question';
 
 const PATHS: Readonly<Record<IconName, readonly string[]>> = {
+  pin: [
+    'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z',
+    'M12 7.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5z',
+  ],
+  qr: ['M4 4h7v7H4z', 'M13 4h7v7h-7z', 'M4 13h7v7H4z', 'M14 14h3v3', 'M20 14v6', 'M14 20h3'],
+  bell: ['M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z', 'M10 21h4'],
+  search: ['M11 5a6 6 0 1 1 0 12 6 6 0 0 1 0-12z', 'M20 20l-4-4'],
+  layers: ['M12 3l9 5-9 5-9-5z', 'M3 13l9 5 9-5'],
+  plus: ['M12 5v14', 'M5 12h14'],
+  chat: ['M4 5h16v11H9l-5 4z'],
+  calendar: ['M4 5h16v16H4z', 'M4 10h16', 'M9 3v4', 'M15 3v4'],
+  dots: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+  download: ['M12 4v11', 'M7 11l5 5 5-5', 'M5 20h14'],
+  bookmark: ['M6 4h12v17l-6-4-6 4z'],
+  question: [
+    'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z',
+    'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7',
+    'M12 17v.5',
+  ],
   home: ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
   pass: ['M3 6h18v12H3z', 'M7 10h5', 'M7 14h3', 'M15 11h3', 'M15 15h3'],
   group: [

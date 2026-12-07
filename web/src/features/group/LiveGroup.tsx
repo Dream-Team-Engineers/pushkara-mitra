@@ -31,7 +31,8 @@ import {
 import { formatNumber, t } from '../../shared/i18n/i18n';
 import { stopDeviceLocation } from '../../shared/location/deviceLocation';
 import { Icon } from '../../shared/ui/Icon';
-import { ScreenHeader } from '../../shared/ui/Layout';
+import { TopBar } from '../../shared/ui/Layout';
+import { GroupDetail, GroupList } from './GroupDesign';
 import { FlipList } from '../../shared/ui/motion/FlipList';
 import { theme } from '../../shared/ui/theme';
 import type { LiveMapProps } from '../map/LiveMap';
@@ -98,6 +99,7 @@ export default function LiveGroup() {
   const confirmRemove = useSignal<string | null>(null);
   const confirmTransfer = useSignal<string | null>(null);
   const wasRemoved = useSignal(false);
+  const opened = useSignal(false);
   const liveMap = useSignal<ComponentType<LiveMapProps> | null>(null);
 
   const refresh = async (): Promise<Load> => {
@@ -179,7 +181,7 @@ export default function LiveGroup() {
     }
   };
 
-  const header = <ScreenHeader titleKey="module.group.title" subtitleKey="module.group.subtitle" />;
+  const header = <TopBar title={t('fg.groups.title')} />;
 
   if (current.status === 'loading') {
     return (
@@ -197,7 +199,7 @@ export default function LiveGroup() {
         <div class="group-compact">
           <section class="group-panel" aria-label={t('group.live.signin')}>
             <p class="note">{t('group.live.signin')}</p>
-            <a class="button" href={hrefFor('pass')}>
+            <a class="button" href={hrefFor('profile')}>
               <Icon name="person" size={18} />
               <span>{t('group.hero.signinCta')}</span>
             </a>
@@ -225,133 +227,132 @@ export default function LiveGroup() {
   if (current.status === 'none') {
     return (
       <>
-        {header}
-        <GroupHero compact />
-        <div class="group-compact">
-          {wasRemoved.value ? (
-            <p class="notice" role="status">
-              {t('group.live.removed')}
-            </p>
-          ) : null}
-          <p class="note">{t('group.none')}</p>
+        {wasRemoved.value ? (
+          <p class="notice" role="status">
+            {t('group.live.removed')}
+          </p>
+        ) : null}
+        <GroupList groups={[]} onOpen={() => undefined}>
+          <div class="group-compact">
+            <p class="note">{t('group.none')}</p>
 
-          <section class="group-panel" aria-labelledby="create-title">
-            <h2 id="create-title" class="group-panel__name">
-              {t('group.live.create')}
-            </h2>
-            <label class="group-field" for="group-name">
-              <span>{t('group.live.nameLabel')}</span>
-              <input
-                id="group-name"
-                type="text"
-                autocomplete="off"
-                maxLength={GROUP_NAME_MAX}
-                aria-describedby="group-name-hint"
-                aria-invalid={nameInvalid.value}
-                value={groupName.value}
-                onInput={(event) => {
-                  groupName.value = event.currentTarget.value;
-                  nameInvalid.value = cleanGroupName(groupName.value) === null;
-                  nameTaken.value = false;
-                }}
-              />
-            </label>
-            <p
-              id="group-name-hint"
-              class="group-panel__hint"
-              role={nameInvalid.value || nameTaken.value ? 'alert' : undefined}
-            >
-              {t(
-                nameTaken.value
-                  ? 'group.live.nameTaken'
-                  : nameInvalid.value
-                    ? 'group.live.badName'
-                    : 'group.live.nameHint',
-              )}
-            </p>
-            <button
-              type="button"
-              class="button button--compact"
-              disabled={busy.value || nameInvalid.value || cleanGroupName(groupName.value) === ''}
-              onClick={() =>
-                void run(async () => {
-                  const created = await createGroup(groupName.value);
-                  if (created === 'taken') {
-                    nameTaken.value = true;
-                    return true;
-                  }
-                  if (created === null) return false;
-                  groupName.value = '';
-                  await refresh();
-                  return true;
-                })
-              }
-            >
-              {t('group.live.create')}
-            </button>
-          </section>
-
-          <section class="group-panel" aria-labelledby="join-title">
-            <h2 id="join-title" class="group-panel__name">
-              {t('group.live.join')}
-            </h2>
-            <label class="group-field" for="group-code">
-              <span>{t('group.live.codeLabel')}</span>
-              <input
-                id="group-code"
-                type="text"
-                autocomplete="off"
-                autocapitalize="characters"
-                maxLength={12}
-                value={code.value}
-                onInput={(event) => {
-                  code.value = event.currentTarget.value;
-                  joinResult.value = null;
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              class="button button--secondary button--compact"
-              disabled={busy.value}
-              onClick={() =>
-                void run(async () => {
-                  const entered = code.value.toUpperCase().replaceAll(/[\s-]/g, '');
-                  const result = await joinGroup(entered);
-                  joinResult.value = result;
-                  if (result === 'joined') {
-                    await refresh();
-                    code.value = '';
-                  }
-                  return result !== 'error';
-                })
-              }
-            >
-              {t('group.live.join')}
-            </button>
-            {joinResult.value === 'invalid' ||
-            joinResult.value === 'already' ||
-            joinResult.value === 'full' ? (
-              <p class="group-panel__hint group-panel__hint--alert" role="alert">
+            <section class="group-panel" aria-labelledby="create-title">
+              <h2 id="create-title" class="group-panel__name">
+                {t('group.live.create')}
+              </h2>
+              <label class="group-field" for="group-name">
+                <span>{t('group.live.nameLabel')}</span>
+                <input
+                  id="group-name"
+                  type="text"
+                  autocomplete="off"
+                  maxLength={GROUP_NAME_MAX}
+                  aria-describedby="group-name-hint"
+                  aria-invalid={nameInvalid.value}
+                  value={groupName.value}
+                  onInput={(event) => {
+                    groupName.value = event.currentTarget.value;
+                    nameInvalid.value = cleanGroupName(groupName.value) === null;
+                    nameTaken.value = false;
+                  }}
+                />
+              </label>
+              <p
+                id="group-name-hint"
+                class="group-panel__hint"
+                role={nameInvalid.value || nameTaken.value ? 'alert' : undefined}
+              >
                 {t(
-                  joinResult.value === 'invalid'
-                    ? 'group.live.badCode'
-                    : joinResult.value === 'full'
-                      ? 'group.live.full'
-                      : 'group.already',
+                  nameTaken.value
+                    ? 'group.live.nameTaken'
+                    : nameInvalid.value
+                      ? 'group.live.badName'
+                      : 'group.live.nameHint',
                 )}
               </p>
-            ) : null}
-          </section>
+              <button
+                type="button"
+                class="button button--compact"
+                disabled={busy.value || nameInvalid.value || cleanGroupName(groupName.value) === ''}
+                onClick={() =>
+                  void run(async () => {
+                    const created = await createGroup(groupName.value);
+                    if (created === 'taken') {
+                      nameTaken.value = true;
+                      return true;
+                    }
+                    if (created === null) return false;
+                    groupName.value = '';
+                    await refresh();
+                    return true;
+                  })
+                }
+              >
+                {t('group.live.create')}
+              </button>
+            </section>
 
-          {actionFailed.value ? (
-            <p class="notice" role="alert">
-              {t('group.live.error')}
-            </p>
-          ) : null}
-          <p class="note">{t('group.live.privacy')}</p>
-        </div>
-        <GroupStoryGrid />
+            <section class="group-panel" aria-labelledby="join-title">
+              <h2 id="join-title" class="group-panel__name">
+                {t('group.live.join')}
+              </h2>
+              <label class="group-field" for="group-code">
+                <span>{t('group.live.codeLabel')}</span>
+                <input
+                  id="group-code"
+                  type="text"
+                  autocomplete="off"
+                  autocapitalize="characters"
+                  maxLength={12}
+                  value={code.value}
+                  onInput={(event) => {
+                    code.value = event.currentTarget.value;
+                    joinResult.value = null;
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                class="button button--secondary button--compact"
+                disabled={busy.value}
+                onClick={() =>
+                  void run(async () => {
+                    const entered = code.value.toUpperCase().replaceAll(/[\s-]/g, '');
+                    const result = await joinGroup(entered);
+                    joinResult.value = result;
+                    if (result === 'joined') {
+                      await refresh();
+                      code.value = '';
+                    }
+                    return result !== 'error';
+                  })
+                }
+              >
+                {t('group.live.join')}
+              </button>
+              {joinResult.value === 'invalid' ||
+              joinResult.value === 'already' ||
+              joinResult.value === 'full' ? (
+                <p class="group-panel__hint group-panel__hint--alert" role="alert">
+                  {t(
+                    joinResult.value === 'invalid'
+                      ? 'group.live.badCode'
+                      : joinResult.value === 'full'
+                        ? 'group.live.full'
+                        : 'group.already',
+                  )}
+                </p>
+              ) : null}
+            </section>
+
+            {actionFailed.value ? (
+              <p class="notice" role="alert">
+                {t('group.live.error')}
+              </p>
+            ) : null}
+            <p class="note">{t('group.live.privacy')}</p>
+          </div>
+        </GroupList>
       </>
     );
   }
@@ -366,15 +367,28 @@ export default function LiveGroup() {
   const shownCode = group.joinCode;
   const groupTitle = group.name ?? t('group.live.unnamed');
 
-  return (
-    <>
-      {header}
-      <GroupHero
-        compact
-        title={groupTitle}
-        memberCount={group.memberCount}
-        onlineCount={onlineCount}
+  const sharingCount = members.filter((member) => member.pos !== null).length;
+
+  if (!opened.value) {
+    return (
+      <GroupList
+        groups={[{ name: groupTitle, members: group.memberCount, status: t('fg.groups.active') }]}
+        onOpen={() => {
+          opened.value = true;
+        }}
       />
+    );
+  }
+
+  return (
+    <GroupDetail
+      name={groupTitle}
+      members={group.memberCount}
+      sharing={sharingCount}
+      onBack={() => {
+        opened.value = false;
+      }}
+    >
       <div class="group-compact">
         <section class="group-panel" aria-labelledby="group-title">
           <div class="group-panel__row">
@@ -748,6 +762,6 @@ export default function LiveGroup() {
           )}
         </div>
       </div>
-    </>
+    </GroupDetail>
   );
 }

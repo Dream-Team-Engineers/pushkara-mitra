@@ -12,6 +12,12 @@ export interface Notice {
 
 export const FONT_NOTICES: readonly Notice[] = [
   { name: 'Roboto', licence: 'SIL OFL 1.1', licenceTextPath: '/fonts/Roboto-OFL.txt' },
+  { name: 'Inter', licence: 'SIL OFL 1.1', licenceTextPath: '/fonts/Inter-OFL.txt' },
+  {
+    name: 'Playfair Display',
+    licence: 'SIL OFL 1.1',
+    licenceTextPath: '/fonts/PlayfairDisplay-OFL.txt',
+  },
   {
     name: 'Noto Sans Telugu',
     licence: 'SIL OFL 1.1',

@@ -1,12 +1,11 @@
 import { render } from 'preact-render-to-string';
 import { afterEach, describe, expect, it } from 'vitest';
+import AboutScreen from '../features/about/Screen';
 import HomeScreen, { QUICK_CARDS } from '../features/home/Screen';
 import SettingsScreen from '../features/settings/Screen';
 import ComingSoonScreen from '../features/status/ComingSoonScreen';
 import NotFoundScreen from '../features/status/NotFoundScreen';
 import { alertsResource } from '../shared/data/alerts';
-import { ADS, HEADLINES } from '../shared/data/fixtures-home';
-import { weatherResource } from '../shared/data/weather';
 import { LOCALES, setLocale, t } from '../shared/i18n/i18n';
 import { accessibilityIssues, countTag } from '../shared/testing/html';
 import { App } from './App';
@@ -20,79 +19,44 @@ afterEach(async () => {
 
 describe('Home screen', () => {
   it.each(LOCALES)(
-    'renders one h1, no accessibility issues and the app name in %s',
+    'renders one h1, no accessibility issues and the disclaimer in %s',
     async (code) => {
       await setLocale(code);
       const html = render(<HomeScreen />);
       expect(countTag(html, 'h1')).toBe(1);
       expect(accessibilityIssues(html)).toEqual([]);
-      expect(html).toContain(t('app.name'));
       expect(html).toContain(t('app.disclaimer'));
     },
   );
 
-  it('orders weather, news, adverts, logo, countdown and quick access as agreed', () => {
+  it('orders greeting, banner, countdown, tiles and updates as in the design', () => {
     const html = render(<HomeScreen />);
-    const positions = [
-      'class="weather"',
-      'marquee--news',
-      'marquee--ad',
-      'class="hero"',
-      'class="countdown"',
-      'class="quick-grid"',
-    ].map((marker) => html.indexOf(marker));
+    const positions = ['fg-home__head', 'fg-home__banner', 'fg-count', 'fg-tiles', 'fg-update'].map(
+      (marker) => html.indexOf(marker),
+    );
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  it('links to all nine agreed modules', () => {
+  it("links to the design's six tiles, including Emergency", () => {
     const html = render(<HomeScreen />);
-    expect(QUICK_CARDS).toHaveLength(9);
-    for (const card of QUICK_CARDS) expect(html).toContain(`href="${hrefFor(card.id)}"`);
-    expect(countTag(html, 'ul')).toBeGreaterThanOrEqual(3);
-  });
-
-  it('labels adverts as sponsored and keeps sample content visibly synthetic', () => {
-    const html = render(<HomeScreen />);
-    expect(html).toContain(t('home.sponsored'));
-    for (const item of [...HEADLINES, ...ADS]) {
-      expect(item.synthetic).toBe(true);
-      expect(item.status).toBe('unverified');
-      expect(item.text.startsWith('[Sample')).toBe(true);
+    for (const id of ['ghats', 'group', 'pass', 'travel', 'stay', 'help'] as const) {
+      expect(html).toContain(`href="${hrefFor(id)}"`);
     }
   });
 
-  it('hides the repeated marquee copy from assistive technology', () => {
-    const html = render(<HomeScreen />);
-    const hidden = html.match(/marquee__copy" aria-hidden="true"/g)?.length ?? 0;
-    expect(hidden).toBe(HEADLINES.length + ADS.length);
-  });
-
-  it('says the weather is unavailable instead of showing invented values', () => {
-    const html = render(<HomeScreen />);
-    expect(html).toContain(t('home.weather.unavailable'));
-    expect(html).not.toMatch(/\[TEMP\]|°C/);
+  it('keeps every other module reachable from About', () => {
+    const html = render(<AboutScreen />);
+    expect(QUICK_CARDS).toHaveLength(9);
+    for (const card of QUICK_CARDS) expect(html).toContain(`href="${hrefFor(card.id)}"`);
   });
 
   it('drops the "not confirmed" note once the owner confirmed the dates (OQ-004)', () => {
     expect(render(<HomeScreen />)).not.toContain(t('home.countdown.pending'));
   });
 
-  it('renders live weather and SACHET alerts accessibly when ready', async () => {
+  it('shows a SACHET alert accessibly when there is one', async () => {
     await setLocale('en');
-    weatherResource.state.value = {
-      status: 'ready',
-      data: {
-        updatedAt: '2026-11-30T10:00:00.000Z',
-        tempC: 33,
-        humidity: 64,
-        windKmh: 11,
-        condition: 'partly',
-        rainMm: 0.4,
-      },
-      fetchedAt: Date.now(),
-      refreshFailed: false,
-    };
     alertsResource.state.value = {
       status: 'ready',
       data: [
@@ -109,13 +73,9 @@ describe('Home screen', () => {
     };
     try {
       const html = render(<HomeScreen />);
-      expect(html).toContain('33°C');
-      expect(html).toContain('wglyph--partly');
       expect(html).toContain('Thunderstorm warning for East Godavari');
-      expect(html).toContain(t('home.weather.credit'));
       expect(accessibilityIssues(html)).toEqual([]);
     } finally {
-      weatherResource.state.value = { status: 'loading' };
       alertsResource.state.value = { status: 'loading' };
     }
   });
@@ -165,24 +125,20 @@ describe('Status screens', () => {
 });
 
 describe('App shell', () => {
-  it.each(LOCALES)(
-    'has a skip link, header, main, bottom bar and no issues in %s',
-    async (code) => {
-      await setLocale(code);
-      const html = render(<App />);
-      expect(html).toContain('class="skip-link"');
-      expect(countTag(html, 'header')).toBe(1);
-      expect(countTag(html, 'main')).toBe(1);
-      expect(html).toContain(`aria-label="${t('nav.main')}"`);
-      expect(html).toContain('aria-current="page"');
-      expect(accessibilityIssues(html)).toEqual([]);
-    },
-  );
+  it.each(LOCALES)('has a skip link, main, bottom bar and no issues in %s', async (code) => {
+    await setLocale(code);
+    const html = render(<App />);
+    expect(html).toContain('class="skip-link"');
+    expect(countTag(html, 'main')).toBe(1);
+    expect(html).toContain(`aria-label="${t('nav.main')}"`);
+    expect(html).toContain('aria-current="page"');
+    expect(accessibilityIssues(html)).toEqual([]);
+  });
 
-  it('keeps SOS reachable from the bottom bar on every screen', () => {
+  it('keeps Emergency reachable from Home and the Pilgrim Pass from the bottom bar', () => {
     const html = render(<App />);
     expect(html).toContain(`href="${hrefFor('help')}"`);
-    expect(html).toContain('is-danger');
+    expect(html).toContain('bottom-bar__fab');
   });
 });
 

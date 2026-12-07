@@ -2,6 +2,7 @@ import { render } from 'preact-render-to-string';
 import { afterEach, describe, expect, it } from 'vitest';
 import GroupScreen, {
   addMember,
+  PrototypeGroup,
   approveMember,
   removeMember,
   SAMPLE_MEMBERS,
@@ -10,6 +11,7 @@ import HelpScreen from '../features/help/Screen';
 import MapScreen, { MapUnavailable } from '../features/map/Screen';
 import PartnersScreen, { PartnerPanel, VolunteerPanel } from '../features/partners/Screen';
 import PassScreen from '../features/pass/Screen';
+import Account from '../features/profile/Account';
 import ComingSoonScreen from '../features/status/ComingSoonScreen';
 import { FLAGS, isEnabled, type FlagName } from '../shared/flags/flags';
 import { HELPLINES, type HelplineFixture } from '../shared/data/fixtures';
@@ -83,7 +85,7 @@ describe('Me tab', () => {
   });
 
   it('offers Google sign-in only, with no phone, OTP or pass creation, and it is off', () => {
-    const html = render(<PassScreen />);
+    const html = render(<Account />);
     expect(html).toContain(t('account.intro'));
     expect(html).toContain(t('account.age.adult'));
     expect(html).toContain(t('account.adultsOnly'));
@@ -100,7 +102,7 @@ describe('Me tab', () => {
 
 describe('My Group', () => {
   it('keeps location sharing off and disabled, with a reason', () => {
-    const html = render(<GroupScreen />);
+    const html = render(<PrototypeGroup initiallyOpen />);
     expect(html).toMatch(
       /role="switch"[^>]*aria-checked="false"|aria-checked="false"[^>]*role="switch"/,
     );
@@ -170,7 +172,7 @@ describe('Emergency / Help', () => {
     expect(html).not.toContain(t('app.prototypeBanner'));
     expect(FLAGS.sosDispatch).toBe(false);
     expect(html).not.toContain('sos__button');
-    expect(html).toContain('sos__call');
+    expect(html).toContain('fg-sos');
     expect(html).toContain(t('module.help.noDispatch'));
   });
 

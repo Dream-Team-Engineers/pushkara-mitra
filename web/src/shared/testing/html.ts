@@ -32,7 +32,9 @@ export function accessibilityIssues(html: string): string[] {
   }
 
   for (const match of html.matchAll(/<img\b([^>]*)>/g)) {
-    if (!/\balt="/.test(match[1] ?? '')) issues.push(`image without alt: ${match[0].slice(0, 80)}`);
+    // preact-render-to-string writes an empty alt (a decorative picture) as a bare `alt`.
+    if (!/\salt(?=[=\s/]|$)/.test(match[1] ?? ''))
+      issues.push(`image without alt: ${match[0].slice(0, 80)}`);
   }
   for (const match of html.matchAll(/<svg\b([^>]*)>/g)) {
     const attributes = match[1] ?? '';

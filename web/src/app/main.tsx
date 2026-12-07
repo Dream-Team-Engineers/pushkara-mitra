@@ -9,6 +9,7 @@ import { browserStore, readPreferences } from '../shared/prefs/preferences';
 import '../shared/ui/tokens.css';
 import '../shared/ui/fonts.css';
 import '../shared/ui/styles.css';
+import '../shared/ui/design.css';
 import { Splash } from '../shared/ui/Splash';
 import { initTheme } from '../shared/ui/theme';
 import { fitMobileViewport } from '../shared/ui/viewport';
@@ -30,6 +31,10 @@ async function boot(): Promise<void> {
   } else {
     // Telugu is bundled and shows at once; English loads in the background and then appears beside it.
     setLocale(DEFAULT_LOCALE).catch(() => undefined);
+  }
+  // First launch (no language chosen yet): the language screen, then the introduction.
+  if (locale === null && window.location.hash === '' && window.location.pathname === '/') {
+    window.location.replace('#/language');
   }
   startRouter();
   void restoreSession();

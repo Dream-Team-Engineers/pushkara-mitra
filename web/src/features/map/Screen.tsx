@@ -9,7 +9,7 @@ import {
   type Place,
   type PlaceCategory,
 } from '../../shared/data/places';
-import { osmPointUrl, osmSearchUrl } from '../../shared/data/sourceLinks';
+import { osmPointUrl, osmDirectionsUrl, osmSearchUrl } from '../../shared/data/sourceLinks';
 import { user } from '../../shared/auth/google';
 import {
   connectLive,
@@ -41,7 +41,7 @@ import {
 import { Bi } from '../../shared/ui/Bi';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
-import { ScreenHeader } from '../../shared/ui/Layout';
+import { TopBar } from '../../shared/ui/Layout';
 import { Spinner } from '../../shared/ui/Status';
 import { theme } from '../../shared/ui/theme';
 import type { LiveMapProps } from './LiveMap';
@@ -471,7 +471,7 @@ function GroupOnMap({
       </h2>
       {state === 'signin' ? (
         <p class="note">
-          {t('map.group.signin')} <a href={hrefFor('pass')}>{t('nav.me')}</a>
+          {t('map.group.signin')} <a href={hrefFor('profile')}>{t('fg.nav.profile')}</a>
         </p>
       ) : state === 'none' ? (
         <p class="note">
@@ -509,6 +509,8 @@ function GroupOnMap({
 }
 
 export default function MapScreen() {
+  const chips = useSignal(false);
+  const cardClosed = useSignal(false);
   const group = useMapGroup();
   const people = mapPeople(group.members);
   const live = useSignal<ComponentType<LiveMapProps> | null>(null);
@@ -557,9 +559,35 @@ export default function MapScreen() {
 
   const visibleOnMap = visible.filter(onMap);
 
+  // The design keeps one ghat card over the map: the place asked for, else the main Pushkar Ghat.
+  const ghats = places.value.filter((place) => place.category === 'ghat' && onMap(place));
+  const mainGhat = ghats.find((place) => place.name.startsWith('Pushkar')) ?? ghats[0];
+  const card =
+    focused ??
+    (mainGhat === undefined || selectedId.value !== null || cardClosed.value
+      ? null
+      : {
+          name: placeName(mainGhat),
+          subtitle: mainGhat.area ?? t(CATEGORY_KEY[mainGhat.category]),
+          lat: mainGhat.lat,
+          lng: mainGhat.lng,
+        });
+
   return (
     <>
-      <ScreenHeader titleKey="module.map.title" subtitleKey="module.map.subtitle" />
+      <TopBar title={t('fg.map.title')}>
+        <button
+          type="button"
+          class="fg-icon-button"
+          aria-label={t('fg.map.layers')}
+          aria-pressed={chips.value}
+          onClick={() => {
+            chips.value = !chips.value;
+          }}
+        >
+          <Icon name="layers" size={22} />
+        </button>
+      </TopBar>
       {LiveMap === null ? (
         <div class={phase.value === 'pending' ? 'map-pending' : undefined}>
           {phase.value === 'pending' ? (
@@ -593,7 +621,7 @@ export default function MapScreen() {
               people={people}
               focus={focused}
             />
-            {places.value.length > 0 ? (
+            {chips.value && places.value.length > 0 ? (
               <CategoryChips
                 filter={filter.value}
                 places={places.value}
@@ -605,22 +633,35 @@ export default function MapScreen() {
             ) : null}
             {FLAGS.geolocation ? <LocateFab /> : null}
           </div>
-          {focused === null ? null : (
-            <section class="card map-sheet" aria-label={focused.name}>
-              <div class="weather__top">
-                <h2 class="card__title">{focused.name}</h2>
+          {card === null ? null : (
+            <section class="fg-card fg-place" aria-label={card.name}>
+              <div class="fg-place__row">
+                <img src="/design/map-card.webp" width={92} height={76} alt="" aria-hidden="true" />
+                <div class="fg-line-card__text">
+                  <h2>{card.name}</h2>
+                  <p>{card.subtitle}</p>
+                </div>
                 <button
                   type="button"
-                  class="icon-button"
+                  class="fg-icon-button"
                   aria-label={t('more.close')}
                   onClick={() => {
                     mapFocus.value = null;
+                    cardClosed.value = true;
                   }}
                 >
                   <Icon name="close" size={16} />
                 </button>
               </div>
-              <p class="card__meta">{focused.subtitle}</p>
+              <a
+                class="fg-button"
+                href={osmDirectionsUrl(card.lat, card.lng)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('fg.map.directions')} ↗
+                <span class="visually-hidden">{t('links.opensNewTab')}</span>
+              </a>
             </section>
           )}
           {places.value.length > 0 ? (
@@ -672,7 +713,7 @@ export default function MapScreen() {
             </h2>
             <ul class="card-list card-list--flush">
               <li class="card">
-                <p class="card__title">{t('nav.me')}</p>
+                <p class="card__title">{t('fg.nav.profile')}</p>
                 <p class="card__meta">{t('map.member.off')}</p>
               </li>
               <li class="card">

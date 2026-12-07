@@ -29,6 +29,11 @@ const LINES: Readonly<Record<HelplineKind, { label: MessageKey; urgent: boolean 
   localControl: { label: 'help.line.localControl', urgent: false },
 };
 
+/** Label of each line, for the quick contacts on the Emergency screen. */
+export const LINE_LABELS = Object.fromEntries(
+  Object.entries(LINES).map(([kind, line]) => [kind, line.label]),
+) as Readonly<Record<HelplineKind, MessageKey>>;
+
 /** Digits and a leading + only, so the dial link cannot carry anything else. */
 export function dialTarget(number: string): string {
   return number.replace(/[^0-9+]/g, '');

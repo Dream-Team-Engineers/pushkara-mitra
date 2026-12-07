@@ -5,6 +5,7 @@ import { Bi } from '../../shared/ui/Bi';
 import { Icon } from '../../shared/ui/Icon';
 import { ScreenHeader } from '../../shared/ui/Layout';
 import { ContactUs } from '../contact/ContactUs';
+import { QUICK_CARDS } from '../home/Screen';
 
 /** About us and contact us in one place (owner request 2026-11-29; Contact moved here from Me). */
 export default function AboutScreen() {
@@ -53,6 +54,26 @@ export default function AboutScreen() {
               </span>
             </a>
           </li>
+        </ul>
+      </section>
+      <section class="b-card" aria-labelledby="about-more-title">
+        <h2 id="about-more-title" class="b-card__title">
+          {t('fg.about.more')}
+        </h2>
+        <ul class="b-menu">
+          {QUICK_CARDS.map((card) => (
+            <li key={card.id}>
+              <a class="b-row" href={hrefFor(card.id)}>
+                <span class="b-tile">
+                  <Icon name={card.icon} size={20} />
+                </span>
+                <span class="b-row__label">{t(card.title)}</span>
+                <span class="b-row__go">
+                  <Icon name="next" size={18} />
+                </span>
+              </a>
+            </li>
+          ))}
         </ul>
       </section>
       <ContactUs />

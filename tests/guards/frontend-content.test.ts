@@ -63,6 +63,7 @@ describe('frontend content guard', () => {
       'https://en.wikipedia.org/wiki/Godavari_Pushkaram',
       'https://www.openstreetmap.org/search?query=',
       'https://www.openstreetmap.org/?mlat=',
+      'https://www.openstreetmap.org/directions?to=',
     ],
     'shared/ui/YouTubeEmbed.tsx': ['https://www.youtube-nocookie.com/embed/'],
   };

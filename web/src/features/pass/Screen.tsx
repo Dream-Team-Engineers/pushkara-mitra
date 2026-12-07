@@ -1,195 +1,73 @@
 import { useSignal } from '@preact/signals';
-import { useEffect, useRef } from 'preact/hooks';
-import { BUILD_ID } from '../../shared/build';
-import {
-  remembered,
-  renderGoogleButton,
-  signInError,
-  signOut,
-  user,
-} from '../../shared/auth/google';
-import { hrefFor } from '../../app/router';
-import { isEnabled } from '../../shared/flags/flags';
+import { user } from '../../shared/auth/google';
 import { t } from '../../shared/i18n/i18n';
-import { Bi } from '../../shared/ui/Bi';
 import { Icon, type IconName } from '../../shared/ui/Icon';
-import { PrototypeBanner, ScreenHeader } from '../../shared/ui/Layout';
+import { PrototypeBanner, TopBar } from '../../shared/ui/Layout';
+
+const CARD = '/design/pass-card.webp';
 
 /**
- * Me tab: the one place to sign in, with the Google account on the phone (the one used for the Play
- * Store), so there is no password and no OTP. Sign-in exists only where the build has a Google client ID
- * (staging first, flag `googleSignIn`); elsewhere the screen says it is not switched on (ADR 0008, OQ-030).
- * Adults only: the Google button appears after the age and consent boxes, and the server records the consent. The signed-in person lives in memory only.
+ * Pilgrim Pass, as drawn in the design. Flag `pilgrimPass` is off: no pass is issued, nothing is
+ * checked at a ghat, and the picture is a sample. The screen says so under the buttons.
  */
-/** One menu row (Design B): icon tile, label with an optional second line, chevron. */
-function MenuRow({
-  href,
-  icon,
-  label,
-  meta,
-  tone,
-}: {
-  readonly href: string;
-  readonly icon: IconName;
-  readonly label: string;
-  readonly meta?: string;
-  readonly tone?: 'saffron' | 'danger';
-}) {
-  return (
-    <li>
-      <a class={tone === 'danger' ? 'b-row b-row--danger' : 'b-row'} href={href}>
-        <span class={tone === undefined ? 'b-tile' : `b-tile b-tile--${tone}`}>
-          <Icon name={icon} size={20} />
-        </span>
-        <span class="b-row__label">
-          {label}
-          {meta === undefined ? null : <span class="b-row__meta">{meta}</span>}
-        </span>
-        <span class="b-row__go">
-          <Icon name="next" size={18} />
-        </span>
-      </a>
-    </li>
-  );
-}
-
-/** Partners / Volunteers (when on), privacy, and, once signed in, deleting the account. */
-function MeMenu({ signedIn }: { readonly signedIn: boolean }) {
-  return (
-    <ul class="b-menu b-card" aria-label={t('nav.me')}>
-      <MenuRow href={hrefFor('privacy')} icon="shield" label={t('account.privacyLink')} />
-      {signedIn ? (
-        <MenuRow
-          href={hrefFor('deleteAccount')}
-          icon="trash"
-          label={t('account.deleteLink')}
-          tone="danger"
-        />
-      ) : null}
-    </ul>
-  );
-}
-
-/** The signed-in person on a header-coloured card (Design B), with Sign out. */
-function SignedIn() {
-  const person = user.value;
-  if (person === null) return null;
-  return (
-    <section class="b-profile" aria-labelledby="account-name">
-      <span class="b-profile__avatar" aria-hidden="true">
-        {person.name === '' ? (
-          <Icon name="person" size={22} />
-        ) : (
-          person.name.slice(0, 1).toUpperCase()
-        )}
-      </span>
-      <div class="b-profile__text">
-        <h2 id="account-name" class="b-profile__name">
-          {person.name === '' ? t('account.signedIn') : person.name}
-        </h2>
-        <p class="b-profile__meta">
-          {person.email === ''
-            ? t(remembered.value ? 'me.profile.remembered' : 'me.profile.session')
-            : person.email}
-        </p>
-      </div>
-      <button
-        type="button"
-        class="b-profile__action"
-        onClick={() => {
-          void signOut();
-        }}
-      >
-        {t('account.signout')}
-      </button>
-    </section>
-  );
-}
-
-export default function MeScreen() {
-  const adult = useSignal(false);
-  const consent = useSignal(false);
-  const loadFailed = useSignal(false);
-  const slot = useRef<HTMLDivElement>(null);
-  const live = isEnabled('googleSignIn');
-  const ready = adult.value && consent.value;
-  const signedIn = user.value !== null;
-
-  useEffect(() => {
-    if (!live || !ready || signedIn || slot.current === null) return;
-    loadFailed.value = false;
-    renderGoogleButton(slot.current).catch(() => {
-      loadFailed.value = true;
-    });
-  }, [live, ready, signedIn, loadFailed]);
-
-  if (signedIn) {
-    return (
-      <>
-        <ScreenHeader titleKey="nav.me" />
-        <SignedIn />
-        <p class="note">
-          {remembered.value ? t('account.rememberedNote') : t('account.memoryOnly')}
-        </p>
-        <MeMenu signedIn />
-        <p class="build-id">Build {BUILD_ID}</p>
-      </>
-    );
-  }
-
+export default function PassScreen() {
+  const failed = useSignal(false);
+  const name = user.value?.name ?? '';
+  const rows: readonly { icon: IconName; text: string }[] = [
+    { icon: 'person', text: name === '' ? t('fg.pass.pilgrim') : name },
+    { icon: 'group', text: t('fg.pass.adults') },
+    { icon: 'calendar', text: t('fg.pass.dates') },
+    { icon: 'pin', text: t('fg.pass.ghats') },
+  ];
+  const download = (): void => {
+    const link = document.createElement('a');
+    link.href = CARD;
+    link.download = 'pushkara-mitra-sample-pass.webp';
+    link.click();
+  };
+  const share = (): void => {
+    failed.value = false;
+    const data = { title: t('app.name'), url: window.location.origin };
+    if (typeof navigator.share !== 'function') {
+      failed.value = true;
+      return;
+    }
+    navigator.share(data).catch(() => undefined);
+  };
   return (
     <>
-      <ScreenHeader titleKey="nav.me" />
-      {live ? null : <PrototypeBanner />}
-      <p class="note">{t('account.intro')}</p>
-      <div class="field field--check">
-        <input
-          id="me-adult"
-          type="checkbox"
-          checked={adult.value}
-          onChange={(event) => {
-            adult.value = event.currentTarget.checked;
-          }}
-        />
-        <label for="me-adult">{t('account.age.adult')}</label>
+      <TopBar title={t('fg.pass.title')} />
+      <img class="fg-pass__card" src={CARD} width={326} height={389} alt={t('fg.pass.cardAlt')} />
+      <ul class="fg-rows">
+        {rows.map((row) => (
+          <li key={row.icon}>
+            <Icon name={row.icon} size={24} />
+            <span>{row.text}</span>
+          </li>
+        ))}
+      </ul>
+      <div class="fg-pass__actions">
+        <button type="button" class="fg-pass__download" onClick={download}>
+          <Icon name="download" size={22} />
+          {t('fg.pass.download')}
+        </button>
+        <button type="button" class="fg-pass__share" onClick={share}>
+          <Icon name="share" size={22} />
+          {t('fg.pass.share')}
+        </button>
       </div>
-      <p class="note">{t('account.adultsOnly')}</p>
-      <div class="field field--check">
-        <input
-          id="me-consent"
-          type="checkbox"
-          checked={consent.value}
-          onChange={(event) => {
-            consent.value = event.currentTarget.checked;
-          }}
-        />
-        <label for="me-consent">{t('account.consent')}</label>
-      </div>
-      <p class="note">{t('proto.consentPending')}</p>
-      <div class="actions">
-        {live && ready ? (
-          <div class="google-slot" ref={slot} />
-        ) : (
-          <button type="button" class="button google-placeholder" disabled>
-            <Icon name="lock" size={16} />
-            <Bi k="account.signin" />
-          </button>
-        )}
-      </div>
-      {live && !ready ? <p class="note">{t('account.ready')}</p> : null}
-      {live ? null : <p class="note">{t('account.pending')}</p>}
-      {signInError.value ? (
-        <p class="field__error" role="alert">
-          {t('account.error')}
-        </p>
-      ) : null}
-      {loadFailed.value ? (
-        <p class="field__error" role="alert">
-          {t('account.loadFailed')}
-        </p>
-      ) : null}
-      <MeMenu signedIn={false} />
-      <p class="build-id">Build {BUILD_ID}</p>
+      <p class="fg-pass__note" role="note">
+        {failed.value ? t('fg.soon') : t('fg.pass.sample')}
+      </p>
+      <img
+        class="fg-foot-art"
+        src="/design/pass-foot.webp"
+        width={390}
+        height={108}
+        alt=""
+        aria-hidden="true"
+      />
+      <PrototypeBanner />
     </>
   );
 }

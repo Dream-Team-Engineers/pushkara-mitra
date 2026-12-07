@@ -40,7 +40,10 @@ describe('route table', () => {
         id !== 'advertise' &&
         id !== 'about' &&
         id !== 'credits' &&
-        id !== 'alerts',
+        id !== 'alerts' &&
+        id !== 'language' &&
+        id !== 'onboarding' &&
+        id !== 'profile',
     );
     expect(modules).toHaveLength(10);
   });
