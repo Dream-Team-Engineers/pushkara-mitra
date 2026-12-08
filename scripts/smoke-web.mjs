@@ -13,7 +13,6 @@ import { setTimeout as sleep } from 'node:timers/promises';
 const DIST = process.argv[2] ?? 'dist/web';
 const ROUTES = [
   '/',
-  '/pass',
   '/group',
   '/map',
   '/ghats',

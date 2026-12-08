@@ -29,7 +29,7 @@ describe('route table', () => {
     expect(new Set(ROUTES.map((route) => route.path)).size).toBe(ROUTES.length);
   });
 
-  it('covers Home plus the ten agreed modules', () => {
+  it('covers Home plus the nine agreed modules', () => {
     const modules = ROUTE_IDS.filter(
       (id) =>
         id !== 'home' &&
@@ -41,16 +41,17 @@ describe('route table', () => {
         id !== 'about' &&
         id !== 'credits' &&
         id !== 'alerts' &&
+        id !== 'weather' &&
         id !== 'language' &&
         id !== 'onboarding' &&
         id !== 'profile',
     );
-    expect(modules).toHaveLength(10);
+    expect(modules).toHaveLength(9);
   });
 
   it('builds hash links and titles', () => {
     expect(hrefFor('home')).toBe('#/');
-    expect(hrefFor('pass')).toBe('#/pass');
+    expect(hrefFor('alerts')).toBe('#/alerts');
     expect(titleKeyFor('notFound')).toBe('status.notFound.title');
     expect(titleKeyFor('ghats')).toBe('module.ghats.title');
   });

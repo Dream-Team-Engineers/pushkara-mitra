@@ -4,7 +4,6 @@ import type { MessageKey } from '../shared/i18n/i18n';
 /** Hash routes until a Worker app-shell fallback exists and is tested (ADR 0011, Hosting). */
 export const ROUTE_IDS = [
   'home',
-  'pass',
   'group',
   'map',
   'ghats',
@@ -13,6 +12,7 @@ export const ROUTE_IDS = [
   'help',
   'updates',
   'conditions',
+  'weather',
   'partners',
   'partner',
   'advertise',
@@ -37,7 +37,6 @@ export interface RouteInfo {
 
 export const ROUTES: readonly RouteInfo[] = [
   { id: 'home', path: '/', titleKey: 'app.name' },
-  { id: 'pass', path: '/pass', titleKey: 'fg.pass.title' },
   { id: 'group', path: '/group', titleKey: 'module.group.title' },
   { id: 'map', path: '/map', titleKey: 'module.map.title' },
   { id: 'ghats', path: '/ghats', titleKey: 'module.ghats.title' },
@@ -46,6 +45,7 @@ export const ROUTES: readonly RouteInfo[] = [
   { id: 'help', path: '/help', titleKey: 'module.help.title' },
   { id: 'updates', path: '/updates', titleKey: 'module.updates.title' },
   { id: 'conditions', path: '/conditions', titleKey: 'module.conditions.title' },
+  { id: 'weather', path: '/weather', titleKey: 'weather.page.title' },
   { id: 'partners', path: '/partners', titleKey: 'module.partners.title' },
   { id: 'partner', path: '/partner', titleKey: 'module.partner.title' },
   { id: 'advertise', path: '/advertise', titleKey: 'module.advertise.title' },

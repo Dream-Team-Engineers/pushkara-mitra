@@ -44,7 +44,37 @@ export interface Weather {
   readonly condition: WeatherCondition | null;
   /** Rain expected in the next hour, in millimetres (one decimal), or null. */
   readonly rainMm: number | null;
+  /** Sea-level pressure in hPa, when the source gives it. */
+  readonly pressureHpa?: number;
+  /** Direction the wind blows from, in degrees (0 to 359), when the source gives it. */
+  readonly windFromDeg?: number;
+  /** Today's highest and lowest forecast temperature (India time), from the hours still ahead. */
+  readonly highC?: number;
+  readonly lowC?: number;
+  /** The next hours, one entry per forecast hour. */
+  readonly hourly?: readonly HourlyForecast[];
+  /** Up to seven India-time days, today first. */
+  readonly daily?: readonly DailyForecast[];
 }
+
+export interface HourlyForecast {
+  /** ISO 8601 UTC time of the hour. */
+  readonly time: string;
+  readonly tempC: number;
+  readonly condition: WeatherCondition | null;
+}
+
+export interface DailyForecast {
+  /** India-time calendar day, YYYY-MM-DD. */
+  readonly date: string;
+  readonly highC: number;
+  readonly lowC: number;
+  readonly condition: WeatherCondition | null;
+}
+
+const HOURLY_COUNT = 24;
+const DAILY_COUNT = 7;
+const IST_OFFSET_MS = 330 * 60 * 1000;
 
 export interface WeatherEnv {
   readonly FLAG_WEATHER?: string | undefined;
@@ -96,6 +126,10 @@ export function parseForecast(body: unknown): Weather | null {
     isRecord(next) && isRecord(next['summary']) ? next['summary']['symbol_code'] : null;
   const nextDetails = isRecord(next) && isRecord(next['details']) ? next['details'] : null;
   const rain = nextDetails === null ? null : nextDetails['precipitation_amount'];
+  const pressure = details['air_pressure_at_sea_level'];
+  const windFrom = details['wind_from_direction'];
+  const { hourly, daily } = outlook(series);
+  const today = daily[0];
   return {
     kind: 'weather',
     updatedAt: new Date(time).toISOString(),
@@ -105,7 +139,71 @@ export function parseForecast(body: unknown): Weather | null {
     windKmh: Math.round(wind * 3.6),
     condition: conditionFor(summary),
     rainMm: finite(rain) && rain >= 0 && rain < 500 ? Math.round(rain * 10) / 10 : null,
+    ...(finite(pressure) && pressure >= 800 && pressure <= 1100
+      ? { pressureHpa: Math.round(pressure) }
+      : {}),
+    ...(finite(windFrom) && windFrom >= 0 && windFrom <= 360
+      ? { windFromDeg: Math.round(windFrom) % 360 }
+      : {}),
+    ...(today === undefined ? {} : { highC: today.highC, lowC: today.lowC }),
+    ...(hourly.length === 0 ? {} : { hourly }),
+    ...(daily.length === 0 ? {} : { daily }),
   };
+}
+
+/** The symbol of an hour's own summary, else of the longer one that covers it. */
+function symbolOf(data: Record<string, unknown>): unknown {
+  for (const key of ['next_1_hours', 'next_6_hours', 'next_12_hours']) {
+    const block = data[key];
+    if (isRecord(block) && isRecord(block['summary'])) return block['summary']['symbol_code'];
+  }
+  return null;
+}
+
+/** The next hours and the next seven India-time days, from the valid entries of the series. */
+function outlook(series: unknown): {
+  hourly: HourlyForecast[];
+  daily: DailyForecast[];
+} {
+  const hourly: HourlyForecast[] = [];
+  const days = new Map<
+    string,
+    { high: number; low: number; noon: number; condition: WeatherCondition | null }
+  >();
+  for (const entry of Array.isArray(series) ? (series as unknown[]) : []) {
+    if (!isRecord(entry) || typeof entry['time'] !== 'string') continue;
+    const at = Date.parse(entry['time']);
+    const data = entry['data'];
+    if (Number.isNaN(at) || !isRecord(data) || !isRecord(data['instant'])) continue;
+    const details = data['instant']['details'];
+    const temp = isRecord(details) ? details['air_temperature'] : null;
+    if (!finite(temp) || temp < -50 || temp > 60) continue;
+    const condition = conditionFor(symbolOf(data));
+    if (hourly.length < HOURLY_COUNT) {
+      hourly.push({ time: new Date(at).toISOString(), tempC: Math.round(temp), condition });
+    }
+    const local = new Date(at + IST_OFFSET_MS);
+    const date = local.toISOString().slice(0, 10);
+    const distance = Math.abs(local.getUTCHours() + local.getUTCMinutes() / 60 - 12);
+    const day = days.get(date);
+    if (day === undefined) {
+      days.set(date, { high: temp, low: temp, noon: distance, condition });
+    } else {
+      day.high = Math.max(day.high, temp);
+      day.low = Math.min(day.low, temp);
+      if (distance < day.noon && condition !== null) {
+        day.noon = distance;
+        day.condition = condition;
+      }
+    }
+  }
+  const daily = [...days.entries()].slice(0, DAILY_COUNT).map(([date, day]) => ({
+    date,
+    highC: Math.round(day.high),
+    lowC: Math.round(day.low),
+    condition: day.condition,
+  }));
+  return { hourly, daily };
 }
 
 /** An identifying agent: printable ASCII, a domain name in it, and not a generic placeholder. */

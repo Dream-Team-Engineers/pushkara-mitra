@@ -1,10 +1,12 @@
 import { t, type MessageKey } from '../i18n/i18n';
 import { Bi } from './Bi';
+import { Icon, type IconName } from './Icon';
 import { animateEl } from './motion/motion';
 
 export interface ChipOption<V extends string> {
   readonly value: V;
   readonly label: MessageKey;
+  readonly icon?: IconName;
 }
 
 /** Single-choice filter or tab group built from toggle buttons (aria-pressed). */
@@ -37,6 +39,7 @@ export function ChipGroup<V extends string>({
             onSelect(option.value);
           }}
         >
+          {option.icon === undefined ? null : <Icon name={option.icon} size={20} />}
           <Bi k={option.label} />
         </button>
       ))}

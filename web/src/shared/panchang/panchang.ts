@@ -311,6 +311,13 @@ function at<T>(items: readonly T[], index: number, fallback: T): T {
 const DEFAULT_TRI: Tri = ['', '', ''];
 
 /** Computes the full Panchangam for the IST calendar date of `nowMs`. */
+/** "17:29" as "5:29 PM". The space does not break, so a time never splits from its AM or PM. */
+export function to12Hour(hhmm: string): string {
+  const [hours = 0, minutes = 0] = hhmm.split(':').map(Number);
+  const hour = hours % 12 === 0 ? 12 : hours % 12;
+  return `${String(hour)}:${String(minutes).padStart(2, '0')}\u00a0${hours < 12 ? 'AM' : 'PM'}`;
+}
+
 export function computePanchang(nowMs: number, lang: Locale): PanchangDay {
   const ist = new Date(nowMs + IST_OFFSET_MIN * 60_000);
   const year = ist.getUTCFullYear();

@@ -188,6 +188,10 @@ export interface UpdateFixture extends PublicMeta {
   readonly kind: UpdateKind;
   readonly title: string;
   readonly detail: string;
+  /** Where it happens, drawn on the Culture / News cards when the source gives one. */
+  readonly place?: string;
+  /** When it happens, as the source words it. */
+  readonly when?: string;
 }
 
 export const UPDATES: readonly UpdateFixture[] = [
@@ -211,6 +215,8 @@ export const UPDATES: readonly UpdateFixture[] = [
     kind: 'event',
     title: '[Sample event: evening harathi]',
     detail: '[ghat · organiser]',
+    place: '[Ghat]',
+    when: '[Date · time]',
   },
   {
     ...SYNTHETIC,
@@ -218,6 +224,8 @@ export const UPDATES: readonly UpdateFixture[] = [
     kind: 'event',
     title: '[Sample event: cultural programme]',
     detail: '[venue · organiser]',
+    place: '[Venue]',
+    when: '[Date · time]',
   },
   {
     ...SYNTHETIC,
@@ -225,6 +233,8 @@ export const UPDATES: readonly UpdateFixture[] = [
     kind: 'ritual',
     title: '[Sample ritual: holy dip window]',
     detail: '[ghat · temple or official source]',
+    place: '[Ghat]',
+    when: '[Date · time]',
   },
 ];
 

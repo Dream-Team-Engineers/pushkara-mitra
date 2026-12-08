@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { computePanchang, sunTimesIst } from './panchang';
+import { computePanchang, sunTimesIst, to12Hour } from './panchang';
+
+describe('12-hour times', () => {
+  it('handles midnight, noon and the afternoon', () => {
+    expect(['00:05', '06:20', '12:00', '17:29', '23:59'].map(to12Hour)).toEqual(
+      ['12:05 AM', '6:20 AM', '12:00 PM', '5:29 PM', '11:59 PM'].map((s) =>
+        s.replace(' ', '\u00a0'),
+      ),
+    );
+  });
+});
 
 describe('offline Panchangam calculator (Rajamahendravaram)', () => {
   it('computes accurate sunrise and sunset across seasons', () => {

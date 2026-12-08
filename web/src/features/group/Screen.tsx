@@ -368,6 +368,7 @@ export function PrototypeGroup({ initiallyOpen = false }: { readonly initiallyOp
                     name: t('fg.groups.sample'),
                     members: members.value.length,
                     status: t('fg.groups.active'),
+                    tags: [t('fg.groups.sampleTown'), t('fg.groups.sampleKind')],
                   },
                 ]
               : []

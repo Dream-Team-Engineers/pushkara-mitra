@@ -1,16 +1,17 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { hrefFor } from '../../app/router';
-import { t } from '../../shared/i18n/i18n';
+import { t, type MessageKey } from '../../shared/i18n/i18n';
 import { Fold } from '../../shared/ui/Fold';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { TopBar } from '../../shared/ui/Layout';
-import { GroupStoryGrid } from './GroupHero';
 
 export interface ListedGroup {
   readonly name: string;
   readonly members: number;
   readonly status: string;
+  /** Optional chips under the row: the town, then the kind of group. */
+  readonly tags?: readonly string[];
 }
 
 /** Opens a folded part of the group screen and brings it into view. */
@@ -21,7 +22,36 @@ function show(id: string): void {
   panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/** My Groups, as drawn in the design: the list, then the Create a Group card. */
+/** The three steps under "How Groups Work": icon, tone, and text keys. */
+const HOW_STEPS: readonly {
+  readonly icon: IconName;
+  readonly tone: string;
+  readonly title: MessageKey;
+  readonly body: MessageKey;
+}[] = [
+  { icon: 'qr', tone: 'peach', title: 'fg.how.invite.title', body: 'fg.how.invite.body' },
+  { icon: 'pin', tone: 'green', title: 'fg.how.share.title', body: 'fg.how.share.body' },
+  { icon: 'group', tone: 'violet', title: 'fg.how.find.title', body: 'fg.how.find.body' },
+];
+
+/** Three friendly figures for the Create a Group card. Decorative. */
+function GroupFigures() {
+  return (
+    <svg class="fg-figures" viewBox="0 0 96 64" aria-hidden="true" focusable="false">
+      <path d="M2 64c0-12 7-20 16-20s16 8 16 20z" fill="#c4560f" />
+      <path d="M62 64c0-12 7-20 16-20s16 8 16 20z" fill="#b8620f" />
+      <path d="M22 64c0-16 10-26 26-26s26 10 26 26z" fill="#e39a12" />
+      <circle cx="48" cy="20" r="11" fill="#1f5b35" />
+      <circle cx="48" cy="23" r="7.5" fill="#fbe6c4" />
+      <circle cx="18" cy="34" r="8" fill="#1f5b35" />
+      <circle cx="18" cy="36" r="5.5" fill="#fbe6c4" />
+      <circle cx="78" cy="34" r="8" fill="#1f5b35" />
+      <circle cx="78" cy="36" r="5.5" fill="#fbe6c4" />
+    </svg>
+  );
+}
+
+/** My Groups, as drawn in the design: hero, tabs, the list, Create a Group and how it works. */
 export function GroupList({
   groups,
   onOpen,
@@ -39,7 +69,7 @@ export function GroupList({
     creating.value = true;
   };
   return (
-    <>
+    <div class="fg-gl">
       <TopBar title={t('fg.groups.title')}>
         <button
           type="button"
@@ -52,6 +82,16 @@ export function GroupList({
           </span>
         </button>
       </TopBar>
+      <div class="fg-gl-hero">
+        <Icon name="group" size={40} />
+        <div>
+          <p class="fg-gl-hero__title" aria-hidden="true">
+            {t('fg.groups.title')}
+          </p>
+          <p class="fg-gl-hero__tag">{t('fg.groups.tagline')}</p>
+        </div>
+        <img src="/design/foot-bridge.webp" alt="" aria-hidden="true" width={420} height={98} />
+      </div>
       <div class="fg-seg">
         <button
           type="button"
@@ -60,7 +100,8 @@ export function GroupList({
             explore.value = false;
           }}
         >
-          {t('fg.groups.title')}
+          <Icon name="group" size={20} />
+          {t('fg.groups.mineTab', { n: groups.length })}
         </button>
         <button
           type="button"
@@ -69,7 +110,8 @@ export function GroupList({
             explore.value = true;
           }}
         >
-          {t('fg.groups.explore')}
+          <Icon name="navigate" size={20} />
+          {t('fg.groups.exploreTab')}
         </button>
       </div>
       {explore.value ? (
@@ -79,16 +121,29 @@ export function GroupList({
           <button key={group.name} type="button" class="fg-group-row" onClick={onOpen}>
             <img
               src={`/design/group-${String((index % 3) + 1)}.webp`}
-              width={56}
-              height={56}
+              width={64}
+              height={64}
               alt=""
               aria-hidden="true"
             />
             <span>
               <b>{group.name}</b>
               <small>
-                {t('fg.groups.members', { n: group.members })} · {group.status}
+                <Icon name="group" size={16} />
+                {t('fg.groups.members', { n: group.members })}
+                <i class="fg-dot" aria-hidden="true" />
+                {group.status}
               </small>
+              {group.tags === undefined ? null : (
+                <span class="fg-tags">
+                  {group.tags.map((tag, i) => (
+                    <em key={tag}>
+                      <Icon name={i === 0 ? 'pin' : 'group'} size={14} />
+                      {tag}
+                    </em>
+                  ))}
+                </span>
+              )}
             </span>
             <Icon name="next" size={18} />
           </button>
@@ -98,16 +153,43 @@ export function GroupList({
         children
       ) : (
         <div class="fg-create">
-          <Icon name="group" size={44} />
-          <h2>{t('fg.groups.createTitle')}</h2>
-          <p>{t('fg.groups.createBody')}</p>
+          <GroupFigures />
+          <div class="fg-create__text">
+            <h2>{t('fg.groups.createTitle')}</h2>
+            <p>{t('fg.groups.createBody')}</p>
+          </div>
           <button type="button" class="fg-button" onClick={start}>
             {t('fg.groups.createButton')}
           </button>
         </div>
       )}
-      <GroupStoryGrid />
-    </>
+      <section class="fg-how" aria-labelledby="fg-how-title">
+        <h2 id="fg-how-title" class="fg-how__title">
+          {t('fg.how.title')}
+        </h2>
+        <ol class="fg-how__steps">
+          {HOW_STEPS.map((step) => (
+            <li key={step.icon} class="fg-how__step">
+              <span class={`fg-how__icon fg-how__icon--${step.tone}`} aria-hidden="true">
+                <Icon name={step.icon} size={24} />
+              </span>
+              <h3>{t(step.title)}</h3>
+              <p>{t(step.body)}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <p class="fg-privacy">
+        <span class="fg-privacy__icon" aria-hidden="true">
+          <Icon name="shield" size={26} />
+        </span>
+        <span>
+          <b>{t('fg.how.privacyTitle')}</b>
+          {t('fg.groups.privacy')}
+        </span>
+      </p>
+      <img class="fg-skyline" src="/design/foot-bridge.webp" alt="" aria-hidden="true" />
+    </div>
   );
 }
 
@@ -119,6 +201,7 @@ export function GroupDetail({
   onBack,
   notice,
   open = false,
+  onMessage,
   children,
 }: {
   readonly name: string;
@@ -129,16 +212,20 @@ export function GroupDetail({
   readonly notice?: ComponentChildren;
   /** Shows the controls at once, for example while location is being shared. */
   readonly open?: boolean;
+  /** Given when group messages are on (ADR 0023): the first tile sends one. */
+  readonly onMessage?: () => void;
   readonly children: ComponentChildren;
 }) {
   const soon = useSignal(false);
   const tiles: readonly { icon: IconName; label: string; run: () => void }[] = [
     {
       icon: 'chat',
-      label: t('fg.group.chat'),
-      run: () => {
-        soon.value = true;
-      },
+      label: t(onMessage === undefined ? 'fg.group.chat' : 'group.msg.send'),
+      run:
+        onMessage ??
+        (() => {
+          soon.value = true;
+        }),
     },
     {
       icon: 'pin',

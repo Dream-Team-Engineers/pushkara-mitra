@@ -439,7 +439,7 @@ export default function BusinessPartner() {
   if (!signedIn || current?.status === 'signin') {
     body = (
       <p class="notice">
-        {t('pv.signin')} <a href={hrefFor('pass')}>{t('nav.me')}</a>
+        {t('pv.signin')} <a href={hrefFor('profile')}>{t('nav.me')}</a>
       </p>
     );
   } else if (failed.value) {

@@ -3,12 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LiveConditionsScreen as ConditionsScreen } from '../features/conditions/Screen';
 import GhatsScreen, { filterGhats } from '../features/ghats/Screen';
 import StayScreen, { rankStays } from '../features/stay/Screen';
-import TravelScreen, { filterTravel } from '../features/travel/Screen';
+import TravelScreen, { TravelDesign } from '../features/travel/Screen';
 import UpdatesScreen, { Culture, filterUpdates } from '../features/updates/Screen';
 import { alertsResource } from '../shared/data/alerts';
 import { crowdLiveResource } from '../shared/data/crowd';
 import { cultureResources } from '../shared/data/culture';
-import { GHATS, STAYS, TRAVEL, UPDATES } from '../shared/data/fixtures';
+import { GHATS, STAYS, UPDATES } from '../shared/data/fixtures';
 import { riverResource } from '../shared/data/river';
 import { staysLiveResource } from '../shared/data/stays';
 import { travelLiveResource } from '../shared/data/travel';
@@ -50,12 +50,6 @@ describe('filters and ranking', () => {
     expect(rankStays(STAYS, 'hotel').every((stay) => stay.kind === 'hotel')).toBe(true);
   });
 
-  it('filters travel by mode and origin', () => {
-    expect(filterTravel(TRAVEL, 'train', '').every((row) => row.mode === 'train')).toBe(true);
-    expect(filterTravel(TRAVEL, 'train', 'chen')).toHaveLength(1);
-    expect(filterTravel(TRAVEL, 'flight', 'zzz')).toHaveLength(0);
-  });
-
   it('groups updates by tab', () => {
     expect(filterUpdates(UPDATES, 'today')).toHaveLength(UPDATES.length);
     expect(filterUpdates(UPDATES, 'events').every((item) => item.kind === 'event')).toBe(true);
@@ -87,6 +81,8 @@ describe('public module screens', () => {
       const html = render(<Screen />);
       expect(countTag(html, 'h1'), name).toBe(1);
       expect(accessibilityIssues(html), name).toEqual([]);
+      // Travel shows operator links only: no sample rows.
+      if (name === 'travel') continue;
       if (OWNER_APPROVED.has(name)) {
         // Approved official data carries no sample badge and never states a crowd level.
         expect(html, name).not.toContain(t('state.synthetic'));
@@ -138,7 +134,7 @@ describe('public module screens', () => {
     await load();
     const html = render(<StayScreen />);
     expect(html).toContain('sponsored-label');
-    expect(html).toContain(t('home.sponsored'));
+    expect(html).toContain(t('stay.sponsored'));
     expect(html).toContain(t('stay.rank.body'));
     expect(html).not.toMatch(/href="http:/);
     // Operator info cards display the source without navigating away: no outside links at all.
@@ -303,7 +299,7 @@ describe('public module screens', () => {
       refreshFailed: false,
     };
     try {
-      const html = render(<TravelScreen />);
+      const html = render(<TravelDesign initialMode="train" />);
       expect(html).toContain(t('travel.hubs.heading'));
       expect(html).toContain('Rajahmundry');
       expect(html).toContain('RJY');

@@ -45,6 +45,23 @@ export interface GroupMemberRow {
   readonly name: string | null;
 }
 
+export type NoticeKind = 'safe' | 'where' | 'wait' | 'meet' | 'lost';
+
+/** One ready-made group message (ADR 0023). */
+export interface NoticeRow {
+  readonly id: string;
+  readonly subjectRef: string;
+  /** The sender's first name from their membership row. */
+  readonly name: string | null;
+  readonly kind: NoticeKind;
+  readonly ghatId: string | null;
+  readonly createdAt: string;
+}
+
+/** Most messages one group keeps, and the most one person may send in an hour (ADR 0023). */
+export const MAX_GROUP_NOTICES = 50;
+export const NOTICES_PER_HOUR = 20;
+
 export type JoinResult =
   | { readonly ok: true; readonly groupId: string }
   | {
@@ -208,6 +225,29 @@ export interface Repository {
     groupId: string,
     nowIso: string,
   ): Promise<'owner' | 'member' | null>;
+
+  /** The group's unexpired messages, newest first, only when `subjectRef` is a member; else null. */
+  listNotices(
+    subjectRef: string,
+    groupId: string,
+    nowIso: string,
+  ): Promise<readonly NoticeRow[] | null>;
+  /**
+   * Adds a message when the sender is a member and within the limits: none since `quietSinceIso`
+   * and fewer than NOTICES_PER_HOUR since `hourAgoIso`. 'none' means not a member of a live group.
+   */
+  addNotice(input: {
+    groupId: string;
+    subjectRef: string;
+    kind: NoticeKind;
+    ghatId: string | null;
+    nowIso: string;
+    expiresIso: string;
+    quietSinceIso: string;
+    hourAgoIso: string;
+  }): Promise<'sent' | 'limit' | 'none'>;
+  /** Retention: deletes every message past its end time. Returns how many. */
+  purgeExpiredNotices(nowIso: string): Promise<number>;
 
   /** Idempotent on the request hash: a retry returns the original id with `duplicate: true`. */
   insertSos(input: {
@@ -512,13 +552,15 @@ export function d1Repository(db: D1Database): Repository {
 
     async leaveGroup(subjectRef, groupId) {
       // One transaction: the group is never left without an owner.
+      // Rows are counted with RETURNING: `meta.changes` also counts the messages a trigger deletes
+      // with the membership (migration 0015).
       const [result] = await db.batch([
         db
-          .prepare('DELETE FROM membership WHERE group_id = ? AND subject_ref = ?')
+          .prepare('DELETE FROM membership WHERE group_id = ? AND subject_ref = ? RETURNING 1')
           .bind(groupId, subjectRef),
         db.prepare(PROMOTE_NEW_OWNERS),
       ]);
-      if (result?.meta.changes !== 1) return false;
+      if (result?.results.length !== 1) return false;
       // A group with nobody left is removed (cascade removes its invitations).
       await run(
         'DELETE FROM group_ WHERE id = ? AND NOT EXISTS (SELECT 1 FROM membership WHERE group_id = ?)',
@@ -567,11 +609,11 @@ export function d1Repository(db: D1Database): Repository {
           .bind(nowIso, groupId, subjectRef),
         db
           .prepare(
-            "DELETE FROM membership WHERE group_id = ? AND subject_ref = ? AND role = 'member'",
+            "DELETE FROM membership WHERE group_id = ? AND subject_ref = ? AND role = 'member' RETURNING 1",
           )
           .bind(groupId, subjectRef),
       ]);
-      return removed?.meta.changes === 1;
+      return removed?.results.length === 1;
     },
 
     async listRemoved(ownerRef, groupId, nowIso) {
@@ -707,6 +749,76 @@ export function d1Repository(db: D1Database): Repository {
         nowIso,
       );
       return rows[0]?.role ?? null;
+    },
+
+    async listNotices(subjectRef, groupId, nowIso) {
+      if ((await this.memberRole(subjectRef, groupId, nowIso)) === null) return null;
+      const rows = await all<{
+        id: string;
+        sender_ref: string;
+        display_name: string | null;
+        kind: NoticeKind;
+        ghat_id: string | null;
+        created_at: string;
+      }>(
+        `SELECT n.id, n.sender_ref, m.display_name, n.kind, n.ghat_id, n.created_at
+         FROM group_notice n
+         JOIN membership m ON m.group_id = n.group_id AND m.subject_ref = n.sender_ref
+         WHERE n.group_id = ? AND n.expires_at > ?
+         ORDER BY n.created_at DESC, n.rowid DESC LIMIT ?`,
+        groupId,
+        nowIso,
+        MAX_GROUP_NOTICES,
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        subjectRef: r.sender_ref,
+        name: r.display_name,
+        kind: r.kind,
+        ghatId: r.ghat_id,
+        createdAt: r.created_at,
+      }));
+    },
+
+    async addNotice(input) {
+      const { groupId, subjectRef, nowIso } = input;
+      if ((await this.memberRole(subjectRef, groupId, nowIso)) === null) return 'none';
+      // The limits are part of the insert, so two taps at once cannot both pass them.
+      const id = randomId();
+      await run(
+        `INSERT INTO group_notice (id, group_id, sender_ref, kind, ghat_id, created_at, expires_at)
+         SELECT ?, ?, ?, ?, ?, ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM group_notice WHERE sender_ref = ? AND created_at > ?)
+           AND (SELECT COUNT(*) FROM group_notice WHERE sender_ref = ? AND created_at > ?) < ?`,
+        id,
+        groupId,
+        subjectRef,
+        input.kind,
+        input.ghatId,
+        nowIso,
+        input.expiresIso,
+        subjectRef,
+        input.quietSinceIso,
+        subjectRef,
+        input.hourAgoIso,
+        NOTICES_PER_HOUR,
+      );
+      const stored = await all('SELECT 1 AS ok FROM group_notice WHERE id = ?', id);
+      if (stored.length === 0) return 'limit';
+      await run(
+        `DELETE FROM group_notice WHERE group_id = ? AND id NOT IN
+           (SELECT id FROM group_notice WHERE group_id = ?
+            ORDER BY created_at DESC, rowid DESC LIMIT ?)`,
+        groupId,
+        groupId,
+        MAX_GROUP_NOTICES,
+      );
+      return 'sent';
+    },
+
+    async purgeExpiredNotices(nowIso) {
+      const result = await run('DELETE FROM group_notice WHERE expires_at <= ?', nowIso);
+      return result.meta.changes;
     },
 
     async insertSos({ requestHash, category, createdAt }) {
@@ -1147,7 +1259,7 @@ export function d1Repository(db: D1Database): Repository {
       const [sessions, consents, memberships] = await db.batch([
         db.prepare('DELETE FROM session WHERE subject_ref = ?').bind(subjectRef),
         db.prepare('DELETE FROM consent_ledger WHERE subject_ref = ?').bind(subjectRef),
-        db.prepare('DELETE FROM membership WHERE subject_ref = ?').bind(subjectRef),
+        db.prepare('DELETE FROM membership WHERE subject_ref = ? RETURNING 1').bind(subjectRef),
         db.prepare('DELETE FROM group_block WHERE subject_ref = ?').bind(subjectRef),
         // Partner data (ADR 0019): application, name and email, reads, updates. The audit trail keeps
         // the admin's decision but loses the person.
@@ -1167,7 +1279,7 @@ export function d1Repository(db: D1Database): Repository {
       return {
         sessions: sessions?.meta.changes ?? 0,
         consents: consents?.meta.changes ?? 0,
-        groups: memberships?.meta.changes ?? 0,
+        groups: memberships?.results.length ?? 0,
       };
     },
   };

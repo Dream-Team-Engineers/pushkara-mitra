@@ -10,7 +10,6 @@ import GroupScreen, {
 import HelpScreen from '../features/help/Screen';
 import MapScreen, { MapUnavailable } from '../features/map/Screen';
 import PartnersScreen, { PartnerPanel, VolunteerPanel } from '../features/partners/Screen';
-import PassScreen from '../features/pass/Screen';
 import Account from '../features/profile/Account';
 import ComingSoonScreen from '../features/status/ComingSoonScreen';
 import { FLAGS, isEnabled, type FlagName } from '../shared/flags/flags';
@@ -30,7 +29,6 @@ afterEach(async () => {
 });
 
 const PROTOTYPES = [
-  ['pass', PassScreen, 'googleSignIn'],
   ['group', GroupScreen, 'myGroup'],
   ['map', MapScreen, 'liveMap'],
   ['partners', PartnersScreen, 'partnerContact'],

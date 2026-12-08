@@ -39,9 +39,9 @@ describe('Home screen', () => {
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  it("links to the design's six tiles, including Emergency", () => {
+  it("links to the design's tiles, including Emergency", () => {
     const html = render(<HomeScreen />);
-    for (const id of ['ghats', 'group', 'pass', 'travel', 'stay', 'help'] as const) {
+    for (const id of ['ghats', 'group', 'travel', 'stay', 'help'] as const) {
       expect(html).toContain(`href="${hrefFor(id)}"`);
     }
   });

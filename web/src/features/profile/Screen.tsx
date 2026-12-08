@@ -45,10 +45,9 @@ export default function ProfileScreen() {
           {name === '' ? <Icon name="person" size={56} /> : name.slice(0, 1).toUpperCase()}
         </span>
       </div>
-      <h2>{name === '' ? t('fg.pass.pilgrim') : name}</h2>
+      <h2>{name === '' ? t('fg.profile.pilgrim') : name}</h2>
       <p class="fg-profile__role">{t('fg.profile.role')}</p>
       <ul class="fg-menu">
-        <Row href={hrefFor('pass')} icon="calendar" label={t('fg.profile.pass')} />
         <Row href={hrefFor('ghats')} icon="bookmark" label={t('fg.profile.saved')} />
         <Row href={hrefFor('map')} icon="download" label={t('fg.profile.offline')} />
         <li>

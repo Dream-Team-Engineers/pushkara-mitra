@@ -11,6 +11,9 @@ import { MoreSheet } from '../shared/ui/MoreSheet';
 import { RouteView } from './RouteView';
 import { current, hrefFor, titleKeyFor } from './router';
 
+// Screens with their own footer drawing; every other screen uses the bridge at sunset.
+const FOOTERS: Partial<Record<string, string>> = { help: '/design/foot-help.webp' };
+
 export function App() {
   const state = current.value;
   const title = state === 'home' ? t('app.name') : `${t(titleKeyFor(state))} · ${t('app.name')}`;
@@ -21,7 +24,7 @@ export function App() {
 
   // The first screens draw their own art; Emergency and Pass have no bottom bar in the design.
   const intro = state === 'language' || state === 'onboarding';
-  const bar = !intro && state !== 'help' && state !== 'pass';
+  const bar = !intro && state !== 'help';
 
   return (
     <div class="app" data-route={state} data-bar={bar ? 'yes' : 'no'}>
@@ -40,6 +43,12 @@ export function App() {
           {t('state.offline')}
         </p>
       )}
+      {state === 'map' || state === 'stay' ? (
+        <p class="map-brand">
+          <img src="/design/home/logo-mark.webp" alt="" />
+          <span>{t('app.name')}</span>
+        </p>
+      ) : null}
       {intro ? null : <AdBanner />}
       <UpdateBanner />
       {state === 'home' ? <InstallBanner /> : null}
@@ -47,7 +56,12 @@ export function App() {
         <RouteView />
       </main>
       {intro ? null : (
-        <img class="fg-footer" src="/design/home/footer.svg" alt="" aria-hidden="true" />
+        <img
+          class="fg-footer"
+          src={FOOTERS[state] ?? '/design/foot-bridge.webp'}
+          alt=""
+          aria-hidden="true"
+        />
       )}
       {intro || state === 'help' || state === 'home' ? null : (
         <a class="fg-sos-fab" href={hrefFor('help')} aria-label={t('nav.sos')}>

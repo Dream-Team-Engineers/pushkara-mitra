@@ -204,10 +204,13 @@ export function osmPointUrl(lat: number, lng: number): string {
 }
 
 /** Search link into OpenStreetMap (open data, no key). Opens in a new tab; nothing is sent from here. */
-/** Directions to a place, opened in a new tab. Only the destination is sent. */
-export function osmDirectionsUrl(lat: number, lng: number): string {
+/**
+ * Directions to a place in Google Maps (owner choice 2026-12-08), opened in a new tab. A Maps URL
+ * needs no API key. Only the destination is in the link; nothing is fetched from here.
+ */
+export function googleDirectionsUrl(lat: number, lng: number): string {
   return (
-    'https://www.openstreetmap.org/directions?to=' +
+    'https://www.google.com/maps/dir/?api=1&destination=' +
     encodeURIComponent(`${String(lat)},${String(lng)}`)
   );
 }

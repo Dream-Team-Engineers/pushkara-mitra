@@ -4,7 +4,7 @@ import { useEffect } from 'preact/hooks';
 import { hrefFor } from '../../app/router';
 import { user } from '../../shared/auth/google';
 import { tilesAvailable } from '../../shared/data/mapArchive';
-import { FLAGS } from '../../shared/flags/flags';
+import { FLAGS, GROUP_MESSAGES } from '../../shared/flags/flags';
 import {
   allowBack,
   cleanGroupName,
@@ -37,6 +37,7 @@ import { stopDeviceLocation } from '../../shared/location/deviceLocation';
 import { Icon } from '../../shared/ui/Icon';
 import { TopBar } from '../../shared/ui/Layout';
 import { GroupDetail, GroupList } from './GroupDesign';
+import { GroupWithMessages } from './Messages';
 import { FlipList } from '../../shared/ui/motion/FlipList';
 import { theme } from '../../shared/ui/theme';
 import type { LiveMapProps } from '../map/LiveMap';
@@ -398,8 +399,11 @@ export default function LiveGroup() {
     );
   }
 
+  // The same screen, with or without the group messages around it (staging build only).
+  const Detail = GROUP_MESSAGES ? GroupWithMessages : GroupDetail;
   return (
-    <GroupDetail
+    <Detail
+      groupId={group.id}
       name={groupTitle}
       members={group.memberCount}
       sharing={sharingCount}
@@ -830,6 +834,6 @@ export default function LiveGroup() {
           )}
         </div>
       </div>
-    </GroupDetail>
+    </Detail>
   );
 }

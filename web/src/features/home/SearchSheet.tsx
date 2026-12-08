@@ -10,7 +10,6 @@ import { Icon } from '../../shared/ui/Icon';
 const PAGES: readonly { id: RouteId; label: MessageKey }[] = [
   { id: 'ghats', label: 'module.ghats.title' },
   { id: 'group', label: 'module.group.title' },
-  { id: 'pass', label: 'fg.nav.pass' },
   { id: 'map', label: 'module.map.title' },
   { id: 'travel', label: 'module.travel.title' },
   { id: 'stay', label: 'module.stay.title' },

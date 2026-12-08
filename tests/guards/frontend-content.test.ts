@@ -63,7 +63,8 @@ describe('frontend content guard', () => {
       'https://en.wikipedia.org/wiki/Godavari_Pushkaram',
       'https://www.openstreetmap.org/search?query=',
       'https://www.openstreetmap.org/?mlat=',
-      'https://www.openstreetmap.org/directions?to=',
+      // Owner choice 2026-12-08: Get Directions opens Google Maps with the destination only.
+      'https://www.google.com/maps/dir/?api=1&destination=',
     ],
     'shared/ui/YouTubeEmbed.tsx': ['https://www.youtube-nocookie.com/embed/'],
   };

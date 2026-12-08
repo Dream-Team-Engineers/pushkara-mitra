@@ -79,9 +79,16 @@ export const FAVOURITES_KEY = 'pm.favs';
 export const MAX_FAVOURITES = 30;
 const GHAT_ID = /^[a-z0-9][a-z0-9/-]{0,63}$/;
 
-export function readFavourites(store: PreferenceStore | undefined): readonly string[] {
+/** Bookmarked stays: ids only, on this device only, with the same limit and checks. */
+export const SAVED_STAYS_KEY = 'pm.stays';
+type IdListKey = typeof FAVOURITES_KEY | typeof SAVED_STAYS_KEY;
+
+export function readFavourites(
+  store: PreferenceStore | undefined,
+  key: IdListKey = FAVOURITES_KEY,
+): readonly string[] {
   try {
-    const raw = store?.getItem(FAVOURITES_KEY) ?? null;
+    const raw = store?.getItem(key) ?? null;
     if (raw === null) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -92,9 +99,13 @@ export function readFavourites(store: PreferenceStore | undefined): readonly str
   }
 }
 
-export function writeFavourites(store: PreferenceStore | undefined, ids: readonly string[]): void {
+export function writeFavourites(
+  store: PreferenceStore | undefined,
+  ids: readonly string[],
+  key: IdListKey = FAVOURITES_KEY,
+): void {
   try {
-    store?.setItem(FAVOURITES_KEY, JSON.stringify(ids.slice(0, MAX_FAVOURITES)));
+    store?.setItem(key, JSON.stringify(ids.slice(0, MAX_FAVOURITES)));
   } catch {
     // Storage may be full, blocked or private; the favourites still apply for this visit.
   }

@@ -8,6 +8,15 @@
 | B. Launch readiness: resources, checks, approvals (16 items) | 8      | 8 (2 partly open) | **50%** (50% left) |
 | **Both together (28 items)**                                 | **20** | **8**             | **71% / 29%**      |
 
+## Staging deploy: working tree on top of `8719cb4`, size check skipped — 9 Dec 2026, 1:08 AM IST
+
+- **Source:** commit `8719cb4` on `main` **plus uncommitted changes**, so no single commit rebuilds this version. Staging only; production not touched.
+- **Result:** `pushkara-mitra-staging` version `91388086-6427-4a28-8218-c6387cb497d1`. Migration `0015_group_notice.sql` was applied to the staging D1 first. `FLAG_GROUP_MESSAGES` is on in staging.
+- **Passed before upload:** `npm ci`, `npm run check` (112 test files passed, 1 skipped; 1492 tests passed, 24 skipped), `npm run test:routing` (175 cases), staging web build. Run in a clean copy of the working tree.
+- **Skipped, owner's choice ("Deploy as is"):** the size budget, which fails: all CSS 33.7 KB (limit 25; 24.0 at `8719cb4`), default-language fonts 208.3 KB (limit 100; same at `8719cb4`). Uploaded with `npx wrangler deploy --env staging`, not `npm run ship:staging`. Settle this before any production release.
+- **Verified after deploy:** `/healthz` answers `{"status":"ok"}`; the home screen renders and loads the new build. `/api/public/alerts` answers 404 because `FLAG_ALERTS` is off. Not tested: group messages, signed-in screens, a real phone.
+- **Rollback:** `npx wrangler rollback fab379e3-5edf-45de-a962-d51da967e155 --env staging`. Migration 0015 only adds, so no database step.
+
 ## DAY UPDATE — 7 Dec 2026: production releases 18 and 19, no PRs
 
 Checklist stays at 20 of 28 (71%): nothing today closed a launch-readiness item by itself. Legal sign-off stays 0 of 5 gates.

@@ -80,7 +80,7 @@ function RouteRow({ row }: { readonly row: GuideRow }) {
 /**
  * Transport Guide: photo hero, how to reach Rajamahendravaram (one accordion per mode with sourced
  * rows, live stops and operator links), government shuttle cards per ghat and a travel advisory.
- * Behind VITE_TRAVEL_GUIDE (staging only); the previous screen is `LegacyTravelScreen`. No
+ * Behind VITE_TRAVEL_GUIDE (off); the screen shown instead is `TravelDesign`. No
  * fare, time or frequency is shown unless an official source states it (OQ-055). No location
  * is read, kept or logged here.
  */

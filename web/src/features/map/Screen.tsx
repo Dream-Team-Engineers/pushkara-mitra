@@ -9,7 +9,7 @@ import {
   type Place,
   type PlaceCategory,
 } from '../../shared/data/places';
-import { osmPointUrl, osmDirectionsUrl, osmSearchUrl } from '../../shared/data/sourceLinks';
+import { osmPointUrl, googleDirectionsUrl, osmSearchUrl } from '../../shared/data/sourceLinks';
 import { user } from '../../shared/auth/google';
 import {
   connectLive,
@@ -40,6 +40,7 @@ import {
 } from '../../shared/location/deviceLocation';
 import { Bi } from '../../shared/ui/Bi';
 import { mapFocus } from '../../shared/map/focusTarget';
+import { favourites, toggleFavourite } from '../../shared/prefs/favourites';
 import { Icon } from '../../shared/ui/Icon';
 import { Fold } from '../../shared/ui/Fold';
 import { TopBar } from '../../shared/ui/Layout';
@@ -64,7 +65,17 @@ const FAILURE_TEXT = {
   unsupported: 'map.locate.unsupported',
 } as const satisfies Record<LocationFailure, MessageKey>;
 
-type Filter = 'all' | PlaceCategory;
+/** `main` is the opening view: every ghat and a few well-known places. */
+type Filter = 'main' | 'all' | PlaceCategory;
+/** Shown with the ghats when the map opens (ids in places.json). */
+const LANDMARKS: readonly string[] = [
+  'node/13335596115', // Sri Uma Kotilingeswara Swamy Temple
+  'node/3076341723', // District Hospital
+  'node/9919080235', // Devi Chowk
+  'node/12251992103', // Sai Baba Temple
+];
+/** The map opens on the Rajamahendravaram bank, around Pushkar Ghat. */
+const START = { lat: 17.004, lng: 81.762, zoom: 13 } as const;
 const PAGE = 20;
 const CATEGORY_KEY = {
   ghat: 'map.cat.ghat',
@@ -102,7 +113,8 @@ function distanceKm(
   return 6371 * 2 * Math.asin(Math.sqrt(a));
 }
 
-function CategoryChips({
+/** One tile per kind of place, with its count. Pressing the pressed tile restores the first view. */
+function CategoryTiles({
   filter,
   places,
   onChange,
@@ -111,30 +123,35 @@ function CategoryChips({
   readonly places: readonly Place[];
   readonly onChange: (next: Filter) => void;
 }) {
-  const options: readonly Filter[] = ['all', ...PLACE_CATEGORIES];
   return (
-    <div class="place-chips" role="group" aria-label={t('map.places.filter')}>
-      {options.map((option) => {
-        const count =
-          option === 'all'
-            ? places.length
-            : places.filter((place) => place.category === option).length;
+    <div class="map-tiles" role="group" aria-label={t('map.places.filter')}>
+      {PLACE_CATEGORIES.map((category) => {
+        // The first view is mostly ghats, so the Ghats tile stands for it.
+        const on = filter === category || (filter === 'main' && category === 'ghat');
         return (
           <button
-            key={option}
+            key={category}
             type="button"
-            class="place-chip"
-            aria-pressed={filter === option}
+            class={`map-tile map-tile--${category}`}
+            aria-pressed={on}
             onClick={() => {
-              onChange(option);
+              onChange(filter === category ? 'main' : category);
             }}
           >
-            {option === 'all' ? null : <Icon name={PLACE_ICON[option]} size={14} />}
-            <span>{t(option === 'all' ? 'map.cat.all' : CATEGORY_KEY[option])}</span>
-            <span class="place-chip__count">{count}</span>
+            <Icon name={PLACE_ICON[category]} size={24} />
+            <span>{t(CATEGORY_KEY[category])}</span>
+            <span>({places.filter((place) => place.category === category).length})</span>
           </button>
         );
       })}
+      {/* No food or stay places are on the map yet, so these show nought and do nothing. */}
+      {(['food', 'bed'] as const).map((icon) => (
+        <button key={icon} type="button" class={`map-tile map-tile--${icon}`} disabled>
+          <Icon name={icon} size={24} />
+          <span>{t(icon === 'food' ? 'fg.map.food' : 'fg.map.stay')}</span>
+          <span>(0)</span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -158,17 +175,6 @@ function PlaceList({
     );
   return (
     <div class="sheet-body">
-      <ul class="legend legend--places">
-        {PLACE_CATEGORIES.map((category) => (
-          <li key={category}>
-            <span class={`map-pin map-pin--${category} map-pin--legend`} aria-hidden="true">
-              <Icon name={PLACE_ICON[category]} size={16} />
-            </span>
-            {t(CATEGORY_KEY[category])}
-          </li>
-        ))}
-      </ul>
-      <p class="note">{t('map.places.unverified')}</p>
       {sorted.length === 0 ? <p class="note">{t('map.places.empty')}</p> : null}
       <ul class="card-list card-list--flush">
         {sorted.slice(0, shown.value).map(({ place, km }) => (
@@ -229,20 +235,22 @@ function PlaceList({
   );
 }
 
-function LocateControl({ outside }: { readonly outside: boolean }) {
+/** What to say about the device position just now; null when it has not been asked for. */
+function locateText(outside: boolean): string | null {
   const state = deviceLocation.value;
+  if (state.status === 'asking') return t('map.locate.asking');
+  if (state.status === 'off') return t(FAILURE_TEXT[state.reason]);
+  if (state.status !== 'on') return null;
+  return outside
+    ? t('map.locate.outside')
+    : t('map.locate.on', { m: Math.round(state.position.accuracyM) });
+}
+
+function LocateControl({ outside }: { readonly outside: boolean }) {
   return (
     <section class="locate" aria-label={t('map.locate.start')}>
       <p class="note note--flush" role="status">
-        {state.status === 'asking'
-          ? t('map.locate.asking')
-          : state.status === 'on'
-            ? outside
-              ? t('map.locate.outside')
-              : t('map.locate.on', { m: Math.round(state.position.accuracyM) })
-            : state.status === 'off'
-              ? t(FAILURE_TEXT[state.reason])
-              : null}
+        {locateText(outside)}
       </p>
       <p class="note note--flush">{t('map.locate.privacy')}</p>
     </section>
@@ -301,48 +309,53 @@ function OfflineMapControl() {
   );
 }
 
-/** The "my location" button floats on the map (bottom right, above the zoom and scale). */
+/** The round button on the map: show or stop showing my own position. */
 function LocateFab() {
   const state = deviceLocation.value;
   const on = state.status === 'on' || state.status === 'asking';
   return (
     <button
       type="button"
-      class={on ? 'locate-fab is-on' : 'locate-fab'}
+      class={on ? 'map-fab is-on' : 'map-fab'}
       aria-pressed={on}
+      aria-label={on ? t('map.locate.stop') : t('map.locate.start')}
       onClick={() => {
         if (on) stopDeviceLocation();
         else startDeviceLocation();
       }}
     >
-      <Icon name="map" size={20} />
-      <span>{on ? t('map.locate.stop') : t('map.locate.start')}</span>
+      <Icon name="navigate" size={24} />
     </button>
   );
 }
 
 /**
- * The bottom sheet under the map. Collapsed it shows the selected place (or a one-line summary);
- * opened it holds the legend and the full list. It is a normal button and region, not a drag gesture,
- * so it works with a keyboard and a screen reader.
+ * "Places on the map": the kinds of place, the warning that none is checked, and the full list behind
+ * the count. It is a normal button and region, so it works with a keyboard and a screen reader.
  */
 function MapSheet({
   places,
-  selected,
+  all,
+  filter,
+  onFilter,
   selectedId,
   from,
   onSelect,
 }: {
   readonly places: readonly Place[];
-  readonly selected: Place | undefined;
+  readonly all: readonly Place[];
+  readonly filter: Filter;
+  readonly onFilter: (next: Filter) => void;
   readonly selectedId: string | null;
   readonly from: { readonly lat: number; readonly lng: number } | null;
   readonly onSelect: (id: string) => void;
 }) {
   const open = useSignal(false);
-  const km = selected === undefined || from === null ? null : distanceKm(from, selected);
   return (
-    <section class={open.value ? 'map-sheet is-open' : 'map-sheet'} aria-labelledby="places-title">
+    <section
+      class={open.value ? 'map-sheet map-panel is-open' : 'map-sheet map-panel'}
+      aria-labelledby="places-title"
+    >
       <button
         type="button"
         class="map-sheet__handle"
@@ -352,27 +365,20 @@ function MapSheet({
           open.value = !open.value;
         }}
       >
-        <span class="map-sheet__grip" aria-hidden="true" />
+        <span class="map-panel__icon">
+          <Icon name="pin" size={22} />
+        </span>
         <span id="places-title" class="map-sheet__title">
           {t('map.places.title')}
         </span>
-        <span class="place-chip__count">{t('map.places.count', { n: places.length })}</span>
-        <Icon name="chevron" size={20} />
+        <span class="map-panel__count">{t('map.places.count', { n: places.length })}</span>
+        <Icon name="chevron" size={18} />
       </button>
-      {selected === undefined ? null : (
-        <div class="map-sheet__selected" role="status">
-          <span class={`map-pin map-pin--${selected.category} map-pin--legend`} aria-hidden="true">
-            <Icon name={PLACE_ICON[selected.category]} size={18} />
-          </span>
-          <div class="place-card__text">
-            <p class="map-sheet__name">{placeName(selected)}</p>
-            <p class="card__meta">
-              {t('map.places.selected')} · {t(CATEGORY_KEY[selected.category])}
-              {km === null ? '' : ' · ' + t('map.places.away', { km: km.toFixed(1) })}
-            </p>
-          </div>
-        </div>
-      )}
+      <CategoryTiles filter={filter} places={all} onChange={onFilter} />
+      <p class="map-panel__warn">
+        <Icon name="info" size={20} />
+        <span>{t('map.places.unverified')}</span>
+      </p>
       <div id="map-sheet-body" hidden={!open.value}>
         <PlaceList
           places={places}
@@ -385,6 +391,103 @@ function MapSheet({
         />
       </div>
     </section>
+  );
+}
+
+/** "Group & Location": who is in the group, whether my position is shared, and a way to manage it. */
+function GroupCard({
+  state,
+  members,
+  onlyGroup,
+  onOnlyGroup,
+}: {
+  readonly state: MapGroupState;
+  readonly members: readonly GroupMember[];
+  readonly onlyGroup: boolean;
+  readonly onOnlyGroup: (next: boolean) => void;
+}) {
+  const more = members.length - 3;
+  return (
+    <section class="map-panel" aria-labelledby="map-group-title">
+      <h2 id="map-group-title" class="map-panel__title">
+        <span class="map-panel__icon">
+          <Icon name="group" size={22} />
+        </span>
+        {t('fg.map.groupTitle')}
+      </h2>
+      {state === 'in' ? (
+        <>
+          <div class="map-panel__row">
+            <span class="map-panel__faces">
+              {members.slice(0, 3).map((member) => (
+                <MemberAvatar key={member.id} member={member} />
+              ))}
+              {more > 0 ? <span class="map-panel__more">+{more}</span> : null}
+            </span>
+            <label class="map-panel__only">
+              <input
+                type="checkbox"
+                checked={onlyGroup}
+                onChange={(event) => {
+                  onOnlyGroup(event.currentTarget.checked);
+                }}
+              />
+              <span>{t('map.onlyGroup')}</span>
+            </label>
+          </div>
+          <p class={sharing.value ? 'state-line is-on' : 'state-line'} role="status">
+            <span class="state-line__dot" aria-hidden="true" />
+            {t(sharing.value ? 'group.live.sharingOn' : 'map.sharing.off')}
+          </p>
+        </>
+      ) : state === 'signin' ? (
+        <p class="note note--flush">
+          {t('map.group.signin')} <a href={hrefFor('profile')}>{t('fg.nav.profile')}</a>
+        </p>
+      ) : state === 'none' ? (
+        <p class="note note--flush">{t('map.group.none')}</p>
+      ) : null}
+      <a class="map-panel__manage" href={hrefFor('group')}>
+        <Icon name="settings" size={18} />
+        {t('map.manage')}
+      </a>
+    </section>
+  );
+}
+
+/**
+ * The picture on the place card. There are no photos of the individual places, so it is an
+ * illustration of the kind of place: a temple drawing, a hospital symbol, else the river.
+ */
+function PlacePicture({ category }: { readonly category: PlaceCategory | undefined }) {
+  if (category === 'hospital') {
+    return (
+      <span class="fg-place__symbol" aria-hidden="true">
+        <Icon name="hospital" size={36} />
+      </span>
+    );
+  }
+  const src = category === 'temple' ? '/design/map-temple.webp' : '/design/map-card.webp';
+  return (
+    <img class={`fg-place__pic--${category ?? 'ghat'}`} src={src} width={92} height={76} alt="" />
+  );
+}
+
+/** Bookmarks a ghat. The id is kept on this device only (preferences.ts). */
+function SaveButton({ id }: { readonly id: string }) {
+  const on = favourites.value.includes(id);
+  return (
+    <button
+      type="button"
+      class={on ? 'fg-place__save is-on' : 'fg-place__save'}
+      aria-pressed={on}
+      aria-label={t(on ? 'fav.remove' : 'fav.add')}
+      onClick={() => {
+        toggleFavourite(id);
+      }}
+    >
+      <Icon name="bookmark" size={22} />
+    </button>
   );
 }
 
@@ -509,9 +612,15 @@ function GroupOnMap({
   );
 }
 
+/** Names beside the pins drop the honorifics; the card and the list keep the full name. */
+const shortName = (name: string): string =>
+  name.replace(/\b(Sri|Sree|Shri|Uma|Swamy|Swami)\b\s*/g, '').trim();
+
 export default function MapScreen() {
-  const chips = useSignal(false);
-  const cardClosed = useSignal(false);
+  const onlyGroup = useSignal(false);
+  // The map opens filling the screen; the places list and group card are one tap away.
+  const full = useSignal(true);
+  const centreOn = useSignal<{ lat: number; lng: number } | null>(null);
   const group = useMapGroup();
   const people = mapPeople(group.members);
   const live = useSignal<ComponentType<LiveMapProps> | null>(null);
@@ -520,7 +629,7 @@ export default function MapScreen() {
   const attempt = useSignal(0);
   const outside = useSignal(false);
   const places = useSignal<readonly Place[]>([]);
-  const filter = useSignal<Filter>('all');
+  const filter = useSignal<Filter>('main');
   const selectedId = useSignal<string | null>(null);
 
   useEffect(() => {
@@ -553,26 +662,47 @@ export default function MapScreen() {
   const position = deviceLocation.value.status === 'on' ? deviceLocation.value.position : null;
   const focused = mapFocus.value;
   const LiveMap = live.value;
-  const visible =
+  const visible = places.value.filter((place) =>
     filter.value === 'all'
-      ? places.value
-      : places.value.filter((place) => place.category === filter.value);
+      ? true
+      : filter.value === 'main'
+        ? place.category === 'ghat' || LANDMARKS.includes(place.id)
+        : place.category === filter.value,
+  );
 
-  const visibleOnMap = visible.filter(onMap);
+  // "Only my group" clears the places so that only members' pins are left.
+  const visibleOnMap = onlyGroup.value && group.state === 'in' ? [] : visible.filter(onMap);
+  const showFilter = (next: Filter): void => {
+    filter.value = next;
+    selectedId.value = null;
+  };
 
-  // The design keeps one ghat card over the map: the place asked for, else the main Pushkar Ghat.
+  // One card over the map: a place sent from another screen, else the tapped pin, else Pushkar Ghat.
   const ghats = places.value.filter((place) => place.category === 'ghat' && onMap(place));
-  const mainGhat = ghats.find((place) => place.name.startsWith('Pushkar')) ?? ghats[0];
+  const shown =
+    places.value.find((place) => place.id === selectedId.value) ??
+    ghats.find((place) => place.name.startsWith('Pushkar')) ??
+    ghats[0];
+  const from = position !== null && !outside.value ? position : null;
+  const target = focused ?? shown;
   const card =
-    focused ??
-    (mainGhat === undefined || selectedId.value !== null || cardClosed.value
+    target === undefined
       ? null
       : {
-          name: placeName(mainGhat),
-          subtitle: mainGhat.area ?? t(CATEGORY_KEY[mainGhat.category]),
-          lat: mainGhat.lat,
-          lng: mainGhat.lng,
-        });
+          name: focused?.name ?? placeName(target as Place),
+          subtitle:
+            from !== null
+              ? t('map.places.away', { km: distanceKm(from, target).toFixed(1) })
+              : (focused?.subtitle ??
+                (target as Place).area ??
+                t(CATEGORY_KEY[(target as Place).category])),
+          lat: target.lat,
+          lng: target.lng,
+        };
+  const select = (id: string): void => {
+    mapFocus.value = null;
+    selectedId.value = id;
+  };
 
   return (
     <>
@@ -581,9 +711,9 @@ export default function MapScreen() {
           type="button"
           class="fg-icon-button"
           aria-label={t('fg.map.layers')}
-          aria-pressed={chips.value}
+          aria-pressed={filter.value === 'all'}
           onClick={() => {
-            chips.value = !chips.value;
+            showFilter(filter.value === 'all' ? 'main' : 'all');
           }}
         >
           <Icon name="layers" size={22} />
@@ -606,81 +736,118 @@ export default function MapScreen() {
         </div>
       ) : (
         <>
-          <div class="map-stage">
+          <div class={full.value ? 'map-stage is-full' : 'map-stage'}>
             <LiveMap
               flavor={flavorFor(theme.value)}
               position={position}
               places={visibleOnMap}
               placeLabel={pinLabel}
               selectedId={selectedId.value}
-              onSelect={(id) => {
-                selectedId.value = id;
-              }}
+              onSelect={select}
+              start={START}
+              highlightId={focused === null ? (shown?.id ?? null) : null}
+              pinText={(place) => ({
+                text: shortName(placeName(place)),
+                key: place.category === 'ghat' || LANDMARKS.includes(place.id),
+              })}
+              northLabel={t('fg.map.north')}
+              full={full.value}
+              centreOn={centreOn.value}
               onOutside={(value) => {
                 outside.value = value;
               }}
               people={people}
               focus={focused}
             />
-            {chips.value && places.value.length > 0 ? (
-              <CategoryChips
-                filter={filter.value}
-                places={places.value}
-                onChange={(next) => {
-                  filter.value = next;
-                  selectedId.value = null;
-                }}
-              />
+            {FLAGS.myGroup ? (
+              <a class="map-group" href={hrefFor('group')}>
+                <Icon name="group" size={22} />
+                <span>
+                  <strong>{t('module.group.title')}</strong>
+                  {group.state === 'in' ? (
+                    <small>
+                      {t('group.live.online', {
+                        n: group.members.filter((member) => member.online).length,
+                      })}
+                    </small>
+                  ) : null}
+                </span>
+                <Icon name="next" size={16} />
+              </a>
             ) : null}
-            {FLAGS.geolocation ? <LocateFab /> : null}
-          </div>
-          {card === null ? null : (
-            <section class="fg-card fg-place" aria-label={card.name}>
-              <div class="fg-place__row">
-                <img src="/design/map-card.webp" width={92} height={76} alt="" aria-hidden="true" />
-                <div class="fg-line-card__text">
-                  <h2>{card.name}</h2>
-                  <p>{card.subtitle}</p>
-                </div>
+            {full.value && FLAGS.geolocation && locateText(outside.value) !== null ? (
+              <p class="map-locate-note" role="status">
+                {locateText(outside.value)}
+              </p>
+            ) : null}
+            <div class="map-fabs">
+              <button
+                type="button"
+                class="map-fab"
+                aria-label={t(full.value ? 'fg.map.exitFull' : 'fg.map.full')}
+                aria-pressed={full.value}
+                onClick={() => {
+                  full.value = !full.value;
+                }}
+              >
+                <Icon name={full.value ? 'shrink' : 'expand'} size={22} />
+              </button>
+              {FLAGS.geolocation ? (
+                <LocateFab />
+              ) : card === null ? null : (
                 <button
                   type="button"
-                  class="fg-icon-button"
-                  aria-label={t('more.close')}
+                  class="map-fab"
+                  aria-label={t('fg.map.centre')}
                   onClick={() => {
-                    mapFocus.value = null;
-                    cardClosed.value = true;
+                    centreOn.value = { lat: card.lat, lng: card.lng };
                   }}
                 >
-                  <Icon name="close" size={16} />
+                  <Icon name="navigate" size={24} />
                 </button>
+              )}
+            </div>
+          </div>
+          <div class="map-drawer" aria-hidden="true" />
+          {card === null ? null : (
+            <section class="fg-card fg-place" aria-label={card.name}>
+              <PlacePicture category={focused === null ? shown?.category : undefined} />
+              <div class="fg-place__text">
+                <h2>{card.name}</h2>
+                <p>
+                  <Icon name="pin" size={15} />
+                  {card.subtitle}
+                </p>
               </div>
-              <a
-                class="fg-button"
-                href={osmDirectionsUrl(card.lat, card.lng)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t('fg.map.directions')} ↗
-                <span class="visually-hidden">{t('links.opensNewTab')}</span>
-              </a>
+              {focused === null && shown?.category === 'ghat' ? <SaveButton id={shown.id} /> : null}
+              <div class="fg-place__foot">
+                {/* Places come from OpenStreetMap and the organisers have not checked them. */}
+                {focused === null ? (
+                  <span class="fg-place__badge">{t('fg.map.unverified')}</span>
+                ) : null}
+                <a
+                  class="fg-button"
+                  href={googleDirectionsUrl(card.lat, card.lng)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Icon name="external" size={18} />
+                  {t('fg.map.directions')} ↗
+                  <span class="visually-hidden">{t('links.opensNewTab')}</span>
+                </a>
+              </div>
             </section>
           )}
           {places.value.length > 0 ? (
             <MapSheet
               places={visible}
-              selected={places.value.find((place) => place.id === selectedId.value)}
+              all={places.value}
+              filter={filter.value}
+              onFilter={showFilter}
               selectedId={selectedId.value}
-              from={position !== null && !outside.value ? position : null}
-              onSelect={(id) => {
-                selectedId.value = id;
-              }}
+              from={from}
+              onSelect={select}
             />
-          ) : null}
-          {group.state === 'in' ? (
-            <p class={sharing.value ? 'state-line is-on' : 'state-line'} role="status">
-              <span class="state-line__dot" aria-hidden="true" />
-              {t(sharing.value ? 'group.live.sharingOn' : 'map.sharing.off')}
-            </p>
           ) : null}
         </>
       )}
@@ -736,11 +903,13 @@ export default function MapScreen() {
             </div>
           </>
         ) : null}
-        <div class="actions">
-          <a class="button button--secondary" href={hrefFor('group')}>
-            <Bi k="map.manage" />
-          </a>
-        </div>
+        {FLAGS.myGroup ? null : (
+          <div class="actions">
+            <a class="button button--secondary" href={hrefFor('group')}>
+              <Bi k="map.manage" />
+            </a>
+          </div>
+        )}
         {/* Every note sits together at the bottom, not between the map and its controls. */}
         <div class="page-foot">
           {LiveMap === null ? null : <p class="note">{t('map.live.area')}</p>}
@@ -748,6 +917,16 @@ export default function MapScreen() {
           <p class="note">{t('map.attribution')}</p>
         </div>
       </Fold>
+      {FLAGS.myGroup && LiveMap !== null ? (
+        <GroupCard
+          state={group.state}
+          members={group.members}
+          onlyGroup={onlyGroup.value}
+          onOnlyGroup={(next) => {
+            onlyGroup.value = next;
+          }}
+        />
+      ) : null}
     </>
   );
 }

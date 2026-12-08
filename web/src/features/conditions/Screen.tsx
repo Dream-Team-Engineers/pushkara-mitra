@@ -14,6 +14,7 @@ import {
 } from '../partners/VolunteerStrip';
 import { favourites, favouritesFirst } from '../../shared/prefs/favourites';
 import { AlertBanner } from '../../shared/ui/AlertBanner';
+import { Icon } from '../../shared/ui/Icon';
 import { GhatThumb } from '../../shared/ui/GhatThumb';
 import { StarButton } from '../../shared/ui/StarButton';
 import { Bi } from '../../shared/ui/Bi';
@@ -218,7 +219,10 @@ export function ConditionsExtras() {
       <ul class="tile-grid">
         {TILES.map((tile) => (
           <li key={tile.id} class="tile">
-            <h2 class="tile__title">{t(tile.title)}</h2>
+            <h2 class="tile__title">
+              {tile.id === 'river' ? <Icon name="waves" size={22} /> : null}
+              {t(tile.title)}
+            </h2>
             {tile.id === 'weather' && weather !== null ? (
               <div class="tile__live">
                 <WeatherGlyph condition={weather.condition} />
@@ -244,13 +248,17 @@ export function ConditionsExtras() {
                 </div>
               )
             ) : (
-              <p>{t('crowd.noData')}</p>
+              <div class="tile__live">
+                <img src="/design/home/weather.svg" width={56} height={56} alt="" />
+                <p>{t('crowd.noData')}</p>
+              </div>
             )}
           </li>
         ))}
       </ul>
       <section class="section" aria-labelledby="safety-title">
         <h2 id="safety-title" class="section__title">
+          <Icon name="megaphone" size={24} />
           <Bi k="conditions.safety" />
         </h2>
         {alerts !== null && alerts.length > 0 ? (

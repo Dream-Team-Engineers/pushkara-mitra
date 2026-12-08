@@ -1,6 +1,7 @@
 import { hrefFor } from '../../app/router';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
 import { ScreenHeader } from '../../shared/ui/Layout';
+import { GROUP_MESSAGES } from '../../shared/flags/flags';
 
 /**
  * Privacy notice for sign-in. DRAFT: written from what the code does (docs/legal/privacy-notice-v1-draft.md,
@@ -10,6 +11,8 @@ const SECTIONS: readonly (readonly [MessageKey, MessageKey])[] = [
   ['privacy.who.h', 'privacy.who.p'],
   ['privacy.what.h', 'privacy.what.p'],
   ['privacy.keep.h', 'privacy.keep.p'],
+  // Only where group messages are built in (ADR 0023).
+  ...(GROUP_MESSAGES ? ([['privacy.messages.h', 'privacy.messages.p']] as const) : []),
   ['privacy.child.h', 'privacy.child.p'],
   ['privacy.choices.h', 'privacy.choices.p'],
   ['privacy.contact.h', 'privacy.contact.p'],

@@ -1,5 +1,12 @@
 import { groupJoinCode, randomId, sha256Hex } from '../db/ids';
-import type { ConsentPurpose, CrowdLevel, Repository, SosCategory } from '../db/repository';
+import { PUBLISHED_CONTENT } from '../content/publishedContent';
+import type {
+  ConsentPurpose,
+  CrowdLevel,
+  NoticeKind,
+  Repository,
+  SosCategory,
+} from '../db/repository';
 import { envFlags } from '../flags';
 import { istPeriods } from '../http/istTime';
 import { handlePartners, PARTNER_PATHS } from './partners';
@@ -32,6 +39,8 @@ import {
  *   POST   /api/v1/groups/{id}/rename  owner changes the (required, unique) name [flag FLAG_GROUPS]
  *   GET    /api/v1/groups/{id}/members everyone in the group: handle, role, first name [FLAG_GROUPS]
  *   GET    /api/v1/groups/{id}/live    WebSocket to the in-memory live room   [+ FLAG_GROUP_LOCATION]
+ *   GET    /api/v1/groups/{id}/notices ready-made messages to the group     [+ FLAG_GROUP_MESSAGES]
+ *   POST   /api/v1/groups/{id}/notices send one of them (ADR 0023)          [+ FLAG_GROUP_MESSAGES]
  *   POST   /api/v1/ping                count one app open or install         [flag FLAG_METRICS]
  *   /api/v1/partners/...               priests and volunteers (ADR 0019)      [flag FLAG_PARTNERS]
  *   POST   /api/v1/sos                 SOS intake, no sign-in, no location    [flag FLAG_SOS]
@@ -59,7 +68,7 @@ export function groupExpirySeconds(now: number): number {
 const INVITE_USES = 50;
 const GROUP_ID = /^[a-z2-7]{26}$/;
 const GROUP_ACTION =
-  /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|removed|allow|members|rename|newcode|transfer)$/;
+  /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|removed|allow|members|rename|newcode|transfer|notices)$/;
 /** Longest first name kept for a member (ADR 0017, migration 0009). */
 const MEMBER_NAME_MAX = 20;
 
@@ -606,6 +615,68 @@ async function members(
   });
 }
 
+const NOTICE_KINDS: readonly NoticeKind[] = ['safe', 'where', 'wait', 'meet', 'lost'];
+/** A message is gone a day after it is sent, and one person waits this long between two. */
+export const NOTICE_LIFETIME_SECONDS = 24 * 60 * 60;
+export const NOTICE_QUIET_SECONDS = 30;
+/** Only a published ghat may be named, so the field cannot carry typed text. */
+const PUBLISHED_GHATS: ReadonlySet<string> = new Set<string>(
+  PUBLISHED_CONTENT.ghats.dataset.items.map((item) => String(item.id)),
+);
+
+/** Ready-made messages between members (ADR 0023): no typed text, no position. */
+async function notices(
+  request: Request,
+  repo: Repository,
+  now: number,
+  signed: Signed,
+  groupId: string,
+): Promise<Response> {
+  if (request.method === 'GET') {
+    // Not a member, or the group is closed or gone: the same answer, so ids cannot be probed.
+    const rows = await repo.listNotices(signed.subjectRef, groupId, iso(now));
+    if (rows === null) return fail('NOT_FOUND', 404);
+    return ok({
+      notices: rows.map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        ghatId: row.ghatId,
+        from: row.name ?? '',
+        you: row.subjectRef === signed.subjectRef,
+        at: row.createdAt,
+      })),
+    });
+  }
+  if (request.method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'GET, POST' });
+  if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  if (!hasOnlyKeys(body, ['kind', 'ghatId'])) return fail('INVALID_REQUEST', 400);
+  const { kind, ghatId } = body;
+  if (typeof kind !== 'string' || !NOTICE_KINDS.includes(kind as NoticeKind)) {
+    return fail('INVALID_REQUEST', 400);
+  }
+  // "Meet" needs a ghat, "lost" may name one, the others carry none.
+  const named = typeof ghatId === 'string' && PUBLISHED_GHATS.has(ghatId);
+  const allowed = kind === 'meet' ? named : ghatId === null || (kind === 'lost' && named);
+  if (!allowed) return fail('INVALID_REQUEST', 400);
+  const result = await repo.addNotice({
+    groupId,
+    subjectRef: signed.subjectRef,
+    kind: kind as NoticeKind,
+    ghatId: named ? ghatId : null,
+    nowIso: iso(now),
+    expiresIso: iso(now + NOTICE_LIFETIME_SECONDS),
+    quietSinceIso: iso(now - NOTICE_QUIET_SECONDS),
+    hourAgoIso: iso(now - 60 * 60),
+  });
+  if (result === 'none') return fail('NOT_FOUND', 404);
+  if (result === 'limit') {
+    return fail('RATE_LIMITED', 429, { 'Retry-After': String(NOTICE_QUIET_SECONDS) });
+  }
+  return ok({ sent: true }, 201);
+}
+
 async function groups(
   request: Request,
   deps: V1Deps,
@@ -707,7 +778,7 @@ async function groups(
   }
 
   const match =
-    /^\/([a-z2-7]{26})\/(invite|leave|live|remove|removed|allow|members|rename|newcode|transfer)$/.exec(
+    /^\/([a-z2-7]{26})\/(invite|leave|live|remove|removed|allow|members|rename|newcode|transfer|notices)$/.exec(
       rest,
     );
   if (match !== null) {
@@ -716,6 +787,7 @@ async function groups(
     if (match[2] === 'live') return live(request, deps, repo, now, signed, id);
     if (match[2] === 'members') return members(request, repo, now, signed, id);
     if (match[2] === 'removed') return removedPeople(request, repo, now, signed, id);
+    if (match[2] === 'notices') return notices(request, repo, now, signed, id);
     if (request.method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
     if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
     if (match[2] === 'leave') {
@@ -787,6 +859,9 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
   if (isSos && !flags.isEnabled('sos')) return fail('NOT_FOUND', 404);
   if (isGroups && !flags.isEnabled('groups')) return fail('NOT_FOUND', 404);
   if (isCrowd && !flags.isEnabled('crowd')) return fail('NOT_FOUND', 404);
+  if (isGroups && path.endsWith('/notices') && !flags.isEnabled('group-messages')) {
+    return fail('NOT_FOUND', 404);
+  }
   if (isPartners && !flags.isEnabled('partners')) return fail('NOT_FOUND', 404);
 
   const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';

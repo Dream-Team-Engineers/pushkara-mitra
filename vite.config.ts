@@ -66,14 +66,15 @@ export default defineConfig(({ mode }) => {
       // Real groups (create, join, members): staging and release builds (flags.ts, ADR 0017).
       // Live position sharing is a separate flag and stays staging only.
       'import.meta.env.VITE_GROUPS': JSON.stringify(staging || release ? 'enabled' : ''),
+      // Ready-made group messages: staging build only (ADR 0023).
+      'import.meta.env.VITE_GROUP_MESSAGES': JSON.stringify(staging ? 'enabled' : ''),
       // Partners (priests and volunteers): staging and release builds (flags.ts, ADR 0019, ADR 0020).
       'import.meta.env.VITE_PARTNERS': JSON.stringify(staging || release ? 'enabled' : ''),
       // App-open and install counters for the staff dashboard: staging build only (ADR 0018).
       'import.meta.env.VITE_METRICS': JSON.stringify(mode === 'staging' ? 'enabled' : ''),
-      // New Travel guide screen: staging and release builds (owner approved for production
-      // 2026-12-04). ROLLBACK to the previous Travel screen: change `staging || release` below to
-      // `false`, rebuild and redeploy.
-      'import.meta.env.VITE_TRAVEL_GUIDE': JSON.stringify(staging || release ? 'enabled' : ''),
+      // Travel: off, so every build shows the screen drawn by the owner (2026-12-08). ROLLBACK to
+      // the Transport Guide: change '' below to 'enabled', rebuild and redeploy.
+      'import.meta.env.VITE_TRAVEL_GUIDE': JSON.stringify(''),
       // Live Conditions screen (wave strips, gauges, alert banner): staging only. Production keeps
       // the previous screen (owner decision 2026-12-04).
       'import.meta.env.VITE_CONDITIONS_LIVE': JSON.stringify(staging ? 'enabled' : ''),

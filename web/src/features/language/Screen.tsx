@@ -10,11 +10,18 @@ const OPTIONS: readonly { id: Locale; glyph: string; english: string }[] = [
   { id: 'hi', glyph: 'हि', english: 'Hindi' },
 ];
 
+const OTHERS: readonly { id: Locale; title: string }[] = [
+  { id: 'te', title: 'భాషను ఎంచుకోండి' },
+  { id: 'en', title: 'Choose your language' },
+  { id: 'hi', title: 'भाषा चुनें' },
+];
+
 /** Choose Your Language, as drawn in the design. Names stay in their own script. */
 export default function LanguageScreen() {
   const failed = useSignal(false);
   return (
     <div class="fg-lang">
+      <img class="fg-lang__mandala" src="/design/home/mandala.webp" alt="" aria-hidden="true" />
       <img
         class="fg-lang__logo"
         src="/design/logo.webp"
@@ -26,7 +33,14 @@ export default function LanguageScreen() {
       <h1 id="screen-title" tabIndex={-1}>
         {t('fg.lang.title')}
       </h1>
-      <p>{t('fg.lang.sub')}</p>
+      {/* Readable before any language is chosen: the other two scripts, whatever is selected. */}
+      <p class="fg-lang__also">
+        {OTHERS.filter((other) => other.id !== locale.value).map((other) => (
+          <span key={other.id} lang={other.id}>
+            {other.title}
+          </span>
+        ))}
+      </p>
       <div class="fg-lang__list">
         {OPTIONS.map((option) => (
           <button
@@ -46,13 +60,11 @@ export default function LanguageScreen() {
             </span>
             <span class="fg-lang__name">
               <span lang={option.id}>{LOCALE_NAMES[option.id]}</span>
-              <small lang="en">{option.english}</small>
+              {option.id === 'en' ? null : <small lang="en">{option.english}</small>}
             </span>
-            {locale.value === option.id ? (
-              <span class="fg-lang__tick">
-                <Icon name="check" size={15} />
-              </span>
-            ) : null}
+            <span class="fg-lang__tick" aria-hidden="true">
+              {locale.value === option.id ? <Icon name="check" size={16} /> : null}
+            </span>
           </button>
         ))}
       </div>
@@ -67,7 +79,7 @@ export default function LanguageScreen() {
       >
         {t('fg.continue')} →
       </a>
-      <img class="fg-lang__skyline" src="/design/home/footer.svg" alt="" aria-hidden="true" />
+      <img class="fg-lang__skyline" src="/design/foot-bridge.webp" alt="" aria-hidden="true" />
     </div>
   );
 }

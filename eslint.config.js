@@ -16,6 +16,8 @@ export default tseslint.config(
       'dist/',
       'coverage/',
       '.wrangler/',
+      // Local tool runtime files, ignored by git
+      '.github/modernize/',
       'public/sw.js',
       'web/build/sw.template.js',
     ],

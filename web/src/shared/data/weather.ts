@@ -18,6 +18,26 @@ export interface Weather {
   readonly windKmh: number;
   readonly condition: WeatherCondition | null;
   readonly rainMm: number | null;
+  readonly pressureHpa?: number;
+  readonly windFromDeg?: number;
+  readonly highC?: number;
+  readonly lowC?: number;
+  readonly hourly?: readonly HourlyForecast[];
+  readonly daily?: readonly DailyForecast[];
+}
+
+export interface HourlyForecast {
+  readonly time: string;
+  readonly tempC: number;
+  readonly condition: WeatherCondition | null;
+}
+
+export interface DailyForecast {
+  /** India-time calendar day, YYYY-MM-DD. */
+  readonly date: string;
+  readonly highC: number;
+  readonly lowC: number;
+  readonly condition: WeatherCondition | null;
 }
 
 const WEATHER_PATH = '/api/public/weather';
@@ -30,9 +50,55 @@ const MINUTE = 60_000;
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+const isTemp = (value: unknown): value is number => isNumber(value) && value >= -50 && value <= 60;
+
+const isCondition = (value: unknown): boolean =>
+  value === null || (typeof value === 'string' && CONDITIONS.includes(value));
+
+function isHourly(value: unknown): value is HourlyForecast {
+  if (typeof value !== 'object' || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r['time'] === 'string' &&
+    !Number.isNaN(Date.parse(r['time'])) &&
+    isTemp(r['tempC']) &&
+    isCondition(r['condition'])
+  );
+}
+
+function isDaily(value: unknown): value is DailyForecast {
+  if (typeof value !== 'object' || value === null) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    typeof r['date'] === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(r['date']) &&
+    isTemp(r['highC']) &&
+    isTemp(r['lowC']) &&
+    isCondition(r['condition'])
+  );
+}
+
+const isOptional = (value: unknown, min: number, max: number): boolean =>
+  value === undefined || (isNumber(value) && value >= min && value <= max);
+
+const isOptionalList = (value: unknown, check: (item: unknown) => boolean): boolean =>
+  value === undefined || (Array.isArray(value) && value.length <= 48 && value.every(check));
+
 export function isWeather(value: unknown): value is Weather {
   if (typeof value !== 'object' || value === null) return false;
   const r = value as Record<string, unknown>;
+  return (
+    isOptional(r['pressureHpa'], 800, 1100) &&
+    isOptional(r['windFromDeg'], 0, 359) &&
+    isOptional(r['highC'], -50, 60) &&
+    isOptional(r['lowC'], -50, 60) &&
+    isOptionalList(r['hourly'], isHourly) &&
+    isOptionalList(r['daily'], isDaily) &&
+    isCurrent(r)
+  );
+}
+
+function isCurrent(r: Record<string, unknown>): boolean {
   return (
     typeof r['updatedAt'] === 'string' &&
     !Number.isNaN(Date.parse(r['updatedAt'])) &&

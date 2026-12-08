@@ -5,13 +5,19 @@ import type { WeatherCondition } from '../../data/weather';
  * is always rendered alongside in text), so hidden from assistive technology. CSS pauses its subtle
  * motion in reduced-motion and high-contrast outdoor modes.
  */
-export function WeatherGlyph({ condition }: { readonly condition: WeatherCondition | null }) {
+export function WeatherGlyph({
+  condition,
+  size = 34,
+}: {
+  readonly condition: WeatherCondition | null;
+  readonly size?: number;
+}) {
   const kind = condition ?? 'partly';
   return (
     <svg
       class={`wglyph wglyph--${kind}`}
-      width={34}
-      height={34}
+      width={size}
+      height={size}
       viewBox="0 0 32 32"
       fill="none"
       stroke="currentColor"

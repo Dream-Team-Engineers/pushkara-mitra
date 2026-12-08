@@ -32,17 +32,18 @@ Mitigations that exist today: strict CSP and security headers (tested), pinned t
 
 ## Abuse cases
 
-| ID    | Abuse case                                         | Primary mitigations (planned unless noted)                                               |
-| ----- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| AB-01 | Stalking or coercion through location sharing      | Opt-in per session, visible indicator, instant stop, auto-expiry, no history (ADR 0004)  |
-| AB-02 | Coercion to share location within a family         | Per-person controls, quiet-exit design, no hidden mode                                   |
-| AB-03 | Compromised account used to track others           | Re-authentication for sharing, session limits, anomaly alerts                            |
-| AB-04 | Fake official groups or fake "government" accounts | Never look official, government disclaimer, verified-organiser path decided with counsel |
-| AB-05 | Vendor fraud (fake or look-alike vendors)          | Vendor verification, report button, takedown path                                        |
-| AB-06 | Missing-person impersonation or false report       | Verification with authorities, rate limits, review                                       |
-| AB-07 | Payment phishing using our brand                   | Fixed payment domains, no payment links in messages, user education                      |
-| AB-08 | Directory scraping                                 | Rate limits, bot controls, no bulk export                                                |
-| AB-09 | Supply-chain attack on dependencies or actions     | SHA-pinned actions, lockfile, licence and vulnerability checks, SBOM                     |
+| ID    | Abuse case                                                                                               | Primary mitigations (planned unless noted)                                                                                                                        |
+| ----- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AB-01 | Stalking or coercion through location sharing                                                            | Opt-in per session, visible indicator, instant stop, auto-expiry, no history (ADR 0004)                                                                           |
+| AB-02 | Coercion to share location within a family                                                               | Per-person controls, quiet-exit design, no hidden mode                                                                                                            |
+| AB-03 | Compromised account used to track others                                                                 | Re-authentication for sharing, session limits, anomaly alerts                                                                                                     |
+| AB-04 | Fake official groups or fake "government" accounts                                                       | Never look official, government disclaimer, verified-organiser path decided with counsel                                                                          |
+| AB-05 | Vendor fraud (fake or look-alike vendors)                                                                | Vendor verification, report button, takedown path                                                                                                                 |
+| AB-06 | Missing-person impersonation or false report                                                             | Verification with authorities, rate limits, review                                                                                                                |
+| AB-07 | Payment phishing using our brand                                                                         | Fixed payment domains, no payment links in messages, user education                                                                                               |
+| AB-08 | Directory scraping                                                                                       | Rate limits, bot controls, no bulk export                                                                                                                         |
+| AB-09 | Supply-chain attack on dependencies or actions                                                           | SHA-pinned actions, lockfile, licence and vulnerability checks, SBOM                                                                                              |
+| AB-10 | Misuse of group messages (flooding, a stranger with a leaked code, "I am lost" taken for emergency help) | Built for staging: members only, five fixed messages, 30 s and 20 per hour limits, 50 per group, owner removal deletes the messages, "not an SOS" line (ADR 0023) |
 
 ## Open items
 

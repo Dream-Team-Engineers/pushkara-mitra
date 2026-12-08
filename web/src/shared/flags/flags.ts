@@ -17,6 +17,7 @@ interface BuildEnv {
   readonly VITE_DEVICE_LOCATION?: string;
   readonly VITE_SHOW_SAMPLES?: string;
   readonly VITE_GROUPS?: string;
+  readonly VITE_GROUP_MESSAGES?: string;
   readonly VITE_METRICS?: string;
   readonly VITE_PARTNERS?: string;
   readonly VITE_TRAVEL_GUIDE?: string;
@@ -44,9 +45,9 @@ export const SHOW_SAMPLES: boolean = BUILD_ENV.VITE_SHOW_SAMPLES === 'enabled';
 export const COUNT_OPENS: boolean = BUILD_ENV.VITE_METRICS === 'enabled';
 
 /**
- * New Travel guide screen (accordion of how to reach, sourced facts, live hubs). Staging build only
- * until the owner approves it for production; the previous Travel screen stays in the code and
- * returns when this is off. ROLLBACK: set VITE_TRAVEL_GUIDE to '' in vite.config.ts and push.
+ * Transport Guide screen (accordion of how to reach, sourced facts, live hubs). Off since
+ * 2026-12-08: the Travel screen drawn by the owner is shown instead. ROLLBACK: set
+ * VITE_TRAVEL_GUIDE to 'enabled' in vite.config.ts and ship.
  * Build-time constant, not read from the URL, storage or the network.
  */
 export const TRAVEL_GUIDE: boolean = BUILD_ENV.VITE_TRAVEL_GUIDE === 'enabled';
@@ -57,6 +58,13 @@ export const TRAVEL_GUIDE: boolean = BUILD_ENV.VITE_TRAVEL_GUIDE === 'enabled';
  * green wave strip is not wanted there). Build-time constant, not read from the URL or storage.
  */
 export const CONDITIONS_LIVE: boolean = BUILD_ENV.VITE_CONDITIONS_LIVE === 'enabled';
+
+/**
+ * Ready-made group messages (ADR 0023): staging build only, until the owner approves a release.
+ * The Worker has its own switch (FLAG_GROUP_MESSAGES). Build-time constant, not read from the URL,
+ * storage or the network.
+ */
+export const GROUP_MESSAGES: boolean = BUILD_ENV.VITE_GROUP_MESSAGES === 'enabled';
 
 export const FLAGS = {
   /**

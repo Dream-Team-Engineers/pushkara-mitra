@@ -57,7 +57,51 @@ describe('parseForecast', () => {
       windKmh: 12,
       condition: 'partly',
       rainMm: 0.2,
+      highC: 32,
+      lowC: 32,
+      hourly: [{ time: '2026-11-28T13:00:00.000Z', tempC: 32, condition: 'partly' }],
+      daily: [{ date: '2026-11-28', highC: 32, lowC: 32, condition: 'partly' }],
     });
+  });
+
+  it('groups the series into India-time days and passes on pressure and wind direction', () => {
+    const hour = (time: string, temp: number, symbol: string): unknown => ({
+      time,
+      data: {
+        instant: {
+          details: {
+            air_temperature: temp,
+            relative_humidity: 70,
+            wind_speed: 3,
+            air_pressure_at_sea_level: 1011.6,
+            wind_from_direction: 225.4,
+          },
+        },
+        next_1_hours: { summary: { symbol_code: symbol }, details: { precipitation_amount: 0 } },
+      },
+    });
+    const body = {
+      properties: {
+        timeseries: [
+          hour('2026-12-08T04:00:00Z', 28, 'fair_day'),
+          hour('2026-12-08T06:30:00Z', 32, 'partlycloudy_day'),
+          hour('2026-12-08T20:00:00Z', 24, 'rain'),
+          hour('2026-12-09T06:30:00Z', 33, 'lightrain'),
+        ],
+      },
+    };
+    const weather = parseForecast(body);
+    expect(weather).toMatchObject({
+      pressureHpa: 1012,
+      windFromDeg: 225,
+      highC: 32,
+      lowC: 28,
+    });
+    expect(weather?.hourly).toHaveLength(4);
+    expect(weather?.daily).toEqual([
+      { date: '2026-12-08', highC: 32, lowC: 28, condition: 'partly' },
+      { date: '2026-12-09', highC: 33, lowC: 24, condition: 'rain' },
+    ]);
   });
 
   it('refuses a reply that is not shaped as expected or has impossible values', () => {

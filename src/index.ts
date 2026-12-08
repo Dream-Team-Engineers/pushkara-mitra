@@ -88,6 +88,8 @@ export interface Env {
   DB?: D1Database;
   /** Kill switches. A feature is on only when its variable is exactly `enabled` (see src/flags.ts). */
   FLAG_GROUPS?: string;
+  /** Ready-made group messages (ADR 0023); needs FLAG_GROUPS and migration 0015. */
+  FLAG_GROUP_MESSAGES?: string;
   /** Live group room (ADR 0017); needs FLAG_GROUPS too. */
   FLAG_GROUP_LOCATION?: string;
   FLAG_SOS?: string;
@@ -356,6 +358,11 @@ export default {
     const sheetsConfigured =
       (env.GOOGLE_SHEET_ID ?? '').trim() !== '' && (env.GOOGLE_SA_JSON ?? '').trim() !== '';
     const jobs: Promise<unknown>[] = [];
+    // Group messages last 24 hours (ADR 0023). Only where the feature, and so its table, exists.
+    const store = repositoryFor(env);
+    if (env.FLAG_GROUP_MESSAGES === 'enabled' && store !== undefined) {
+      jobs.push(store.purgeExpiredNotices(new Date().toISOString()));
+    }
     const at = new Date(controller.scheduledTime);
     const onTheHour = at.getUTCMinutes() === 0;
     if (sheetsConfigured) jobs.push(syncNoticesFromSheets(env));

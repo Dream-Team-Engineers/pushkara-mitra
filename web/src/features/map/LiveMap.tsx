@@ -68,6 +68,47 @@ function toGeoJson(places: readonly Place[]) {
   };
 }
 
+/** Everything a pin's name must not be written over. */
+const KEEP_CLEAR =
+  '.map-pin-holder, .map-group, .map-fab, .maplibregl-ctrl, .fg-sos-fab, .map-stage.is-full ~ .fg-place';
+
+/**
+ * Writes each pin's name on whichever side is clear, and leaves it out when neither is, so that
+ * names are never cut off at the edge or written over each other. The selected pin goes first.
+ */
+function arrangeNames(box: HTMLElement): void {
+  const frame = box.getBoundingClientRect();
+  if (frame.width === 0) return;
+  const taken = [...document.querySelectorAll(KEEP_CLEAR)].map((el) => el.getBoundingClientRect());
+  const labels = [...box.querySelectorAll<HTMLElement>('.map-pin__label')].sort(
+    (a, b) =>
+      Number(b.previousElementSibling?.classList.contains('is-selected')) -
+      Number(a.previousElementSibling?.classList.contains('is-selected')),
+  );
+  const clear = (rect: DOMRect): boolean =>
+    rect.left >= frame.left &&
+    rect.right <= frame.right &&
+    taken.every(
+      (other) =>
+        other.width === 0 ||
+        rect.right <= other.left ||
+        rect.left >= other.right ||
+        rect.bottom <= other.top ||
+        rect.top >= other.bottom,
+    );
+  for (const label of labels) {
+    label.classList.remove('is-left', 'is-crowded');
+    let rect = label.getBoundingClientRect();
+    if (rect.width === 0) continue;
+    if (!clear(rect)) {
+      label.classList.add('is-left');
+      rect = label.getBoundingClientRect();
+    }
+    if (clear(rect)) taken.push(rect);
+    else label.classList.add('is-crowded');
+  }
+}
+
 /** A group member who is sharing, drawn as a labelled dot (ADR 0017). Memory only. */
 export interface MapPerson {
   readonly id: string;
@@ -92,6 +133,18 @@ export interface LiveMapProps {
   readonly people?: readonly MapPerson[];
   /** Optional focused stay/station/hub chosen from another screen. */
   readonly focus?: MapFocus | null;
+  /** Short name written beside a pin; `key` places show it always, others only when selected. */
+  readonly pinText?: (place: Place) => { readonly text: string; readonly key: boolean };
+  /** Drawn as selected without moving the map (the place the card shows). */
+  readonly highlightId?: string | null;
+  /** Accessible name of the north button; no button when not given. */
+  readonly northLabel?: string;
+  /** Filling the screen: one finger moves the map, as there is no page to scroll behind it. */
+  readonly full?: boolean;
+  /** Where the map opens; the whole-region view when not given. */
+  readonly start?: { readonly lat: number; readonly lng: number; readonly zoom: number };
+  /** A new object each time the "centre" button is pressed. */
+  readonly centreOn?: { readonly lat: number; readonly lng: number } | null;
 }
 
 export function LiveMap({
@@ -104,6 +157,12 @@ export function LiveMap({
   onSelect,
   people = [],
   focus = null,
+  start,
+  centreOn = null,
+  pinText,
+  highlightId = null,
+  northLabel,
+  full = false,
 }: LiveMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
@@ -115,8 +174,8 @@ export function LiveMap({
   const fitted = useRef(false);
   const styledWith = useRef(flavor);
   // The latest props, read by map event handlers that are registered once.
-  const latest = useRef({ places, placeLabel, selectedId, onSelect });
-  latest.current = { places, placeLabel, selectedId, onSelect };
+  const latest = useRef({ places, placeLabel, selectedId, onSelect, pinText, highlightId });
+  latest.current = { places, placeLabel, selectedId, onSelect, pinText, highlightId };
 
   useEffect(() => {
     if (container.current === null) return undefined;
@@ -124,8 +183,8 @@ export function LiveMap({
     const instance = new MapLibreMap({
       container: container.current,
       style: buildStyle(window.location.origin, flavor),
-      center: [...MAP_CENTER],
-      zoom: MAP_START_ZOOM,
+      center: start === undefined ? [...MAP_CENTER] : [start.lng, start.lat],
+      zoom: start?.zoom ?? MAP_START_ZOOM,
       minZoom: 9,
       maxZoom: MAP_MAX_ZOOM,
       maxBounds: [
@@ -135,13 +194,32 @@ export function LiveMap({
       attributionControl: { compact: true },
       cooperativeGestures: true,
     });
-    // Bottom right: the top of the Map screen carries the Back button, the language button and the chips.
-    instance.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
+    // Top left: the Map screen's group pill sits top right and its place card at the bottom.
+    if (northLabel !== undefined) {
+      const north = document.createElement('button');
+      north.type = 'button';
+      north.className = 'maplibregl-ctrl map-north';
+      north.setAttribute('aria-label', northLabel);
+      north.textContent = 'N';
+      north.addEventListener('click', () => {
+        instance.easeTo({ bearing: 0, pitch: 0 });
+      });
+      instance.addControl(
+        {
+          onAdd: () => north,
+          onRemove: () => {
+            north.remove();
+          },
+        },
+        'top-left',
+      );
+    }
+    instance.addControl(new NavigationControl({ showCompass: false }), 'top-left');
     instance.addControl(new ScaleControl({ unit: 'metric' }), 'bottom-left');
 
     const applySelection = (): void => {
       for (const [id, pin] of pins.current) {
-        const selected = id === latest.current.selectedId;
+        const selected = id === (latest.current.selectedId ?? latest.current.highlightId);
         pin.element.classList.toggle('is-selected', selected);
         if (selected) pin.element.setAttribute('aria-current', 'true');
         else pin.element.removeAttribute('aria-current');
@@ -155,7 +233,7 @@ export function LiveMap({
           type: 'geojson',
           data: toGeoJson(latest.current.places),
           cluster: true,
-          clusterRadius: 48,
+          clusterRadius: 34,
           clusterMaxZoom: CLUSTER_MAX_ZOOM,
         });
       }
@@ -166,7 +244,7 @@ export function LiveMap({
         source: SOURCE,
         filter: ['has', 'point_count'],
         paint: {
-          'circle-color': '#0f6e6e',
+          'circle-color': '#e0861a',
           'circle-radius': ['step', ['get', 'point_count'], 19, 10, 23, 50, 29],
           'circle-stroke-width': 3,
           'circle-stroke-color': '#ffffff',
@@ -217,6 +295,14 @@ export function LiveMap({
         const holder = document.createElement('div');
         holder.className = 'map-pin-holder';
         holder.append(element);
+        const written = latest.current.pinText?.(place);
+        if (written !== undefined) {
+          const label = document.createElement('span');
+          label.className = written.key ? 'map-pin__label is-key' : 'map-pin__label';
+          label.setAttribute('aria-hidden', 'true');
+          label.textContent = written.text;
+          holder.append(label);
+        }
         const marker = new Marker({ element: holder, anchor: 'bottom' })
           .setLngLat([place.lng, place.lat])
           .addTo(instance);
@@ -228,6 +314,7 @@ export function LiveMap({
         pins.current.delete(id);
       }
       applySelection();
+      arrangeNames(instance.getContainer());
     };
 
     instance.on('style.load', addPlaceLayers);
@@ -367,7 +454,7 @@ export function LiveMap({
   useEffect(() => {
     const instance = map.current;
     for (const [id, pin] of pins.current) {
-      const selected = id === selectedId;
+      const selected = id === (selectedId ?? highlightId);
       pin.element.classList.toggle('is-selected', selected);
       if (selected) pin.element.setAttribute('aria-current', 'true');
       else pin.element.removeAttribute('aria-current');
@@ -404,6 +491,21 @@ export function LiveMap({
       zoom: Math.max(instance.getZoom(), SINGLE_ZOOM),
     });
   }, [focus]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (instance === null || centreOn === null) return;
+    instance.flyTo({
+      center: [centreOn.lng, centreOn.lat],
+      zoom: Math.max(instance.getZoom(), SINGLE_ZOOM),
+    });
+  }, [centreOn]);
+
+  useEffect(() => {
+    const gestures = map.current?.cooperativeGestures;
+    if (full) gestures?.disable();
+    else gestures?.enable();
+  }, [full]);
 
   return (
     <div

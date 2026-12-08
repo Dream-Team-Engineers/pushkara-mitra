@@ -10,3 +10,6 @@ LICENSE
 
 # Third-party map assets (Protomaps sprites, glyphs, archive): kept byte for byte
 web/public/maps/
+
+# Local tool runtime files, ignored by git
+.github/modernize/

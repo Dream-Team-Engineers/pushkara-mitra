@@ -10,7 +10,8 @@ import {
 import { useLiveCrowd, type LiveCrowd } from '../../shared/data/crowd';
 import type { District, Facility, GhatFixture } from '../../shared/data/fixtures';
 import { loadPlaces, type Place } from '../../shared/data/places';
-import { FLAGS } from '../../shared/flags/flags';
+import { ADS } from '../../shared/data/fixtures-home';
+import { FLAGS, SHOW_SAMPLES } from '../../shared/flags/flags';
 import { ConditionsExtras } from '../conditions/Screen';
 import { CATEGORY_LABEL, SERVICE_LABEL } from '../partner/BusinessPartner';
 import {
@@ -21,6 +22,8 @@ import { useResource } from '../../shared/data/useResource';
 import { ghatsResource } from '../../shared/data/resources';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
+import { LanguageButton } from '../../shared/ui/LanguageSheet';
+import { Marquee } from '../../shared/ui/Marquee';
 import {
   VolunteerDisclaimer,
   VolunteerStrip,
@@ -30,14 +33,15 @@ import { favourites, favouritesFirst } from '../../shared/prefs/favourites';
 import { StarButton } from '../../shared/ui/StarButton';
 import { locale, t, type MessageKey } from '../../shared/i18n/i18n';
 import { CrowdChip } from '../../shared/ui/Chips';
-import { TopBar } from '../../shared/ui/Layout';
 import { FlipList } from '../../shared/ui/motion/FlipList';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { SourceStamp } from '../../shared/ui/Status';
 
 type Filter = 'all' | 'favourites' | District;
 
-const FILTERS = ['all', 'verified', 'favourites', 'east', 'west', 'telangana', 'other'] as const;
+const DISTRICTS = ['east', 'west', 'telangana', 'other'] as const;
+
+const ART = '/design/home';
 
 const DISTRICT_LABELS = {
   east: 'ghats.district.east',
@@ -148,12 +152,12 @@ function GhatCard({
               {t(ghat.synthetic ? 'fg.inProgress' : 'fg.verified')}
             </span>
             <span class="ghat-card__actions">
-              <StarButton ghatId={ghat.id} />
               <CrowdChip level={crowd} />
             </span>
             {FLAGS.partners ? <VolunteerStrip ghatId={ghat.id} compact /> : null}
           </span>
           <span class="fg-ghat__go">
+            <StarButton ghatId={ghat.id} />
             <Icon name="next" size={18} />
           </span>
         </summary>
@@ -229,8 +233,9 @@ function GhatCard({
 
 export default function GhatsScreen() {
   const places = useSignal<readonly Place[]>([]);
-  const show = useSignal<(typeof FILTERS)[number]>('all');
-  const searching = useSignal(false);
+  const show = useSignal<'all' | 'favourites'>('all');
+  const district = useSignal<'all' | District>('all');
+  const verifiedOnly = useSignal(false);
   const query = useSignal('');
   const live = useLiveCrowd();
   const amenities = useLiveAmenities();
@@ -252,116 +257,188 @@ export default function GhatsScreen() {
   }, []);
   return (
     <>
-      <TopBar title={t('module.ghats.title')}>
-        <button
-          type="button"
-          class="fg-icon-button"
-          aria-label={t('fg.search')}
-          aria-expanded={searching.value}
-          onClick={() => {
-            searching.value = !searching.value;
-            query.value = '';
-          }}
-        >
-          <Icon name="search" size={22} />
-        </button>
-      </TopBar>
-      {FLAGS.partners ? <VolunteerUpdatesLoader /> : null}
-      {searching.value ? (
-        <input
-          type="search"
-          class="fg-search"
-          aria-label={t('fg.search')}
-          value={query.value}
-          onInput={(event) => {
-            query.value = event.currentTarget.value;
-          }}
-        />
+      <div class="fg-gh-top">
+        <a class="fg-round" href={hrefFor('home')} aria-label={t('nav.back')}>
+          <Icon name="back" size={20} />
+        </a>
+        <p class="fg-brand">
+          <img src={`${ART}/logo-mark.webp`} width={280} height={166} alt="" />
+          <span>{t('app.name')}</span>
+        </p>
+        <div class="fg-gh-top__tools">
+          <button
+            type="button"
+            class="fg-round"
+            aria-label={t('fg.search')}
+            onClick={() => {
+              document.getElementById('ghat-search')?.focus();
+            }}
+          >
+            <Icon name="search" size={20} />
+          </button>
+          <LanguageButton />
+        </div>
+      </div>
+      <header class="fg-gh-head">
+        <img class="fg-gh-head__art" src={`${ART}/hero.webp`} width={1400} height={462} alt="" />
+        <h1 id="screen-title" tabIndex={-1}>
+          {t('module.ghats.title')}
+        </h1>
+        <p class="fg-gh-head__sub">{t('fg.ghats.explore')}</p>
+        <span class="fg-gh-head__lotus" aria-hidden="true">
+          <img src={`${ART}/lotus.webp`} width={28} height={28} alt="" />
+        </span>
+      </header>
+      {SHOW_SAMPLES ? (
+        <Marquee tone="ad" badge={t('home.sponsored')} label={t('home.sponsored')} items={ADS} />
       ) : null}
+      {FLAGS.partners ? <VolunteerUpdatesLoader /> : null}
       <ResourceView
         resource={ghatsResource}
         render={(items) => {
           if (items.length === 0) return <p class="note">{t('state.empty')}</p>;
+          const needle = query.value.trim().toLowerCase();
+          const visible = favouritesFirst(
+            filterGhats(
+              items,
+              show.value === 'favourites' ? 'favourites' : district.value,
+              favourites.value,
+            ).filter(
+              (item) =>
+                (!verifiedOnly.value || !item.synthetic) &&
+                (needle === '' ||
+                  `${item.name} ${item.town} ${item.nameTe ?? ''} ${item.nameHi ?? ''}`
+                    .toLowerCase()
+                    .includes(needle)),
+            ),
+            favourites.value,
+          );
+          // Samples say they are samples; approved data says what the source does not cover.
+          const note = items.some((item) => item.synthetic) ? 'ghats.note' : 'ghats.noteVerified';
           return (
             <>
-              <div class="fg-filters">
-                {FILTERS.filter(
-                  (option) => option !== 'favourites' || favourites.value.length > 0,
-                ).map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    aria-pressed={show.value === option}
-                    onClick={() => {
-                      show.value = option;
+              <div class="fg-gh-pills">
+                <button
+                  type="button"
+                  aria-pressed={show.value === 'all'}
+                  onClick={() => {
+                    show.value = 'all';
+                  }}
+                >
+                  <Icon name="layers" size={22} />
+                  <span>{t('fg.ghats.allShort')}</span>
+                  <b>{items.length}</b>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={show.value === 'favourites'}
+                  onClick={() => {
+                    show.value = 'favourites';
+                  }}
+                >
+                  <Icon name="star" size={22} />
+                  <span>{t('ghats.filter.favourites')}</span>
+                  <b>{favourites.value.length}</b>
+                </button>
+              </div>
+              <div class="fg-gh-selects">
+                <label class="fg-gh-select">
+                  <Icon name="pin" size={18} />
+                  <select
+                    aria-label={t('ghats.filter')}
+                    value={district.value}
+                    onChange={(event) => {
+                      district.value = event.currentTarget.value as 'all' | District;
+                      show.value = 'all';
                     }}
                   >
-                    {option === 'favourites'
-                      ? t('ghats.filter.favourites')
-                      : option === 'all' || option === 'verified'
-                        ? t(option === 'all' ? 'fg.ghats.all' : 'fg.ghats.verified', {
-                            n: items.filter((item) => option === 'all' || !item.synthetic).length,
-                          })
-                        : t(DISTRICT_LABELS[option])}
-                  </button>
-                ))}
+                    <option value="all">{t('fg.ghats.allDistricts')}</option>
+                    {DISTRICTS.map((option) => (
+                      <option key={option} value={option}>
+                        {t(DISTRICT_LABELS[option])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label class="fg-gh-select">
+                  <Icon name="check" size={18} />
+                  <select
+                    aria-label={t('fg.ghats.verifiedFilter')}
+                    value={verifiedOnly.value ? 'verified' : 'all'}
+                    onChange={(event) => {
+                      verifiedOnly.value = event.currentTarget.value === 'verified';
+                    }}
+                  >
+                    <option value="all">{t('fg.ghats.allShort')}</option>
+                    <option value="verified">
+                      {t('fg.ghats.verified', {
+                        n: items.filter((item) => !item.synthetic).length,
+                      })}
+                    </option>
+                  </select>
+                </label>
               </div>
-              {(() => {
-                const needle = query.value.trim().toLowerCase();
-                const visible = favouritesFirst(
-                  filterGhats(
-                    items,
-                    show.value === 'verified' ? 'all' : show.value,
-                    favourites.value,
-                  ).filter(
-                    (item) =>
-                      (show.value !== 'verified' || !item.synthetic) &&
-                      (needle === '' ||
-                        `${item.name} ${item.town} ${item.nameTe ?? ''} ${item.nameHi ?? ''}`
-                          .toLowerCase()
-                          .includes(needle)),
-                  ),
-                  favourites.value,
-                );
-                // Samples say they are samples; approved data says what the source does not cover.
-                const note = items.some((item) => item.synthetic)
-                  ? 'ghats.note'
-                  : 'ghats.noteVerified';
-                return (
-                  <>
-                    {visible.length === 0 ? (
-                      <p class="note">{t('state.empty')}</p>
-                    ) : (
-                      <FlipList
-                        class="fg-ghats"
-                        key={show.value}
-                        orderKey={visible.map((ghat) => ghat.id).join(',')}
-                      >
-                        {visible.map((ghat) => (
-                          <GhatCard
-                            key={ghat.id}
-                            ghat={ghat}
-                            live={live}
-                            place={matchPlace(ghat, places.value)}
-                            amenities={amenities}
-                            partners={partnersByGhat.get(ghat.id) ?? []}
-                          />
-                        ))}
-                      </FlipList>
-                    )}
-                    <p class="note">{t(note)}</p>
-                    <p class="note">
-                      {t('crowd.estimate')} {t('ghats.snanamPending')}
-                    </p>
-                    <p class="note">{t('ghats.photoNote')}</p>
-                    {items.some((item) => item.nameTe !== null || item.nameHi !== null) ? (
-                      <p class="note">{t('ghats.namesUnverified')}</p>
-                    ) : null}
-                    {FLAGS.partners ? <VolunteerDisclaimer /> : null}
-                    <ConditionsExtras />
-                  </>
-                );
-              })()}
+              <div class="fg-gh-searchrow">
+                <label class="fg-gh-search">
+                  <Icon name="search" size={20} />
+                  <input
+                    id="ghat-search"
+                    type="search"
+                    placeholder={t('fg.ghats.searchPlaceholder')}
+                    aria-label={t('fg.search')}
+                    value={query.value}
+                    onInput={(event) => {
+                      query.value = event.currentTarget.value;
+                    }}
+                  />
+                </label>
+                <a class="fg-gh-mapbtn" href={hrefFor('map')}>
+                  <Icon name="map" size={20} />
+                  <span>{t('nav.map')}</span>
+                </a>
+              </div>
+              <p class="fg-gh-count">
+                {t('fg.ghats.showing', { shown: visible.length, total: items.length })}
+              </p>
+              {visible.length === 0 ? (
+                <p class="note">{t('state.empty')}</p>
+              ) : (
+                <FlipList
+                  class="fg-ghats fg-gh-list"
+                  key={`${show.value}-${district.value}`}
+                  orderKey={visible.map((ghat) => ghat.id).join(',')}
+                >
+                  {visible.map((ghat) => (
+                    <GhatCard
+                      key={ghat.id}
+                      ghat={ghat}
+                      live={live}
+                      place={matchPlace(ghat, places.value)}
+                      amenities={amenities}
+                      partners={partnersByGhat.get(ghat.id) ?? []}
+                    />
+                  ))}
+                </FlipList>
+              )}
+              <div class="fg-gh-info">
+                <Icon name="info" size={26} />
+                <ul>
+                  <li>{t(note)}</li>
+                  <li>
+                    {t('crowd.estimate')}. {t('ghats.snanamPending')}.
+                  </li>
+                  <li>{t('ghats.photoNote')}</li>
+                  {items.some((item) => item.nameTe !== null || item.nameHi !== null) ? (
+                    <li>{t('ghats.namesUnverified')}</li>
+                  ) : null}
+                </ul>
+              </div>
+              {FLAGS.partners ? <VolunteerDisclaimer /> : null}
+              <ConditionsExtras />
+              <a class="fg-gh-mapfab" href={hrefFor('map')}>
+                <Icon name="map" size={22} />
+                <span>{t('fg.ghats.mapView')}</span>
+              </a>
             </>
           );
         }}

@@ -57,7 +57,20 @@ export type IconName =
   | 'dots'
   | 'download'
   | 'bookmark'
-  | 'question';
+  | 'question'
+  | 'sunrise'
+  | 'moon'
+  | 'star'
+  | 'lotus'
+  | 'clock'
+  | 'waves'
+  | 'navigate'
+  | 'expand'
+  | 'shrink'
+  | 'food'
+  | 'building'
+  | 'tent'
+  | 'rupee';
 
 const PATHS: Readonly<Record<IconName, readonly string[]>> = {
   pin: [
@@ -72,6 +85,10 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
   chat: ['M4 5h16v11H9l-5 4z'],
   calendar: ['M4 5h16v16H4z', 'M4 10h16', 'M9 3v4', 'M15 3v4'],
   dots: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+  navigate: ['M20 4l-7 16-2-7-7-2 16-7'],
+  expand: ['M4 9V4h5', 'M15 4h5v5', 'M20 15v5h-5', 'M9 20H4v-5'],
+  shrink: ['M9 4v5H4', 'M20 9h-5V4', 'M15 20v-5h5', 'M4 15h5v5'],
+  food: ['M7 3v18', 'M4 3v5a3 3 0 0 0 6 0V3', 'M18 21V3c-3 2-4 5-4 9h4'],
   download: ['M12 4v11', 'M7 11l5 5 5-5', 'M5 20h14'],
   bookmark: ['M6 4h12v17l-6-4-6 4z'],
   question: [
@@ -79,6 +96,24 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
     'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7',
     'M12 17v.5',
   ],
+  sunrise: [
+    'M3 20h18',
+    'M7 16a5 5 0 0 1 10 0',
+    'M12 5v3',
+    'M5 9l2 2',
+    'M19 9l-2 2',
+    'M2 16h2',
+    'M20 16h2',
+  ],
+  moon: ['M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z'],
+  star: ['M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z'],
+  lotus: [
+    'M12 5c3 3 3 9 0 13-3-4-3-10 0-13z',
+    'M12 18C8 19 4 16 3 10c5 0 8 3 9 8z',
+    'M12 18c4 1 8-2 9-8-5 0-8 3-9 8z',
+  ],
+  waves: ['M3 9c3-3 6 3 9 0s6 3 9 0', 'M3 16c3-3 6 3 9 0s6 3 9 0'],
+  clock: ['M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z', 'M12 7v5l3 2'],
   home: ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
   pass: ['M3 6h18v12H3z', 'M7 10h5', 'M7 14h3', 'M15 11h3', 'M15 15h3'],
   group: [
@@ -145,6 +180,17 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
     'M10 21v-5h4v5',
   ],
   news: ['M4 5h13v14H4z', 'M17 9h3v8a2 2 0 0 1-2 2', 'M7 9h7', 'M7 13h7', 'M7 16h4'],
+  building: [
+    'M6 21V4h12v17',
+    'M3 21h18',
+    'M10 8h.01',
+    'M14 8h.01',
+    'M10 12h.01',
+    'M14 12h.01',
+    'M10 21v-5h4v5',
+  ],
+  tent: ['M12 4L3 20h18z', 'M12 11l-4 9', 'M12 11l4 9'],
+  rupee: ['M7 4h11', 'M7 9h11', 'M7 4h3a5 5 0 0 1 0 10H7l8 7'],
   bed: ['M3 19V6', 'M3 14h18v5', 'M21 14v-2a3 3 0 0 0-3-3h-8v5'],
   book: ['M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z', 'M5 17a3 3 0 0 1 3-3h11'],
   chevron: ['M6 9l6 6 6-6'],

@@ -11,12 +11,12 @@ import {
 import { SHOW_SAMPLES } from '../../shared/flags/flags';
 import { ADS, HEADLINES } from '../../shared/data/fixtures-home';
 import { countdown, EVENT, now } from '../../shared/data/time';
-import { computePanchang } from '../../shared/panchang/panchang';
+import { computePanchang, to12Hour } from '../../shared/panchang/panchang';
 import { formatNumber, locale, t, type MessageKey } from '../../shared/i18n/i18n';
 import { AlertBanner } from '../../shared/ui/AlertBanner';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { Marquee } from '../../shared/ui/Marquee';
-import { PanchangStrip } from '../../shared/ui/PanchangStrip';
+import { PanchangPopup } from '../../shared/ui/PanchangStrip';
 import { SearchSheet } from './SearchSheet';
 
 interface QuickCard {
@@ -102,11 +102,10 @@ interface HomeTile {
   readonly label: MessageKey;
 }
 
-/** The six tiles of the owner's Home drawing, in its order, then the three it leaves out. */
+/** The tiles of the owner's Home drawing, in its order, then the three it leaves out. */
 const TILES: readonly HomeTile[] = [
   { id: 'ghats', art: 'ghats', label: 'module.ghats.title' },
   { id: 'group', art: 'groups', label: 'fg.nav.groups' },
-  { id: 'pass', art: 'pass', label: 'fg.nav.pass' },
   { id: 'travel', art: 'travel', label: 'module.travel.title' },
   { id: 'stay', art: 'stay', label: 'module.stay.title' },
   { id: 'help', art: 'emergency', label: 'fg.home.emergency' },
@@ -189,18 +188,14 @@ function newsWhen(item: NewsItem): string {
   }).format(at);
 }
 
-/** Brings a card's full details, further down the page, into view. */
-function showDetails(id: string): void {
-  document.getElementById(id)?.scrollIntoView({ block: 'center' });
-}
-
 function AroundYou({ weather }: { readonly weather: ReturnType<typeof useLiveWeather> }) {
   const sky = computePanchang(now.value, locale.value);
+  const panchang = useSignal(false);
   return (
     <section class="fg-around" aria-labelledby="around-title">
       <h2 id="around-title">{t('fg.home.around')}</h2>
       <div class="fg-around__cards">
-        <a class="fg-card fg-around__weather" href={hrefFor('ghats')}>
+        <a class="fg-card fg-around__weather" href={hrefFor('weather')}>
           <img src={`${ART}/weather.svg`} width={144} height={144} alt="" />
           <span>
             <b>{t('fg.home.weather')}</b>
@@ -217,8 +212,9 @@ function AroundYou({ weather }: { readonly weather: ReturnType<typeof useLiveWea
         <button
           type="button"
           class="fg-card fg-around__panchang"
+          aria-haspopup="dialog"
           onClick={() => {
-            showDetails('home-panchang');
+            panchang.value = true;
           }}
         >
           <span class="fg-around__box">
@@ -226,11 +222,18 @@ function AroundYou({ weather }: { readonly weather: ReturnType<typeof useLiveWea
           </span>
           <span>
             <b>{t('fg.home.panchang')}</b>
-            <small>{t('fg.home.sunrise', { time: sky.sunrise })}</small>
-            <small>{t('fg.home.sunset', { time: sky.sunset })}</small>
+            <small>{t('fg.home.sunrise', { time: to12Hour(sky.sunrise) })}</small>
+            <small>{t('fg.home.sunset', { time: to12Hour(sky.sunset) })}</small>
           </span>
         </button>
       </div>
+      {panchang.value ? (
+        <PanchangPopup
+          onClose={() => {
+            panchang.value = false;
+          }}
+        />
+      ) : null}
     </section>
   );
 }
@@ -311,7 +314,7 @@ export default function HomeScreen() {
                 <h2>{t('fg.home.heroTitle')}</h2>
                 <p>
                   <Icon name="calendar" size={14} />
-                  {t('fg.pass.dates')}
+                  {t('fg.home.dates')}
                 </p>
               </section>
               <Countdown />
@@ -368,9 +371,6 @@ export default function HomeScreen() {
               items={ADS}
             />
           ) : null}
-          <div id="home-panchang">
-            <PanchangStrip />
-          </div>
           <p class="disclaimer">{t('app.disclaimer')}</p>
           {weather === null ? null : (
             <p class="note page-foot">

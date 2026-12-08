@@ -17,7 +17,7 @@ const NAV_BEFORE: readonly NavItem[] = [
   { id: 'map', label: 'nav.map' },
 ];
 const NAV_AFTER: readonly NavItem[] = [
-  { id: 'group', label: 'fg.nav.groups' },
+  { id: 'alerts', label: 'fg.nav.alerts' },
   { id: 'profile', label: 'fg.nav.profile' },
 ];
 
@@ -32,7 +32,7 @@ function NavLink({ item }: { readonly item: NavItem }) {
   );
 }
 
-/** Home, Map, the raised Pilgrim Pass button, Groups and Profile. */
+/** Home, Map, the raised Groups button, Alerts and Profile. */
 export function BottomBar() {
   return (
     <nav class="bottom-bar" aria-label={t('nav.main')}>
@@ -41,11 +41,11 @@ export function BottomBar() {
       ))}
       <a
         class="bottom-bar__fab"
-        href={hrefFor('pass')}
-        aria-label={t('fg.nav.pass')}
-        aria-current={current.value === 'pass' ? 'page' : undefined}
+        href={hrefFor('group')}
+        aria-current={current.value === 'group' ? 'page' : undefined}
       >
-        <i class="fg-nav-icon fg-nav-icon--pass" aria-hidden="true" />
+        <i class="fg-nav-icon fg-nav-icon--group" aria-hidden="true" />
+        <span>{t('fg.nav.groups')}</span>
       </a>
       {NAV_AFTER.map((item) => (
         <NavLink key={item.id} item={item} />
