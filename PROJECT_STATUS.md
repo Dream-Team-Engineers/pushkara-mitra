@@ -1,4 +1,15 @@
-## STATUS AT A GLANCE — 2026-12-07 (production at release 19; rollback table and next-session tasks below)
+## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
+
+## Production release 20: redesigned screens and weather screen, size check skipped — 9 Dec 2026, 1:19 AM IST
+
+- **Source and environment:** commit `b1ee7e4` on `main` (pushed), production. App Worker `pushkara-mitra-production` version `f2b8a362-d8af-4c02-b4dc-0018cee26070`; previous `2cd1e009-46bf-4316-8066-d29836379ad2`. Admin Worker not redeployed. Owner's go given in chat.
+- **Database first:** `0012_group_code_version.sql` and `0015_group_notice.sql` applied to the production D1; `migrations list` then showed none pending, and the new column and table were read back.
+- **Also new to production since release 19:** commit `75046d6` (account deletion, adult sign-in consent, group join codes). Group messages stay off.
+- **Passed before upload:** `npm ci`, `npm run check` (112 test files passed, 1 skipped; 1492 tests passed, 24 skipped), `npm run test:routing` (175 cases), release build.
+- **Failed or skipped, owner's choice:** the size budget (all CSS 33.7 KB, limit 25; default-language fonts 208.3 KB, limit 100). Uploaded with `npx wrangler deploy --env production`. Browser smoke test: 40 checks passed, 2 failed (a 404 from `/api/v1/partners/business/list` on the test server, which answers 200 on production; the Hindi font downloads on the Telugu Home screen). CI and Deploy staging for `b1ee7e4` failed; the CI log shows the size budget.
+- **Verified after deploy:** `/healthz` answers `{"status":"ok"}`; the new Home and weather screens render and load the new build. Not tested: signed-in screens, account deletion, group join codes, a real phone.
+- **Legal sign-off:** not recorded for this release (last recorded: 0 of 5 gates).
+- **Rollback:** `npx wrangler rollback 2cd1e009-46bf-4316-8066-d29836379ad2 --env production`. Both migrations only add, so no database step.
 
 **Overall: about 71% finished, about 29% left** (20 of 28 checklist items, up from 18 of 28 on 2026-11-29). This counts checklist items, not hours of effort; it is the agent's estimate and the owner decides what counts as done.
 
