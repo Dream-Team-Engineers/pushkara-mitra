@@ -67,11 +67,11 @@ export const QUICK_CARDS: readonly QuickCard[] = [
     subtitle: 'module.updates.subtitle',
   },
   {
-    id: 'conditions',
-    icon: 'conditions',
+    id: 'partner',
+    icon: 'group',
     tone: 'teal',
-    title: 'module.conditions.title',
-    subtitle: 'module.conditions.subtitle',
+    title: 'module.partner.title',
+    subtitle: 'module.partner.subtitle',
   },
   {
     id: 'partners',

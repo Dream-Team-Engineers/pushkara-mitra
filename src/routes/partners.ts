@@ -1,4 +1,5 @@
 import type {
+  BusinessCategory,
   PartnerKind,
   PartnerRecord,
   PartnerRole,
@@ -39,7 +40,27 @@ export const PARTNER_PATHS: readonly string[] = [
   '/partners/inbox/read',
   '/partners/push',
   '/partners/push/off',
+  '/partners/business',
+  '/partners/business/apply',
+  '/partners/business/listings',
+  '/partners/business/listings/remove',
+  '/partners/business/list',
 ];
+
+/**
+ * Business partners (owner decision 2026-12-07), separate from volunteers. A person may be both.
+ * Fixed choices only. The service list is per category; staff approve the person once, then the
+ * person manages their own listings (a listing is a ghat plus a date range; up to 10).
+ */
+export const BUSINESS_SERVICES: Readonly<Record<BusinessCategory, readonly string[]>> = {
+  pandit: ['pinda_pradanam', 'snanam_puja', 'homam', 'other_rituals'],
+  shop: ['puja_items', 'food_snacks', 'clothes', 'souvenirs'],
+  small_business: ['tea_food_stall', 'local_transport', 'photography', 'lodging_help'],
+  misc: ['other'],
+};
+export const MAX_BUSINESS_LISTINGS = 10;
+const MAX_LISTING_DAYS = 400;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const NO_STORE = { 'Cache-Control': 'no-store' } as const;
 const GHAT_ID = /^[a-z0-9][a-z0-9/-]{0,63}$/;
@@ -91,6 +112,50 @@ function ok(body: unknown, status = 200): Response {
 }
 
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
+
+/** A real calendar date as milliseconds at UTC midnight, or null. */
+function dateMs(value: unknown): number | null {
+  if (typeof value !== 'string' || !DATE.test(value)) return null;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== value ? null : ms;
+}
+
+/** The listing fields, validated; null when anything is out of range. */
+function parseListing(
+  body: Record<string, unknown>,
+  nowSeconds: number,
+): {
+  category: BusinessCategory;
+  service: string;
+  ghatId: string;
+  fromDate: string;
+  toDate: string;
+} | null {
+  const { category, service, ghatId, fromDate, toDate } = body;
+  if (
+    typeof category !== 'string' ||
+    !(category in BUSINESS_SERVICES) ||
+    typeof service !== 'string' ||
+    !BUSINESS_SERVICES[category as BusinessCategory].includes(service) ||
+    typeof ghatId !== 'string' ||
+    !GHAT_ID.test(ghatId)
+  ) {
+    return null;
+  }
+  const from = dateMs(fromDate);
+  const to = dateMs(toDate);
+  // Dates are plain calendar days (no time zone); one day of slack covers India's time zone.
+  const yesterday = nowSeconds * 1000 - 24 * 60 * 60 * 1000;
+  if (from === null || to === null || to < from || to < yesterday) return null;
+  if ((to - from) / (24 * 60 * 60 * 1000) > MAX_LISTING_DAYS) return null;
+  return {
+    category: category as BusinessCategory,
+    service,
+    ghatId,
+    fromDate: fromDate as string,
+    toDate: toDate as string,
+  };
+}
 
 export interface PartnerContext {
   readonly request: Request;
@@ -250,6 +315,71 @@ async function subscribePush(ctx: PartnerContext, subjectRef: string): Promise<R
   return ok({ on: true }, 201);
 }
 
+/** Register as a business partner: re-verifies Google, then creates the pending registration and first listing. */
+async function applyBusiness(ctx: PartnerContext, subjectRef: string): Promise<Response> {
+  if (!ctx.sameOrigin()) return fail('FORBIDDEN', 403);
+  const body = await ctx.readJson();
+  if (body instanceof Response) return body;
+  if (
+    !ctx.hasOnlyKeys(body, [
+      'credential',
+      'category',
+      'service',
+      'ghatId',
+      'fromDate',
+      'toDate',
+      'locale',
+      'consent',
+      'adult',
+    ])
+  ) {
+    return fail('INVALID_REQUEST', 400);
+  }
+  const listing = parseListing(body, ctx.now);
+  if (
+    listing === null ||
+    typeof body['credential'] !== 'string' ||
+    !isLocale(body['locale']) ||
+    body['consent'] !== true ||
+    body['adult'] !== true
+  ) {
+    return fail('INVALID_REQUEST', 400);
+  }
+  const secret = ctx.sessionSecret;
+  if (secret === undefined || secret === '') return fail('UNAVAILABLE', 503);
+  const cookie = readCookie(ctx.request.headers.get('Cookie'), NONCE_COOKIE);
+  const nonce = cookie === null ? null : await readNonce(cookie, secret, ctx.now);
+  if (nonce === null) return fail('INVALID_TOKEN', 401);
+  const user = await verifyGoogleIdToken(body['credential'], {
+    clientId: ctx.googleClientId ?? '',
+    nowSeconds: ctx.now,
+    getKeys: ctx.googleKeys ?? googleKeyFetcher(() => Math.floor(Date.now() / 1000)),
+    expectedNonce: nonce,
+  });
+  if (user === null || (await pseudonymFor(user.sub, secret)) !== subjectRef) {
+    return fail('INVALID_TOKEN', 401);
+  }
+  const result = await ctx.repo.applyBusiness({
+    subjectRef,
+    name: user.name.trim().slice(0, 60),
+    email: user.email.slice(0, 254),
+    nowIso: iso(ctx.now),
+    cooldownBeforeIso: iso(ctx.now - REAPPLY_AFTER_SECONDS),
+  });
+  if (result === 'exists') return fail('ALREADY_APPLIED', 409);
+  if (result === 'cooldown') return fail('APPLY_LATER', 409);
+  await ctx.repo.addBusinessListing({
+    subjectRef,
+    ...listing,
+    nowIso: iso(ctx.now),
+    max: MAX_BUSINESS_LISTINGS,
+  });
+  await ctx.recordConsent(subjectRef, body['locale']);
+  const headers = new Headers(NO_STORE);
+  headers.append('Set-Cookie', clearedNonceCookie());
+  return Response.json({ status: 'pending' }, { status: 201, headers });
+}
+
 /** Handles every `/partners/...` path. `path` keeps its leading slash, e.g. `/partners/me`. */
 export async function handlePartners(ctx: PartnerContext, path: string): Promise<Response> {
   const method = ctx.request.method;
@@ -265,11 +395,60 @@ export async function handlePartners(ctx: PartnerContext, path: string): Promise
     });
   }
 
+  if (path === '/partners/business/list' && method === 'GET') {
+    // Public and read-only: approved business partners' name, category, service, ghat and dates.
+    const ghat = new URL(ctx.request.url).searchParams.get('ghat');
+    if (ghat !== null && !GHAT_ID.test(ghat)) return fail('INVALID_REQUEST', 400);
+    const today = iso(ctx.now - 24 * 60 * 60).slice(0, 10);
+    return ok({ listings: await ctx.repo.listPublicBusiness(today, ghat) });
+  }
+
   const signed = await ctx.requireSession();
   if (signed instanceof Response) return signed;
   const { subjectRef } = signed;
 
   switch (path) {
+    case '/partners/business': {
+      if (method !== 'GET') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'GET' });
+      const record = await ctx.repo.getBusiness(subjectRef);
+      return ok(record === null ? { status: 'none' } : record);
+    }
+    case '/partners/business/apply':
+      if (method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
+      return applyBusiness(ctx, subjectRef);
+    case '/partners/business/listings': {
+      if (method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
+      if (!ctx.sameOrigin()) return fail('FORBIDDEN', 403);
+      const body = await ctx.readJson();
+      if (body instanceof Response) return body;
+      if (!ctx.hasOnlyKeys(body, ['category', 'service', 'ghatId', 'fromDate', 'toDate'])) {
+        return fail('INVALID_REQUEST', 400);
+      }
+      const listing = parseListing(body, ctx.now);
+      if (listing === null) return fail('INVALID_REQUEST', 400);
+      const result = await ctx.repo.addBusinessListing({
+        subjectRef,
+        ...listing,
+        nowIso: iso(ctx.now),
+        max: MAX_BUSINESS_LISTINGS,
+      });
+      if (result === 'none') return fail('NOT_PARTNER', 403);
+      if (result === 'limit') return fail('RATE_LIMITED', 429);
+      return ok({ recorded: true }, 201);
+    }
+    case '/partners/business/listings/remove': {
+      if (method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
+      if (!ctx.sameOrigin()) return fail('FORBIDDEN', 403);
+      const body = await ctx.readJson();
+      if (body instanceof Response) return body;
+      if (!ctx.hasOnlyKeys(body, ['id']) || typeof body['id'] !== 'string') {
+        return fail('INVALID_REQUEST', 400);
+      }
+      if (!(await ctx.repo.removeBusinessListing(subjectRef, body['id']))) {
+        return fail('NOT_FOUND', 404);
+      }
+      return new Response(null, { status: 204, headers: NO_STORE });
+    }
     case '/partners/me': {
       if (method !== 'GET') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'GET' });
       const partner = await ctx.repo.getPartner(subjectRef);

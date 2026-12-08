@@ -169,9 +169,5 @@ export function PrototypePartners({ role }: { readonly role: Role }) {
 
 /** Volunteers screen: the real one in the staging build (flag `partners`, ADR 0019), the prototype elsewhere. */
 export default function PartnersScreen() {
-  return FLAGS.partners ? (
-    <LivePartners audience="volunteer" />
-  ) : (
-    <PrototypePartners role="volunteer" />
-  );
+  return FLAGS.partners ? <LivePartners /> : <PrototypePartners role="volunteer" />;
 }

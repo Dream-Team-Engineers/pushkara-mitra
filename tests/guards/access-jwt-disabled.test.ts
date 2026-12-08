@@ -66,6 +66,7 @@ describe('Access token verifier stays in the admin Worker', () => {
       'partner_push',
       'partner_update',
       'partner_audit',
+      'business_profile',
     ];
     // Every write statement names one of the partner tables and nothing else.
     const writes = [...text.matchAll(/\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+([a-z_]+)/g)].map(
@@ -79,11 +80,12 @@ describe('Access token verifier stays in the admin Worker', () => {
       /\b(session|membership|group_|group_block|invitation|consent_ledger|sos_request|crowd_reading|daily_metric)\b/,
     );
     expect(text).not.toMatch(/\b(lat|lng|latitude|longitude|coordinates?)\b/i);
-    // The admin Worker has exactly three write routes.
+    // The admin Worker has exactly four write routes.
     const index = readFileSync(join(root, 'src', 'admin', 'index.ts'), 'utf8');
     const paths = /const WRITE_PATHS = \[([^\]]*)\]/.exec(index)?.[1] ?? '';
     expect(paths.match(/'[^']+'/g)).toEqual([
       "'/partners/decide'",
+      "'/partners/business/decide'",
       "'/partners/nudge'",
       "'/partners/hide'",
     ]);

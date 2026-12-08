@@ -6,6 +6,7 @@ import groupBlock from '../../migrations/0005_group_block.sql?raw';
 import partners from '../../migrations/0007_partners.sql?raw';
 import roles from '../../migrations/0008_partner_roles.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
+import businessMigration from '../../migrations/0014_business_partners.sql?raw';
 import {
   decidePartner,
   PUSH_PER_NUDGE_CAP,
@@ -44,7 +45,15 @@ const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/synthetic-token-0001';
 const ON = { FLAG_PARTNERS: 'enabled', FLAG_PARTNER_PUSH: 'enabled', VAPID_PUBLIC_KEY: KEY };
 
 beforeAll(async () => {
-  for (const migration of [core, groupName, groupBlock, partners, roles, pushMigration]) {
+  for (const migration of [
+    core,
+    groupName,
+    groupBlock,
+    partners,
+    roles,
+    pushMigration,
+    businessMigration,
+  ]) {
     for (const statement of migration.split(/;\s*\n\s*\n/)) {
       const sql = statement.trim();
       if (sql !== '') await DB.prepare(sql).run();

@@ -13,7 +13,9 @@ import {
   recordGroupConsent,
   groupConsentRecorded,
   withdrawGroupConsent,
+  allowBack,
   liveSwitchedOff,
+  loadRemoved,
   removeMember,
   transferOwner,
   sharing,
@@ -194,6 +196,31 @@ describe('group client: groups API', () => {
     expect(await liveSwitchedOff(GROUP_ID, fake(401).request)).toBe(false);
     const down: typeof fetch = () => Promise.reject(new Error('offline'));
     expect(await liveSwitchedOff(GROUP_ID, down)).toBe(false);
+  });
+
+  it('reads the removed list and allows a person back by handle only', async () => {
+    const list = { removed: [{ id: '0123456789abcdef', name: 'Ravi' }] };
+    const read = fake(200, list);
+    expect(await loadRemoved(GROUP_ID, read.request)).toEqual(list.removed);
+    expect(read.calls[0]?.url).toBe(`/api/v1/groups/${GROUP_ID}/removed`);
+    expect(await loadRemoved(GROUP_ID, fake(404).request)).toBeNull();
+    expect(
+      await loadRemoved(GROUP_ID, fake(200, { removed: [{ id: 'x', name: 'R' }] }).request),
+    ).toBeNull();
+    const bad = fake(204);
+    expect(await allowBack(GROUP_ID, 'Ravi', bad.request)).toBe(false);
+    expect(bad.calls).toHaveLength(0);
+    const good = fake(204);
+    expect(await allowBack(GROUP_ID, '0123456789abcdef', good.request)).toBe(true);
+    expect(good.calls[0]?.url).toBe(`/api/v1/groups/${GROUP_ID}/allow`);
+    expect(good.calls[0]?.init?.body).toBe('{"member":"0123456789abcdef"}');
+    expect(await allowBack(GROUP_ID, '0123456789abcdef', fake(404).request)).toBe(false);
+  });
+
+  it('tells a removed person apart from a wrong code when joining', async () => {
+    const removed = { error: { code: 'REMOVED', message: 'The group owner removed you.' } };
+    expect(await joinGroup('ABCD2345', fake(403, removed).request)).toBe('removed');
+    expect(await joinGroup('ABCD2345', fake(403).request)).toBe('error');
   });
 
   it('hands ownership to a member by handle only, and only reports success on 204', async () => {

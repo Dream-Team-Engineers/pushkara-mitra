@@ -1,4 +1,4 @@
-import type { PartnerOverview, PartnerRow } from '../db/adminPartners';
+import type { BusinessRow, PartnerOverview, PartnerRow } from '../db/adminPartners';
 import type { DayRow, Growth, GroupStats, Live, TableCounts } from '../db/adminStats';
 
 /**
@@ -325,6 +325,24 @@ function partnerCard(p: PartnerRow, csrf: string, writable: boolean, nowMs: numb
 </li>`;
 }
 
+function businessCard(b: BusinessRow, csrf: string, writable: boolean, nowMs: number): string {
+  const decide = (choice: string, label: string, tone: 'go' | 'stop'): string =>
+    action('/partners/business/decide', csrf, { ref: b.ref, do: choice }, label, tone);
+  const buttons = !writable
+    ? ''
+    : b.status === 'pending'
+      ? decide('approve', 'Approve', 'go') + decide('reject', 'Reject', 'stop')
+      : b.status === 'approved'
+        ? decide('suspend', 'Suspend', 'stop')
+        : decide('approve', 'Approve again', 'go');
+  const state = b.status === 'pending' ? `Applied ${ago(b.appliedAt, nowMs)}` : b.status;
+  const lines = b.listings.map((l) => `<span>${escapeHtml(l)}</span>`).join('');
+  return `<li class="person">
+  <div><strong>${escapeHtml(b.name)}</strong><span>${escapeHtml(b.email)}</span>${lines}<span class="state state--${escapeHtml(b.status)}">${escapeHtml(state)}</span></div>
+  <div class="acts">${buttons}</div>
+</li>`;
+}
+
 export function partnersBody(view: PartnersView): string {
   const { data, csrf, writable, notice, nowMs } = view;
   const live = data.priestsAvailable + data.volunteersAvailable;
@@ -394,6 +412,12 @@ ${waiting}
 ${nudge}
 <h2 class="section">Partners</h2>
 ${partners}
+<h2 class="section">Business partners (pandits, shops, small businesses, misc)</h2>
+${
+  data.business.length === 0
+    ? '<p class="note">No business partner registrations yet.</p>'
+    : `<ul class="people">${data.business.map((b) => businessCard(b, csrf, writable, nowMs)).join('')}</ul>`
+}
 <h2 class="section">Volunteer updates (24 hours)</h2>
 ${updates}
 <p class="note">Names and emails here are for approving people only. Pilgrims never see them: they see "From a volunteer", the age, and that it is not an official figure.</p>`;

@@ -1,16 +1,12 @@
 import { FLAGS } from '../../shared/flags/flags';
-import LivePartners from '../partners/LivePartners';
+import BusinessPartner from './BusinessPartner';
 import { PrototypePartners } from '../partners/Screen';
 
 /**
- * Partner screen (owner request 2026-11-29): pandits, shops and vendors apply here and wait for
- * staff approval. It is the same approved-by-staff flow as volunteers (ADR 0019), with the kind of
- * partner chosen instead of the volunteer switch.
+ * Partner screen (owner decision 2026-12-07): pandits, shop owners, small business owners and others
+ * register ghats and dates here and wait for staff approval. Separate from volunteers: a person may
+ * be both, each approved on its own, and there is no availability switch.
  */
 export default function PartnerScreen() {
-  return FLAGS.partners ? (
-    <LivePartners audience="partner" />
-  ) : (
-    <PrototypePartners role="partner" />
-  );
+  return FLAGS.partners ? <BusinessPartner /> : <PrototypePartners role="partner" />;
 }

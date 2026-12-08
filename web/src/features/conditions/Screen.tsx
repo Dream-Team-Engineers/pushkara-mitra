@@ -40,8 +40,6 @@ const WEATHER_LABELS: Readonly<Record<WeatherCondition, MessageKey>> = {
 const TILES: readonly { readonly id: string; readonly title: MessageKey }[] = [
   { id: 'weather', title: 'conditions.weather' },
   { id: 'river', title: 'conditions.river' },
-  { id: 'stay', title: 'conditions.stay' },
-  { id: 'parking', title: 'conditions.parking' },
 ];
 
 type Level = 'low' | 'moderate' | 'high' | 'noData';
@@ -179,9 +177,6 @@ function GhatConditions({
  */
 export function LiveConditionsScreen() {
   const live = useLiveCrowd();
-  const weather = useLiveWeather();
-  const gauges = useLiveRiver();
-  const alerts = useLiveAlerts();
   return (
     <>
       <ScreenHeader titleKey="module.conditions.title" subtitleKey="module.conditions.subtitle" />
@@ -208,6 +203,18 @@ export function LiveConditionsScreen() {
           }}
         />
       </section>
+      <ConditionsExtras />
+    </>
+  );
+}
+
+/** Weather, river gauge and safety notes. Shown under the ghat list on the Ghats screen (owner, 7 Dec 2026). */
+export function ConditionsExtras() {
+  const weather = useLiveWeather();
+  const gauges = useLiveRiver();
+  const alerts = useLiveAlerts();
+  return (
+    <>
       <ul class="tile-grid">
         {TILES.map((tile) => (
           <li key={tile.id} class="tile">
