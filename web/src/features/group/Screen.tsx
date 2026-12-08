@@ -390,8 +390,8 @@ export function PrototypeGroup({ initiallyOpen = false }: { readonly initiallyOp
       onBack={() => {
         opened.value = false;
       }}
+      notice={<PrototypeBanner />}
     >
-      <PrototypeBanner />
       {body}
     </GroupDetail>
   );

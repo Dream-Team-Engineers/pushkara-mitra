@@ -355,7 +355,7 @@ main:focus {
 /* Pushkara visual system: a modern temple-and-river palette inspired by the supplied
  * Godavari golden-hour reference. This layer intentionally touches shared primitives so every
  * route inherits the same devotional atmosphere: warm paper, deep leaf green, and kumkum gold. */
-:root,
+:root:not([data-theme]),
 [data-theme='light'] {
   --ground: #fff9ef;
   --surface: #fffdf8;

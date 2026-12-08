@@ -26,6 +26,7 @@ import {
   removedPeople,
   removeMember,
   roster,
+  sharing,
   stopSharing,
   transferOwner,
   type GroupLoad,
@@ -405,6 +406,7 @@ export default function LiveGroup() {
       onBack={() => {
         opened.value = false;
       }}
+      open={sharing.value || actionFailed.value}
     >
       <div class="group-compact">
         <section class="group-panel" aria-labelledby="group-title">

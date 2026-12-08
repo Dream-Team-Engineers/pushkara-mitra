@@ -1,11 +1,23 @@
+import { useSignal } from '@preact/signals';
 import { hrefFor, type RouteId } from '../../app/router';
 import { user } from '../../shared/auth/google';
 import { useLiveAlerts } from '../../shared/data/alerts';
-import { useLiveNews } from '../../shared/data/news';
+import { useLiveNews, type NewsItem } from '../../shared/data/news';
+import {
+  useLiveWeather,
+  WEATHER_CREDIT_URL,
+  type WeatherCondition,
+} from '../../shared/data/weather';
+import { SHOW_SAMPLES } from '../../shared/flags/flags';
+import { ADS, HEADLINES } from '../../shared/data/fixtures-home';
 import { countdown, EVENT, now } from '../../shared/data/time';
-import { formatNumber, t, type MessageKey } from '../../shared/i18n/i18n';
+import { computePanchang } from '../../shared/panchang/panchang';
+import { formatNumber, locale, t, type MessageKey } from '../../shared/i18n/i18n';
 import { AlertBanner } from '../../shared/ui/AlertBanner';
 import { Icon, type IconName } from '../../shared/ui/Icon';
+import { Marquee } from '../../shared/ui/Marquee';
+import { PanchangStrip } from '../../shared/ui/PanchangStrip';
+import { SearchSheet } from './SearchSheet';
 
 interface QuickCard {
   readonly id: RouteId;
@@ -82,15 +94,47 @@ export const QUICK_CARDS: readonly QuickCard[] = [
   },
 ];
 
-/** The six tiles of the design, in its order. */
-const TILES: readonly { id: RouteId; icon: IconName; label: MessageKey }[] = [
-  { id: 'ghats', icon: 'temple', label: 'module.ghats.title' },
-  { id: 'group', icon: 'group', label: 'fg.nav.groups' },
-  { id: 'pass', icon: 'pass', label: 'fg.nav.pass' },
-  { id: 'travel', icon: 'car', label: 'module.travel.title' },
-  { id: 'stay', icon: 'stay', label: 'module.stay.title' },
-  { id: 'help', icon: 'phone', label: 'fg.home.emergency' },
+const ART = '/design/home';
+
+interface HomeTile {
+  readonly id: RouteId;
+  readonly art: string;
+  readonly label: MessageKey;
+}
+
+/** The six tiles of the owner's Home drawing, in its order, then the three it leaves out. */
+const TILES: readonly HomeTile[] = [
+  { id: 'ghats', art: 'ghats', label: 'module.ghats.title' },
+  { id: 'group', art: 'groups', label: 'fg.nav.groups' },
+  { id: 'pass', art: 'pass', label: 'fg.nav.pass' },
+  { id: 'travel', art: 'travel', label: 'module.travel.title' },
+  { id: 'stay', art: 'stay', label: 'module.stay.title' },
+  { id: 'help', art: 'emergency', label: 'fg.home.emergency' },
+  { id: 'updates', art: 'culture', label: 'module.updates.title' },
+  { id: 'partner', art: 'partner', label: 'module.partner.title' },
+  { id: 'partners', art: 'volunteers', label: 'module.partners.title' },
 ];
+
+const CONDITION_TEXT: Readonly<Record<WeatherCondition, MessageKey>> = {
+  clear: 'weather.cond.clear',
+  partly: 'weather.cond.partly',
+  cloudy: 'weather.cond.cloudy',
+  rain: 'weather.cond.rain',
+  thunder: 'weather.cond.thunder',
+  fog: 'weather.cond.fog',
+};
+
+/** Live headlines when the service has them; otherwise the labelled samples (not in production). */
+function headlineItems(live: ReturnType<typeof useLiveNews>) {
+  if (live !== null && live.length > 0) {
+    return live.map((item) => ({
+      id: item.id,
+      text: `${item.title} · ${item.source}`,
+      href: item.url,
+    }));
+  }
+  return SHOW_SAMPLES ? HEADLINES : [];
+}
 
 function greeting(at: number): MessageKey {
   const hour = Number(
@@ -116,13 +160,14 @@ function Countdown() {
   const units = [
     { value: state.days, label: 'home.countdown.days' },
     { value: state.hours, label: 'home.countdown.hours' },
-    { value: state.minutes, label: 'fg.home.mins' },
+    { value: state.minutes, label: 'home.countdown.minutes' },
+    { value: state.seconds, label: 'home.countdown.seconds' },
   ] as const;
   return (
     <ul class="fg-card fg-count" aria-label={t('home.countdown.title')}>
       {units.map((unit) => (
         <li key={unit.label}>
-          <b>{formatNumber(unit.value)}</b>
+          <b>{formatNumber(unit.value).padStart(2, formatNumber(0))}</b>
           {t(unit.label)}
         </li>
       ))}
@@ -130,66 +175,219 @@ function Countdown() {
   );
 }
 
-/** Home, as drawn in the design. */
+const dayInIndia = (at: number): string =>
+  new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(at);
+
+/** "Updated today", or the day the story was published. */
+function newsWhen(item: NewsItem): string {
+  const at = Date.parse(item.publishedAt);
+  if (dayInIndia(at) === dayInIndia(now.value)) return t('fg.home.updatedToday');
+  return new Intl.DateTimeFormat(`${locale.value}-IN`, {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+  }).format(at);
+}
+
+/** Brings a card's full details, further down the page, into view. */
+function showDetails(id: string): void {
+  document.getElementById(id)?.scrollIntoView({ block: 'center' });
+}
+
+function AroundYou({ weather }: { readonly weather: ReturnType<typeof useLiveWeather> }) {
+  const sky = computePanchang(now.value, locale.value);
+  return (
+    <section class="fg-around" aria-labelledby="around-title">
+      <h2 id="around-title">{t('fg.home.around')}</h2>
+      <div class="fg-around__cards">
+        <a class="fg-card fg-around__weather" href={hrefFor('ghats')}>
+          <img src={`${ART}/weather.svg`} width={144} height={144} alt="" />
+          <span>
+            <b>{t('fg.home.weather')}</b>
+            <strong>{weather === null ? '—' : `${formatNumber(weather.tempC)}°C`}</strong>
+            <small>
+              {weather === null
+                ? t('fg.home.noWeather')
+                : weather.condition === null
+                  ? t('home.city')
+                  : t(CONDITION_TEXT[weather.condition])}
+            </small>
+          </span>
+        </a>
+        <button
+          type="button"
+          class="fg-card fg-around__panchang"
+          onClick={() => {
+            showDetails('home-panchang');
+          }}
+        >
+          <span class="fg-around__box">
+            <img src={`${ART}/panchang.svg`} width={144} height={144} alt="" />
+          </span>
+          <span>
+            <b>{t('fg.home.panchang')}</b>
+            <small>{t('fg.home.sunrise', { time: sky.sunrise })}</small>
+            <small>{t('fg.home.sunset', { time: sky.sunset })}</small>
+          </span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Home, as in the owner's drawing; what the drawing leaves out follows below it. */
 export default function HomeScreen() {
   const alerts = useLiveAlerts();
-  const news = useLiveNews()?.[0];
+  const live = useLiveNews();
+  const news = live?.[0];
+  const weather = useLiveWeather();
+  const headlines = headlineItems(live);
+  const searching = useSignal(false);
   const name = user.value?.name.split(' ')[0] ?? '';
   const hello = t(greeting(now.value));
+  const alerted = alerts !== null && alerts.length > 0;
   return (
-    <div class="fg-home">
-      <div class="fg-home__head">
-        <div>
-          <h1 id="screen-title" tabIndex={-1}>
-            {name === '' ? hello : `${hello}, ${name}`}
-          </h1>
-          <p class="fg-home__city">
-            <Icon name="pin" size={14} />
-            {t('home.city')}
-          </p>
-        </div>
-        <a
-          class="fg-icon-button fg-home__bell"
-          href={hrefFor('alerts')}
-          aria-label={t('fg.profile.notifications')}
-        >
-          <Icon name="bell" size={21} />
-        </a>
-      </div>
-      <AlertBanner alerts={alerts} />
-      <img
-        class="fg-home__banner"
-        src="/design/home-banner.webp"
-        width={350}
-        height={156}
-        alt={t('fg.home.banner')}
-      />
-      <Countdown />
-      {EVENT.datesConfirmed ? null : <p class="note">{t('home.countdown.pending')}</p>}
-      <ul class="fg-tiles">
-        {TILES.map((tile) => (
-          <li key={tile.id}>
-            <a class="fg-card" href={hrefFor(tile.id)}>
-              <Icon name={tile.icon} size={30} />
-              {t(tile.label)}
+    <>
+      <div class="fg-home">
+        <div class="fg-home__first">
+          {headlines.length > 0 ? (
+            <Marquee
+              tone="news"
+              badge={t('home.breakingNews')}
+              label={t('home.breakingNews')}
+              items={headlines}
+            />
+          ) : null}
+          <div class="fg-home__head">
+            <img
+              class="fg-home__mandala"
+              src={`${ART}/mandala.webp`}
+              width={640}
+              height={305}
+              alt=""
+            />
+            <div class="fg-home__top">
+              <p class="fg-brand">
+                <img src={`${ART}/logo-mark.webp`} width={280} height={166} alt="" />
+                <span>{t('app.name')}</span>
+              </p>
+              <div class="fg-home__tools">
+                <button
+                  type="button"
+                  class="fg-round"
+                  aria-label={t('fg.home.search')}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    searching.value = true;
+                  }}
+                >
+                  <Icon name="search" size={20} />
+                </button>
+                <a
+                  class="fg-round"
+                  href={hrefFor('alerts')}
+                  aria-label={t('fg.profile.notifications')}
+                >
+                  <Icon name="bell" size={20} />
+                  {alerted ? <i class="fg-round__dot" /> : null}
+                </a>
+              </div>
+            </div>
+            <h1 id="screen-title" tabIndex={-1}>
+              {name === '' ? hello : `${hello}, ${name}`} <span aria-hidden="true">👋</span>
+            </h1>
+            <a class="fg-home__city" href={hrefFor('ghats')}>
+              <img src={`${ART}/pin.svg`} width={144} height={144} alt="" />
+              {t('home.city')}
+              <Icon name="chevron" size={14} />
             </a>
-          </li>
-        ))}
-      </ul>
-      <div class="fg-section-head">
-        <h2>{t('fg.home.updates')}</h2>
-        <a href={hrefFor('updates')}>{t('fg.home.viewAll')} →</a>
+          </div>
+          <AlertBanner alerts={alerts} />
+          <div class="fg-home__columns">
+            <div>
+              <section class="fg-home__banner" aria-label={t('fg.home.banner')}>
+                <img src={`${ART}/hero.webp`} width={1400} height={462} alt="" aria-hidden="true" />
+                <span class="fg-home__kicker">{t('fg.home.kicker')}</span>
+                <h2>{t('fg.home.heroTitle')}</h2>
+                <p>
+                  <Icon name="calendar" size={14} />
+                  {t('fg.pass.dates')}
+                </p>
+              </section>
+              <Countdown />
+              {EVENT.datesConfirmed ? null : <p class="note">{t('home.countdown.pending')}</p>}
+            </div>
+            <div>
+              <ul class="fg-tiles">
+                {TILES.map((tile) => (
+                  <li key={tile.id}>
+                    <a class="fg-card" href={hrefFor(tile.id)}>
+                      <img src={`${ART}/${tile.art}.svg`} width={144} height={144} alt="" />
+                      {t(tile.label)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div class="fg-section-head">
+                <h2>{t('fg.home.updates')}</h2>
+                <a href={hrefFor('updates')}>
+                  {t('fg.home.viewAll')}
+                  <span aria-hidden="true">→</span>
+                </a>
+              </div>
+              <a class="fg-card fg-update" href={hrefFor(news === undefined ? 'ghats' : 'updates')}>
+                <span class="fg-update__icon">
+                  <img src={`${ART}/updates.svg`} width={144} height={144} alt="" />
+                </span>
+                <span>
+                  <b>{news === undefined ? t('fg.home.updateFallback') : news.title}</b>
+                  <small>
+                    {news === undefined ? (
+                      t('fg.home.updateFallbackSub')
+                    ) : (
+                      <>
+                        {news.source}
+                        <i>•</i>
+                        {newsWhen(news)}
+                      </>
+                    )}
+                  </small>
+                </span>
+              </a>
+            </div>
+          </div>
+          <AroundYou weather={weather} />
+        </div>
+        <div class="fg-home__more">
+          {/* The strip holds sample ads only; real sponsored content needs counsel and a source (OQ-044). */}
+          {SHOW_SAMPLES ? (
+            <Marquee
+              tone="ad"
+              badge={t('home.sponsored')}
+              label={t('home.sponsored')}
+              items={ADS}
+            />
+          ) : null}
+          <div id="home-panchang">
+            <PanchangStrip />
+          </div>
+          <p class="disclaimer">{t('app.disclaimer')}</p>
+          {weather === null ? null : (
+            <p class="note page-foot">
+              <a href={WEATHER_CREDIT_URL} target="_blank" rel="noopener noreferrer">
+                {t('home.weather.credit')}
+              </a>
+            </p>
+          )}
+        </div>
       </div>
-      <a class="fg-card fg-update" href={hrefFor(news === undefined ? 'ghats' : 'updates')}>
-        <span class="fg-chip-icon">
-          <Icon name="calendar" size={22} />
-        </span>
-        <span>
-          <b>{news === undefined ? t('fg.home.updateFallback') : news.title}</b>
-          <small>{news === undefined ? t('fg.home.updateFallbackSub') : news.source}</small>
-        </span>
-      </a>
-      <p class="disclaimer">{t('app.disclaimer')}</p>
-    </div>
+      {searching.value ? (
+        <SearchSheet
+          onClose={() => {
+            searching.value = false;
+          }}
+        />
+      ) : null}
+    </>
   );
 }

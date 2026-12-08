@@ -32,8 +32,9 @@ async function boot(): Promise<void> {
     // Telugu is bundled and shows at once; English loads in the background and then appears beside it.
     setLocale(DEFAULT_LOCALE).catch(() => undefined);
   }
-  // First launch (no language chosen yet): the language screen, then the introduction.
-  if (locale === null && window.location.hash === '' && window.location.pathname === '/') {
+  // Each launch, after the splash: the language screen, then the introduction. Links to a screen go
+  // straight there.
+  if (window.location.hash === '' && window.location.pathname === '/') {
     window.location.replace('#/language');
   }
   startRouter();

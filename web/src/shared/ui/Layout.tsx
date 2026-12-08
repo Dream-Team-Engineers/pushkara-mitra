@@ -2,23 +2,23 @@ import type { ComponentChildren } from 'preact';
 import { Bi } from './Bi';
 import { current, hrefFor, type RouteId, type RouteState } from '../../app/router';
 import { pair, t, type MessageKey } from '../i18n/i18n';
-import { Icon, type IconName } from './Icon';
+import { Icon } from './Icon';
+import { LanguageButton } from './LanguageSheet';
 
 interface NavItem {
   readonly id: RouteId;
-  readonly icon: IconName;
   readonly label: MessageKey;
   /** Screens that belong under this tab, as drawn in the design. */
   readonly also?: readonly RouteState[];
 }
 
 const NAV_BEFORE: readonly NavItem[] = [
-  { id: 'home', icon: 'home', label: 'nav.home', also: ['ghats'] },
-  { id: 'map', icon: 'pin', label: 'nav.map' },
+  { id: 'home', label: 'nav.home', also: ['ghats'] },
+  { id: 'map', label: 'nav.map' },
 ];
 const NAV_AFTER: readonly NavItem[] = [
-  { id: 'group', icon: 'group', label: 'fg.nav.groups' },
-  { id: 'profile', icon: 'person', label: 'fg.nav.profile' },
+  { id: 'group', label: 'fg.nav.groups' },
+  { id: 'profile', label: 'fg.nav.profile' },
 ];
 
 function NavLink({ item }: { readonly item: NavItem }) {
@@ -26,7 +26,7 @@ function NavLink({ item }: { readonly item: NavItem }) {
   const on = active === item.id || item.also?.includes(active) === true;
   return (
     <a href={hrefFor(item.id)} aria-current={on ? 'page' : undefined}>
-      <Icon name={item.icon} size={22} />
+      <i class={`fg-nav-icon fg-nav-icon--${item.id}`} aria-hidden="true" />
       <span>{t(item.label)}</span>
     </a>
   );
@@ -45,7 +45,7 @@ export function BottomBar() {
         aria-label={t('fg.nav.pass')}
         aria-current={current.value === 'pass' ? 'page' : undefined}
       >
-        <Icon name="qr" size={26} />
+        <i class="fg-nav-icon fg-nav-icon--pass" aria-hidden="true" />
       </a>
       {NAV_AFTER.map((item) => (
         <NavLink key={item.id} item={item} />
@@ -58,10 +58,13 @@ export function BottomBar() {
 export function TopBar({
   title,
   back = 'home',
+  language = true,
   children,
 }: {
   readonly title: string;
   readonly back?: RouteId;
+  /** Off where the screen has its own language control. */
+  readonly language?: boolean;
   readonly children?: ComponentChildren;
 }) {
   return (
@@ -72,7 +75,10 @@ export function TopBar({
       <h1 id="screen-title" tabIndex={-1}>
         {title}
       </h1>
-      <div class="fg-top__end">{children}</div>
+      <div class="fg-top__end">
+        {children}
+        {language ? <LanguageButton /> : null}
+      </div>
     </div>
   );
 }
@@ -90,6 +96,7 @@ export function ScreenHeader({
         <Icon name="back" size={20} />
         <span>{t('nav.back')}</span>
       </a>
+      <LanguageButton />
       <h1 id="screen-title" tabIndex={-1}>
         {t(titleKey)}
       </h1>

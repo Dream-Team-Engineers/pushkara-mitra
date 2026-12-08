@@ -61,13 +61,13 @@ export default function LanguageScreen() {
         class="fg-button fg-button--amber"
         href={hrefFor('onboarding')}
         onClick={() => {
-          // Keeping the shown language also records it, so this screen appears once.
+          // Keeping the shown language also records it, so it is preselected next time.
           selectLocale(locale.value).catch(() => undefined);
         }}
       >
         {t('fg.continue')} →
       </a>
-      <img class="fg-lang__skyline" src="/design/skyline.webp" alt="" aria-hidden="true" />
+      <img class="fg-lang__skyline" src="/design/home/footer.svg" alt="" aria-hidden="true" />
     </div>
   );
 }

@@ -41,6 +41,7 @@ import {
 import { Bi } from '../../shared/ui/Bi';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
+import { Fold } from '../../shared/ui/Fold';
 import { TopBar } from '../../shared/ui/Layout';
 import { Spinner } from '../../shared/ui/Status';
 import { theme } from '../../shared/ui/theme';
@@ -683,68 +684,70 @@ export default function MapScreen() {
           ) : null}
         </>
       )}
-      {FLAGS.geolocation ? <LocateControl outside={outside.value} /> : null}
-      <OfflineMapControl />
-      <a
-        class="card link-card"
-        href={osmSearchUrl('Rajahmundry, Andhra Pradesh')}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <span class="link-card__icon">
-          <Icon name="map" />
-        </span>
-        <span class="link-card__body">
-          <span class="card__title">{t('map.openOsm')}</span>
-          <span class="card__meta">{t('map.osmNote')}</span>
-        </span>
-        <span class="link-card__go">
-          <Icon name="external" size={20} />
-          <span class="visually-hidden">{t('links.opensNewTab')}</span>
-        </span>
-      </a>
-      <GroupOnMap state={group.state} members={group.members} />
-      {/* Placeholder members: only where real groups are off, and not in production (OQ-044). */}
-      {SHOW_SAMPLES && group.state === 'off' ? (
-        <>
-          <section class="section" aria-labelledby="map-members-title">
-            <h2 id="map-members-title" class="section__title">
-              <Bi k="map.members" />
-            </h2>
-            <ul class="card-list card-list--flush">
-              <li class="card">
-                <p class="card__title">{t('fg.nav.profile')}</p>
-                <p class="card__meta">{t('map.member.off')}</p>
-              </li>
-              <li class="card">
-                <p class="card__title">[Member 2]</p>
-                <p class="card__meta">{t('map.member.live')}</p>
-              </li>
-              <li class="card">
-                <p class="card__title">[Member 3]</p>
-                <p class="card__meta">{t('map.member.stale')}</p>
-              </li>
-            </ul>
-          </section>
-          <div class="field field--check">
-            <input id="map-only-group" type="checkbox" checked disabled />
-            <label for="map-only-group">
-              <Bi k="map.onlyGroup" />
-            </label>
-          </div>
-        </>
-      ) : null}
-      <div class="actions">
-        <a class="button button--secondary" href={hrefFor('group')}>
-          <Bi k="map.manage" />
+      <Fold icon="layers" label={t('fg.fold.map')} open={deviceLocation.value.status !== 'idle'}>
+        {FLAGS.geolocation ? <LocateControl outside={outside.value} /> : null}
+        <OfflineMapControl />
+        <a
+          class="card link-card"
+          href={osmSearchUrl('Rajahmundry, Andhra Pradesh')}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="link-card__icon">
+            <Icon name="map" />
+          </span>
+          <span class="link-card__body">
+            <span class="card__title">{t('map.openOsm')}</span>
+            <span class="card__meta">{t('map.osmNote')}</span>
+          </span>
+          <span class="link-card__go">
+            <Icon name="external" size={20} />
+            <span class="visually-hidden">{t('links.opensNewTab')}</span>
+          </span>
         </a>
-      </div>
-      {/* Every note sits together at the bottom, not between the map and its controls. */}
-      <div class="page-foot">
-        {LiveMap === null ? null : <p class="note">{t('map.live.area')}</p>}
-        <p class="note">{t('map.noHistory')}</p>
-        <p class="note">{t('map.attribution')}</p>
-      </div>
+        <GroupOnMap state={group.state} members={group.members} />
+        {/* Placeholder members: only where real groups are off, and not in production (OQ-044). */}
+        {SHOW_SAMPLES && group.state === 'off' ? (
+          <>
+            <section class="section" aria-labelledby="map-members-title">
+              <h2 id="map-members-title" class="section__title">
+                <Bi k="map.members" />
+              </h2>
+              <ul class="card-list card-list--flush">
+                <li class="card">
+                  <p class="card__title">{t('fg.nav.profile')}</p>
+                  <p class="card__meta">{t('map.member.off')}</p>
+                </li>
+                <li class="card">
+                  <p class="card__title">[Member 2]</p>
+                  <p class="card__meta">{t('map.member.live')}</p>
+                </li>
+                <li class="card">
+                  <p class="card__title">[Member 3]</p>
+                  <p class="card__meta">{t('map.member.stale')}</p>
+                </li>
+              </ul>
+            </section>
+            <div class="field field--check">
+              <input id="map-only-group" type="checkbox" checked disabled />
+              <label for="map-only-group">
+                <Bi k="map.onlyGroup" />
+              </label>
+            </div>
+          </>
+        ) : null}
+        <div class="actions">
+          <a class="button button--secondary" href={hrefFor('group')}>
+            <Bi k="map.manage" />
+          </a>
+        </div>
+        {/* Every note sits together at the bottom, not between the map and its controls. */}
+        <div class="page-foot">
+          {LiveMap === null ? null : <p class="note">{t('map.live.area')}</p>}
+          <p class="note">{t('map.noHistory')}</p>
+          <p class="note">{t('map.attribution')}</p>
+        </div>
+      </Fold>
     </>
   );
 }

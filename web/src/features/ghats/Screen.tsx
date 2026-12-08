@@ -37,7 +37,7 @@ import { SourceStamp } from '../../shared/ui/Status';
 
 type Filter = 'all' | 'favourites' | District;
 
-const FILTERS = ['all', 'verified', 'favourites'] as const;
+const FILTERS = ['all', 'verified', 'favourites', 'east', 'west', 'telangana', 'other'] as const;
 
 const DISTRICT_LABELS = {
   east: 'ghats.district.east',
@@ -147,20 +147,20 @@ function GhatCard({
               {ghat.synthetic ? null : <Icon name="check" size={11} />}
               {t(ghat.synthetic ? 'fg.inProgress' : 'fg.verified')}
             </span>
+            <span class="ghat-card__actions">
+              <StarButton ghatId={ghat.id} />
+              <CrowdChip level={crowd} />
+            </span>
+            {FLAGS.partners ? <VolunteerStrip ghatId={ghat.id} compact /> : null}
           </span>
           <span class="fg-ghat__go">
             <Icon name="next" size={18} />
           </span>
         </summary>
         <div class="fg-ghat__more">
-          <span class="ghat-card__actions">
-            <StarButton ghatId={ghat.id} />
-            <CrowdChip level={crowd} />
-          </span>
           <span class="card__meta">
             {t(DISTRICT_LABELS[ghat.district])} · {ghat.town}
           </span>
-          {FLAGS.partners ? <VolunteerStrip ghatId={ghat.id} compact /> : null}
           {ghat.facilities.length === 0 ? null : (
             <ul class="tags" aria-label={t('ghats.facilities')}>
               {ghat.facilities.map((facility) => (
@@ -229,7 +229,7 @@ function GhatCard({
 
 export default function GhatsScreen() {
   const places = useSignal<readonly Place[]>([]);
-  const show = useSignal<'all' | 'verified' | 'favourites'>('all');
+  const show = useSignal<(typeof FILTERS)[number]>('all');
   const searching = useSignal(false);
   const query = useSignal('');
   const live = useLiveCrowd();
@@ -298,19 +298,24 @@ export default function GhatsScreen() {
                   >
                     {option === 'favourites'
                       ? t('ghats.filter.favourites')
-                      : t(option === 'all' ? 'fg.ghats.all' : 'fg.ghats.verified', {
-                          n: items.filter((item) => option === 'all' || !item.synthetic).length,
-                        })}
+                      : option === 'all' || option === 'verified'
+                        ? t(option === 'all' ? 'fg.ghats.all' : 'fg.ghats.verified', {
+                            n: items.filter((item) => option === 'all' || !item.synthetic).length,
+                          })
+                        : t(DISTRICT_LABELS[option])}
                   </button>
                 ))}
               </div>
               {(() => {
                 const needle = query.value.trim().toLowerCase();
                 const visible = favouritesFirst(
-                  items.filter(
+                  filterGhats(
+                    items,
+                    show.value === 'verified' ? 'all' : show.value,
+                    favourites.value,
+                  ).filter(
                     (item) =>
                       (show.value !== 'verified' || !item.synthetic) &&
-                      (show.value !== 'favourites' || favourites.value.includes(item.id)) &&
                       (needle === '' ||
                         `${item.name} ${item.town} ${item.nameTe ?? ''} ${item.nameHi ?? ''}`
                           .toLowerCase()
@@ -328,6 +333,7 @@ export default function GhatsScreen() {
                       <p class="note">{t('state.empty')}</p>
                     ) : (
                       <FlipList
+                        class="fg-ghats"
                         key={show.value}
                         orderKey={visible.map((ghat) => ghat.id).join(',')}
                       >

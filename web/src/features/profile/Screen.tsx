@@ -1,8 +1,11 @@
 import { hrefFor } from '../../app/router';
 import { user } from '../../shared/auth/google';
 import { locale, LOCALE_NAMES, t } from '../../shared/i18n/i18n';
+import { Fold } from '../../shared/ui/Fold';
 import { Icon, type IconName } from '../../shared/ui/Icon';
+import { languageSheetOpen } from '../../shared/ui/LanguageSheet';
 import { TopBar } from '../../shared/ui/Layout';
+import { moreSheetOpen } from '../../shared/ui/MoreSheet';
 import Account from './Account';
 
 function Row({
@@ -35,7 +38,7 @@ export default function ProfileScreen() {
   const name = user.value?.name ?? '';
   return (
     <div class="fg-profile">
-      <TopBar title={t('fg.profile.title')} />
+      <TopBar title={t('fg.profile.title')} language={false} />
       <div class="fg-profile__banner">
         <img src="/design/sos-foot.webp" alt="" aria-hidden="true" />
         <span class="fg-avatar" aria-hidden="true">
@@ -48,18 +51,50 @@ export default function ProfileScreen() {
         <Row href={hrefFor('pass')} icon="calendar" label={t('fg.profile.pass')} />
         <Row href={hrefFor('ghats')} icon="bookmark" label={t('fg.profile.saved')} />
         <Row href={hrefFor('map')} icon="download" label={t('fg.profile.offline')} />
-        <Row
-          href={hrefFor('settings')}
-          icon="globe"
-          label={t('fg.profile.language')}
-          value={LOCALE_NAMES[locale.value]}
-        />
+        <li>
+          <button
+            type="button"
+            id="language-button"
+            aria-haspopup="dialog"
+            aria-expanded={languageSheetOpen.value}
+            onClick={() => {
+              languageSheetOpen.value = true;
+            }}
+          >
+            <span class="fg-menu__icon">
+              <Icon name="globe" size={23} />
+            </span>
+            <span class="fg-menu__label">{t('fg.profile.language')}</span>
+            <span class="fg-menu__value">{LOCALE_NAMES[locale.value]}</span>
+            <Icon name="chevron" size={14} />
+          </button>
+        </li>
+        <Row href={hrefFor('settings')} icon="edit" label={t('settings.title')} />
         <Row href={hrefFor('alerts')} icon="bell" label={t('fg.profile.notifications')} />
         <Row href={hrefFor('help')} icon="question" label={t('fg.profile.help')} />
         <Row href={hrefFor('about')} icon="info" label={t('fg.profile.about')} />
+        <li>
+          <button
+            type="button"
+            id="more-button"
+            aria-haspopup="dialog"
+            aria-expanded={moreSheetOpen.value}
+            onClick={() => {
+              moreSheetOpen.value = true;
+            }}
+          >
+            <span class="fg-menu__icon">
+              <Icon name="more" size={23} />
+            </span>
+            <span class="fg-menu__label">{t('nav.more')}</span>
+            <Icon name="chevron" size={14} />
+          </button>
+        </li>
       </ul>
       <div class="fg-profile__account">
-        <Account />
+        <Fold icon="person" label={t(user.value === null ? 'fg.fold.signin' : 'fg.fold.account')}>
+          <Account />
+        </Fold>
       </div>
     </div>
   );

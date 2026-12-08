@@ -3,6 +3,7 @@ import { user } from '../../shared/auth/google';
 import { t } from '../../shared/i18n/i18n';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { PrototypeBanner, TopBar } from '../../shared/ui/Layout';
+import { PassCard } from './PassCard';
 
 const CARD = '/design/pass-card.webp';
 
@@ -37,7 +38,7 @@ export default function PassScreen() {
   return (
     <>
       <TopBar title={t('fg.pass.title')} />
-      <img class="fg-pass__card" src={CARD} width={326} height={389} alt={t('fg.pass.cardAlt')} />
+      <PassCard />
       <ul class="fg-rows">
         {rows.map((row) => (
           <li key={row.icon}>
@@ -59,14 +60,6 @@ export default function PassScreen() {
       <p class="fg-pass__note" role="note">
         {failed.value ? t('fg.soon') : t('fg.pass.sample')}
       </p>
-      <img
-        class="fg-foot-art"
-        src="/design/pass-foot.webp"
-        width={390}
-        height={108}
-        alt=""
-        aria-hidden="true"
-      />
       <PrototypeBanner />
     </>
   );

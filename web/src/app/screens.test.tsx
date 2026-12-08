@@ -2,6 +2,7 @@ import { render } from 'preact-render-to-string';
 import { afterEach, describe, expect, it } from 'vitest';
 import AboutScreen from '../features/about/Screen';
 import HomeScreen, { QUICK_CARDS } from '../features/home/Screen';
+import ProfileScreen from '../features/profile/Screen';
 import SettingsScreen from '../features/settings/Screen';
 import ComingSoonScreen from '../features/status/ComingSoonScreen';
 import NotFoundScreen from '../features/status/NotFoundScreen';
@@ -49,6 +50,22 @@ describe('Home screen', () => {
     const html = render(<AboutScreen />);
     expect(QUICK_CARDS).toHaveLength(9);
     for (const card of QUICK_CARDS) expect(html).toContain(`href="${hrefFor(card.id)}"`);
+  });
+
+  it('keeps the earlier features: news first, then the drawing, weather, every module', () => {
+    const html = render(<HomeScreen />);
+    expect(html).not.toContain('id="appearance-button"');
+    expect(html).not.toContain('id="language-button"');
+    expect(html.indexOf('marquee--news')).toBeLessThan(html.indexOf('fg-home__head'));
+    expect(html).toContain(t('fg.home.noWeather'));
+    expect(html).toContain(t('home.breakingNews'));
+    for (const card of QUICK_CARDS.filter((item) => item.id !== 'map')) {
+      expect(html).toContain(`href="${hrefFor(card.id)}"`);
+    }
+  });
+
+  it('opens the More menu from Profile', () => {
+    expect(render(<ProfileScreen />)).toContain('id="more-button"');
   });
 
   it('drops the "not confirmed" note once the owner confirmed the dates (OQ-004)', () => {
@@ -139,6 +156,9 @@ describe('App shell', () => {
     const html = render(<App />);
     expect(html).toContain(`href="${hrefFor('help')}"`);
     expect(html).toContain('bottom-bar__fab');
+    expect(html).not.toContain('fg-sos-fab');
+    current.value = 'ghats';
+    expect(render(<App />)).toContain('fg-sos-fab');
   });
 });
 

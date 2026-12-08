@@ -2,8 +2,10 @@ import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { hrefFor } from '../../app/router';
 import { t } from '../../shared/i18n/i18n';
+import { Fold } from '../../shared/ui/Fold';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { TopBar } from '../../shared/ui/Layout';
+import { GroupStoryGrid } from './GroupHero';
 
 export interface ListedGroup {
   readonly name: string;
@@ -11,9 +13,12 @@ export interface ListedGroup {
   readonly status: string;
 }
 
-/** Brings a part of the group screen into view. */
+/** Opens a folded part of the group screen and brings it into view. */
 function show(id: string): void {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const panel = document.getElementById(id);
+  if (panel === null) return;
+  panel.setAttribute('open', '');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /** My Groups, as drawn in the design: the list, then the Create a Group card. */
@@ -101,6 +106,7 @@ export function GroupList({
           </button>
         </div>
       )}
+      <GroupStoryGrid />
     </>
   );
 }
@@ -111,12 +117,18 @@ export function GroupDetail({
   members,
   sharing,
   onBack,
+  notice,
+  open = false,
   children,
 }: {
   readonly name: string;
   readonly members: number;
   readonly sharing: number;
   readonly onBack: () => void;
+  /** Stays in view above the folded controls. */
+  readonly notice?: ComponentChildren;
+  /** Shows the controls at once, for example while location is being shared. */
+  readonly open?: boolean;
   readonly children: ComponentChildren;
 }) {
   const soon = useSignal(false);
@@ -219,7 +231,10 @@ export function GroupDetail({
         >
           {t('fg.group.shareMine')}
         </button>
-        <div id="group-manage">{children}</div>
+        {notice}
+        <Fold id="group-manage" icon="group" label={t('fg.fold.group')} open={open}>
+          {children}
+        </Fold>
       </div>
     </>
   );
