@@ -64,8 +64,12 @@ describe('Home screen', () => {
     }
   });
 
-  it('opens the More menu from Profile', () => {
-    expect(render(<ProfileScreen />)).toContain('id="more-button"');
+  it('lists the former More items directly on Profile', () => {
+    const html = render(<ProfileScreen />);
+    expect(html).not.toContain('id="more-button"');
+    expect(html).toContain(`href="${hrefFor('advertise')}"`);
+    expect(html).toContain(`href="${hrefFor('privacy')}"`);
+    expect(html).toContain(t('more.share'));
   });
 
   it('drops the "not confirmed" note once the owner confirmed the dates (OQ-004)', () => {

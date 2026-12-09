@@ -32,7 +32,7 @@ describe('frontend content guard', () => {
   const EXTERNAL_URL_ALLOW_LIST: Readonly<Record<string, readonly string[]>> = {
     'shared/auth/google.ts': ['https://accounts.google.com/gsi/client'],
     // Owner request 2026-11-29: Share App falls back to WhatsApp's public share link.
-    'shared/ui/MoreSheet.tsx': ['https://wa.me/'],
+    'shared/ui/shareApp.ts': ['https://wa.me/'],
     /**
      * Owner request 2026-11-19: outbound source links for travel, stay, culture and maps. Every URL
      * is a page the agent opened or is marked "not yet checked" on screen. Links open in a new tab;
@@ -41,6 +41,11 @@ describe('frontend content guard', () => {
     /** Map attribution link (OpenStreetMap licence page), shown on the map as the ODbL requires. */
     'features/map/mapStyle.ts': ['https://www.openstreetmap.org/copyright'],
     /** Travel guide source links (OQ-055): the district How to Reach page and APSRTC, opened in a new tab. */
+    /** Tourism specials: Google Maps directions by place name and the Wikimedia Commons photo pages (credit links). */
+    'shared/data/tourism.ts': [
+      'https://www.google.com/maps/dir/?api=1&destination=',
+      'https://commons.wikimedia.org/wiki/File:',
+    ],
     'shared/data/travelGuide.ts': [
       'https://eastgodavari.ap.gov.in/how-to-reach/',
       'https://www.apsrtconline.in/',

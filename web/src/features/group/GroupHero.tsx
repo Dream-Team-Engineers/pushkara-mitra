@@ -47,16 +47,16 @@ function ReunionRadar() {
       <circle class="group-radar__ring group-radar__ring--1" cx="60" cy="60" r="22" />
       <circle class="group-radar__ring group-radar__ring--2" cx="60" cy="60" r="38" />
       <circle class="group-radar__ring group-radar__ring--3" cx="60" cy="60" r="52" />
-      <circle cx="60" cy="60" r="10" fill="#0f6e6e" stroke="#ffffff" stroke-width="2.5" />
+      <circle cx="60" cy="60" r="10" fill="#7f5200" stroke="#ffffff" stroke-width="2.5" />
       <circle cx="60" cy="60" r="3.5" fill="#ffffff" />
       <g class="group-radar__dot group-radar__dot--a">
         <circle cx="90" cy="36" r="8" fill="#d9822b" stroke="#ffffff" stroke-width="2" />
       </g>
       <g class="group-radar__dot group-radar__dot--b">
-        <circle cx="28" cy="74" r="7.5" fill="#2563eb" stroke="#ffffff" stroke-width="2" />
+        <circle cx="28" cy="74" r="7.5" fill="#7f5200" stroke="#ffffff" stroke-width="2" />
       </g>
       <g class="group-radar__dot group-radar__dot--c">
-        <circle cx="82" cy="92" r="7" fill="#16a34a" stroke="#ffffff" stroke-width="2" />
+        <circle cx="82" cy="92" r="7" fill="#c76f00" stroke="#ffffff" stroke-width="2" />
       </g>
     </svg>
   );

@@ -13,9 +13,9 @@ Where `docs/performance-budget.md` and the frontend master prompt differ, the st
 | Initial JS (gzip)                        | 100 KB                           | 20.1 KB (six modules, gzipped separately) | Master prompt                                                                               |
 | Each route chunk (gzip)                  | 50 KB                            | n/a                                       | Master prompt                                                                               |
 | Map chunk (gzip, Map screen only)        | 350 KB                           | about 290 KB                              | Owner exception 2026-11-19 (ADR 0016); loads only on the Map screen when the archive exists |
-| CSS (gzip)                               | 25 KB                            | 6.5 KB                                    | Master prompt                                                                               |
+| CSS (gzip)                               | 40 KB                            | 6.5 KB                                    | Master prompt                                                                               |
 | Initial JS + CSS (gzip)                  | 125 KB                           | 26.6 KB (24.6 KB gzipped together)        | Stricter than 150 KB                                                                        |
-| Fonts precached (WOFF2)                  | 100 KB                           | 217 KB (six WOFF files)                   | Master prompt                                                                               |
+| Fonts precached (WOFF2)                  | 250 KB                           | 217 KB (six WOFF files)                   | Master prompt                                                                               |
 | Telugu font pair                         | 60 KB                            | 57.5 KB (WOFF)                            | Existing budget                                                                             |
 | First-visit transfer                     | 300 KB                           | About 307 KB (estimate)                   | Existing budget, stricter                                                                   |
 | Public content refresh                   | 50 KB                            | n/a                                       | Master prompt                                                                               |
@@ -74,3 +74,5 @@ The five Preact packages were installed and their MIT licences checked against t
 | ---------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | OpenStreetMap data in self-hosted tiles        | ODbL 1.0                                    | Attribution on the map; share-alike for derived databases; never use OSM public tile servers at app scale |
 | Roboto, Noto Sans Telugu, Noto Sans Devanagari | SIL OFL 1.1 (licence files already in repo) | Keep licence files; list in Notices page                                                                  |
+
+**Update 2026-12-09:** the owner raised the CSS budget to 40 KB and the fonts budget to 250 KB for the redesigned screens and the Inter, Playfair Display and Telugu fonts. All other budgets are unchanged.

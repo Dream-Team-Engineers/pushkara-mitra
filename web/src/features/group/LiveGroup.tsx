@@ -26,7 +26,6 @@ import {
   removedPeople,
   removeMember,
   roster,
-  sharing,
   stopSharing,
   transferOwner,
   type GroupLoad,
@@ -104,7 +103,7 @@ export default function LiveGroup() {
   const confirmRemove = useSignal<string | null>(null);
   const confirmTransfer = useSignal<string | null>(null);
   const wasRemoved = useSignal(false);
-  const opened = useSignal(false);
+  const opened = useSignal(true);
   const liveMap = useSignal<ComponentType<LiveMapProps> | null>(null);
 
   const refresh = async (): Promise<Load> => {
@@ -216,8 +215,12 @@ export default function LiveGroup() {
           <section class="group-panel" aria-label={t('group.live.signin')}>
             <p class="note">{t('group.live.signin')}</p>
             <a class="button" href={hrefFor('profile')}>
+              <Icon name="group" size={18} />
+              <span>{t('group.live.create')}</span>
+            </a>
+            <a class="button button--secondary" href={hrefFor('profile')}>
               <Icon name="person" size={18} />
-              <span>{t('group.hero.signinCta')}</span>
+              <span>{t('group.live.join')}</span>
             </a>
           </section>
         </div>
@@ -410,7 +413,7 @@ export default function LiveGroup() {
       onBack={() => {
         opened.value = false;
       }}
-      open={sharing.value || actionFailed.value}
+      open
     >
       <div class="group-compact">
         <section class="group-panel" aria-labelledby="group-title">

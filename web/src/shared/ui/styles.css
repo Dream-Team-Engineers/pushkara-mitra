@@ -374,11 +374,11 @@ main:focus {
 }
 
 [data-theme='light'][data-accent='green'] {
-  --primary: #185b3a;
-  --primary-fill: #185b3a;
-  --primary-soft: #e8f1e9;
-  --header-bg: #123d2b;
-  --header-glow: #2e7650;
+  --primary: #7f5200;
+  --primary-fill: #7f5200;
+  --primary-soft: #fdeacb;
+  --header-bg: #4d3006;
+  --header-glow: #c76f00;
 }
 
 body {
@@ -397,7 +397,7 @@ body {
   inset: 0 0 auto;
   z-index: -1;
   height: 13rem;
-  background: linear-gradient(145deg, #123d2b 0%, #185b3a 55%, #e58a16 165%);
+  background: linear-gradient(145deg, #4d3006 0%, #7f5200 55%, #e58a16 165%);
   clip-path: ellipse(90% 76% at 50% 0%);
   content: '';
   pointer-events: none;
@@ -535,7 +535,7 @@ body {
   padding: 1.1rem 1rem 1rem;
   border: 1px solid rgb(255 222 154 / 0.32);
   border-radius: 26px;
-  background: linear-gradient(135deg, #123d2b 0%, #185b3a 62%, #9b5b1d 160%);
+  background: linear-gradient(135deg, #4d3006 0%, #7f5200 62%, #9b5b1d 160%);
   box-shadow: 0 16px 30px rgb(31 70 48 / 0.18);
 }
 
@@ -637,9 +637,9 @@ body {
 .button,
 .choice,
 .pill-button--primary {
-  border-color: #185b3a;
+  border-color: #7f5200;
   border-radius: 999px;
-  background: #185b3a;
+  background: #7f5200;
   box-shadow: 0 5px 12px rgb(24 91 58 / 0.16);
 }
 
@@ -2302,7 +2302,7 @@ details.note summary {
   padding: 1.1rem 1rem 1rem;
   border: 1px solid rgb(255 222 154 / 0.32);
   border-radius: 26px;
-  background: linear-gradient(135deg, #123d2b 0%, #185b3a 62%, #9b5b1d 160%);
+  background: linear-gradient(135deg, #4d3006 0%, #7f5200 62%, #9b5b1d 160%);
   box-shadow: 0 16px 30px rgb(31 70 48 / 0.18);
 }
 
@@ -3768,7 +3768,7 @@ main > a.link-card {
 }
 
 .accent-swatch--green {
-  background: #16a34a;
+  background: #c76f00;
 }
 
 .accent-swatch--saffron {
@@ -3776,7 +3776,7 @@ main > a.link-card {
 }
 
 .accent-swatch--blue {
-  background: #2563eb;
+  background: #7f5200;
 }
 
 .accent-swatch--gold {
@@ -4009,7 +4009,7 @@ main > a.link-card {
   width: 0.75rem;
   height: 0.75rem;
   border-radius: 50%;
-  background: #16a34a;
+  background: #c76f00;
   box-shadow: 0 0 0 2px rgb(255 255 255 / 0.7);
 }
 
@@ -4018,7 +4018,7 @@ main > a.link-card {
 }
 
 .appearance-button__dot--blue {
-  background: #2563eb;
+  background: #7f5200;
 }
 
 .appearance-button__dot--gold {

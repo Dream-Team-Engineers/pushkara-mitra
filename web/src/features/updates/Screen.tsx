@@ -1,4 +1,3 @@
-import { useSignal } from '@preact/signals';
 import { useId } from 'preact/hooks';
 import { Bi } from '../../shared/ui/Bi';
 import { hrefFor } from '../../app/router';
@@ -11,7 +10,21 @@ import { useLiveLandmarks, type LandmarkCategory } from '../../shared/data/landm
 import { useLiveNews, type NewsItem } from '../../shared/data/news';
 import { now } from '../../shared/data/time';
 import { CULTURE_LINKS, SIGNIFICANCE } from '../../shared/data/sourceLinks';
-import { formatDate, formatNumber, locale, t, type MessageKey } from '../../shared/i18n/i18n';
+import {
+  formatClock,
+  formatDate,
+  formatNumber,
+  locale,
+  t,
+  type MessageKey,
+} from '../../shared/i18n/i18n';
+import {
+  groupByDay,
+  ofKind,
+  PROGRAMME,
+  startOf,
+  type ProgrammeItem,
+} from '../../shared/data/programme';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
 import { LinkCards } from '../../shared/ui/LinkCards';
@@ -26,14 +39,6 @@ type Tab = 'today' | 'news' | 'events' | 'rituals';
 
 /** Pictures cut from the owner's Culture / News drawing (web/public/design/cu). Decoration only. */
 const ART = '/design/cu';
-
-const TABS: readonly { readonly value: Tab; readonly label: MessageKey; readonly icon: string }[] =
-  [
-    { value: 'today', label: 'updates.tab.today', icon: 'tab-news' },
-    { value: 'news', label: 'updates.tab.news', icon: 'tab-news' },
-    { value: 'events', label: 'updates.tab.events', icon: 'tab-events' },
-    { value: 'rituals', label: 'updates.tab.rituals', icon: 'tab-rituals' },
-  ];
 
 const KIND_LABELS = {
   advisory: 'updates.kind.advisory',
@@ -511,89 +516,93 @@ export function OfficialVideos() {
   );
 }
 
+function ProgrammeList({
+  items,
+  headingId,
+  heading,
+}: {
+  readonly items: readonly ProgrammeItem[];
+  readonly headingId: string;
+  readonly heading: MessageKey;
+}) {
+  const days = groupByDay(items);
+  return (
+    <section class="section" aria-labelledby={headingId}>
+      <h2 id={headingId} class="section__title">
+        <Bi k={heading} />
+      </h2>
+      {days.length === 0 ? (
+        <p class="note">{t('events.none')}</p>
+      ) : (
+        days.map((day) => (
+          <div key={day.date} class="fg-day">
+            <h3 class="fg-day__title">{formatDate(startOf(day.items[0] as ProgrammeItem))}</h3>
+            <ul class="card-list">
+              {day.items.map((item) => (
+                <li key={item.id} class="card fg-programme">
+                  <time class="fg-programme__time" dateTime={`${item.date}T${item.time}+05:30`}>
+                    {formatClock(startOf(item))}
+                  </time>
+                  <span>
+                    <b class="card__title">{item.title}</b>
+                    <small class="card__meta">{item.venue}</small>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
+    </section>
+  );
+}
+
+/** Events and rituals by date and time, then culture, then news (owner request 2026-12-09). */
 export default function UpdatesScreen() {
-  const tab = useSignal<Tab>('today');
   const live = useLiveNews();
-  const shown = tab.value;
-  const go = (value: Tab) => () => {
-    tab.value = value;
-  };
   return (
     <div class="cu">
       <Header />
-      <fieldset class="cu-tabs">
-        <legend class="visually-hidden">{t('updates.tab.legend')}</legend>
-        {TABS.map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            class="cu-tab"
-            aria-pressed={shown === option.value}
-            onClick={go(option.value)}
-          >
-            <img
-              src={`${ART}/${option.icon}.webp`}
-              width={30}
-              height={30}
-              alt=""
-              aria-hidden="true"
-            />
-            <span>{t(option.label)}</span>
-          </button>
-        ))}
-      </fieldset>
-      {shown === 'today' || shown === 'rituals' ? <PanchangStrip /> : null}
       <ResourceView
         resource={updatesResource}
         render={(items) => {
-          const headlines = headlinesFor(live, items, shown);
-          const events = filterUpdates(items, 'events');
-          const rituals = filterUpdates(items, 'rituals');
-          const any =
-            (shown !== 'events' && shown !== 'rituals' && headlines.length > 0) ||
-            ((shown === 'today' || shown === 'events') && events.length > 0) ||
-            ((shown === 'today' || shown === 'rituals') && rituals.length > 0);
+          const headlines = headlinesFor(live, items, 'news');
           return (
             <>
-              {shown === 'today' || shown === 'news' ? (
-                <Headlines items={headlines} onAll={shown === 'today' ? go('news') : undefined} />
-              ) : null}
-              {shown === 'today' || shown === 'events' ? (
-                <>
-                  <Cards
-                    items={events}
-                    icon="sec-events"
-                    title="fg.cu.events"
-                    arts={['event-1', 'event-2']}
-                    onAll={shown === 'today' ? go('events') : undefined}
-                    columns
-                  />
-                  <OfficialVideos />
-                </>
-              ) : null}
-              {shown === 'today' || shown === 'rituals' ? (
-                <Cards
-                  items={rituals}
-                  icon="sec-rituals"
-                  title="fg.cu.rituals"
-                  arts={['ritual-1']}
-                  onAll={shown === 'today' ? go('rituals') : undefined}
-                  columns={false}
-                />
-              ) : null}
-              {shown === 'rituals' ? (
-                <>
-                  <Landmarks />
-                  <Culture />
-                </>
-              ) : null}
-              {any || shown === 'rituals' ? null : <p class="note">{t('state.empty')}</p>}
+              <ProgrammeList
+                items={ofKind(PROGRAMME, 'event')}
+                headingId="events-title"
+                heading="updates.tab.events"
+              />
+              <Cards
+                items={filterUpdates(items, 'events')}
+                icon="sec-events"
+                title="fg.cu.events"
+                arts={['event-1', 'event-2']}
+                columns={false}
+              />
+              <OfficialVideos />
+              <ProgrammeList
+                items={ofKind(PROGRAMME, 'ritual')}
+                headingId="rituals-title"
+                heading="updates.tab.rituals"
+              />
+              <PanchangStrip />
+              <Cards
+                items={filterUpdates(items, 'rituals')}
+                icon="sec-rituals"
+                title="fg.cu.rituals"
+                arts={['ritual-1']}
+                columns={false}
+              />
+              <Pandits />
+              <Landmarks />
+              <Culture />
+              <Headlines items={headlines} />
             </>
           );
         }}
       />
-      {shown === 'rituals' || shown === 'today' ? <Pandits /> : null}
-      <p class="note">{t('updates.footer')}</p>
     </div>
   );
 }

@@ -59,13 +59,18 @@ html:root:not([data-theme]) {
   --accent-soft: #fdeacb;
   --line: #f0ddbf;
   --fg-page: linear-gradient(180deg, #fef1e1, #fde6c8);
+  --primary: #7f5200;
+  --primary-fill: #7f5200;
+  --primary-soft: #fdeacb;
+  --header-bg: #4d3006;
+  --header-glow: #c76f00;
 }
 /* The design's green is the default; the other colour choices keep their own. */
 html:root[data-theme='light'][data-accent='green'],
 html:root:not([data-theme]) {
-  --primary: #1f5b35;
-  --primary-fill: #1f5b35;
-  --primary-soft: #e4f2e3;
+  --primary: #7f5200;
+  --primary-fill: #7f5200;
+  --primary-soft: #fdeacb;
 }
 body {
   background: var(--ground);
@@ -2110,6 +2115,11 @@ html:root .app .bottom-bar a.bottom-bar__fab {
 }
 .fg-nav-icon--group {
   --icon: url('/design/home/nav-groups.svg');
+  width: 25px;
+  height: 25px;
+}
+.fg-nav-icon--updates {
+  --icon: url('/design/home/nav-events.svg');
 }
 .fg-nav-icon--profile {
   --icon: url('/design/home/nav-profile.svg');
@@ -2127,6 +2137,38 @@ html:root .app .bottom-bar a.bottom-bar__fab {
 .bottom-bar__fab .fg-nav-icon {
   width: 25px;
   height: 25px;
+}
+
+/* Events and rituals by date and time */
+.fg-day__title {
+  margin: 12px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.fg-programme {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.fg-programme__time {
+  min-width: 64px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.fg-programme small {
+  display: block;
+}
+
+/* Tourism specials */
+.fg-spot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 8px;
 }
 
 /* Phone view on every screen size: a wider window shows a centred phone-width column over a soft

@@ -3,6 +3,7 @@ import { hrefFor, type RouteId } from '../../app/router';
 import { user } from '../../shared/auth/google';
 import { useLiveAlerts } from '../../shared/data/alerts';
 import { useLiveNews, type NewsItem } from '../../shared/data/news';
+import { indiaDay, nextDay, onDay, PROGRAMME, startOf } from '../../shared/data/programme';
 import {
   useLiveWeather,
   WEATHER_CREDIT_URL,
@@ -12,7 +13,7 @@ import { SHOW_SAMPLES } from '../../shared/flags/flags';
 import { ADS, HEADLINES } from '../../shared/data/fixtures-home';
 import { countdown, EVENT, now } from '../../shared/data/time';
 import { computePanchang, to12Hour } from '../../shared/panchang/panchang';
-import { formatNumber, locale, t, type MessageKey } from '../../shared/i18n/i18n';
+import { formatClock, formatNumber, locale, t, type MessageKey } from '../../shared/i18n/i18n';
 import { AlertBanner } from '../../shared/ui/AlertBanner';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { Marquee } from '../../shared/ui/Marquee';
@@ -243,6 +244,11 @@ export default function HomeScreen() {
   const alerts = useLiveAlerts();
   const live = useLiveNews();
   const news = live?.[0];
+  // Festival Updates shows the events of the day; before the programme, the next day that has any.
+  const today = indiaDay(now.value);
+  const todays = onDay(PROGRAMME, today);
+  const upcoming = todays.length > 0 ? null : nextDay(PROGRAMME, today);
+  const shown = todays[0] ?? upcoming?.items[0];
   const weather = useLiveWeather();
   const headlines = headlineItems(live);
   const searching = useSignal(false);
@@ -338,25 +344,54 @@ export default function HomeScreen() {
                   <span aria-hidden="true">→</span>
                 </a>
               </div>
-              <a class="fg-card fg-update" href={hrefFor(news === undefined ? 'ghats' : 'updates')}>
-                <span class="fg-update__icon">
-                  <img src={`${ART}/updates.svg`} width={144} height={144} alt="" />
-                </span>
-                <span>
-                  <b>{news === undefined ? t('fg.home.updateFallback') : news.title}</b>
-                  <small>
-                    {news === undefined ? (
-                      t('fg.home.updateFallbackSub')
-                    ) : (
-                      <>
-                        {news.source}
-                        <i>•</i>
-                        {newsWhen(news)}
-                      </>
-                    )}
-                  </small>
-                </span>
-              </a>
+              {shown === undefined ? (
+                <a
+                  class="fg-card fg-update"
+                  href={hrefFor(news === undefined ? 'ghats' : 'updates')}
+                >
+                  <span class="fg-update__icon">
+                    <img src={`${ART}/updates.svg`} width={144} height={144} alt="" />
+                  </span>
+                  <span>
+                    <b>{news === undefined ? t('fg.home.updateFallback') : news.title}</b>
+                    <small>
+                      {news === undefined ? (
+                        t('fg.home.updateFallbackSub')
+                      ) : (
+                        <>
+                          {news.source}
+                          <i>•</i>
+                          {newsWhen(news)}
+                        </>
+                      )}
+                    </small>
+                  </span>
+                </a>
+              ) : (
+                <a class="fg-card fg-update" href={hrefFor('updates')}>
+                  <span class="fg-update__icon">
+                    <img src={`${ART}/updates.svg`} width={144} height={144} alt="" />
+                  </span>
+                  <span>
+                    <b>{shown.title}</b>
+                    <small>
+                      {todays.length > 0 ? t('fg.home.today') : t('fg.home.next')}
+                      <i>•</i>
+                      {formatClock(startOf(shown))}
+                      <i>•</i>
+                      {shown.venue}
+                    </small>
+                    {(todays.length > 0 ? todays.length : (upcoming?.items.length ?? 0)) > 1 ? (
+                      <small>
+                        {t('fg.home.moreEvents', {
+                          n:
+                            (todays.length > 0 ? todays.length : (upcoming?.items.length ?? 0)) - 1,
+                        })}
+                      </small>
+                    ) : null}
+                  </span>
+                </a>
+              )}
             </div>
           </div>
           <AroundYou weather={weather} />

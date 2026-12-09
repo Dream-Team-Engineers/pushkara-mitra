@@ -5,7 +5,8 @@ import { Fold } from '../../shared/ui/Fold';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { languageSheetOpen } from '../../shared/ui/LanguageSheet';
 import { TopBar } from '../../shared/ui/Layout';
-import { moreSheetOpen } from '../../shared/ui/MoreSheet';
+import { shareApp } from '../../shared/ui/shareApp';
+import { FLAGS } from '../../shared/flags/flags';
 import Account from './Account';
 
 function Row({
@@ -72,21 +73,18 @@ export default function ProfileScreen() {
         <Row href={hrefFor('alerts')} icon="bell" label={t('fg.profile.notifications')} />
         <Row href={hrefFor('help')} icon="question" label={t('fg.profile.help')} />
         <Row href={hrefFor('about')} icon="info" label={t('fg.profile.about')} />
+        <Row href={hrefFor('advertise')} icon="megaphone" label={t('more.advertise')} />
+        {FLAGS.partners ? (
+          <Row href={hrefFor('partners')} icon="partners" label={t('more.volunteers')} />
+        ) : null}
+        <Row href={hrefFor('privacy')} icon="shield" label={t('more.privacy')} />
         <li>
-          <button
-            type="button"
-            id="more-button"
-            aria-haspopup="dialog"
-            aria-expanded={moreSheetOpen.value}
-            onClick={() => {
-              moreSheetOpen.value = true;
-            }}
-          >
+          <button type="button" onClick={shareApp}>
             <span class="fg-menu__icon">
-              <Icon name="more" size={23} />
+              <Icon name="whatsapp" size={23} />
             </span>
-            <span class="fg-menu__label">{t('nav.more')}</span>
-            <Icon name="chevron" size={14} />
+            <span class="fg-menu__label">{t('more.share')}</span>
+            <Icon name="next" size={14} />
           </button>
         </li>
       </ul>

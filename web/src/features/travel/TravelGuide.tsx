@@ -1,4 +1,5 @@
 import { hrefFor } from '../../app/router';
+import { directionsUrl, TOURISM_SPOTS } from '../../shared/data/tourism';
 import { TRAVEL_LINKS } from '../../shared/data/sourceLinks';
 import {
   GHAT_SHUTTLES,
@@ -12,6 +13,7 @@ import { travelLiveResource } from '../../shared/data/travel';
 import { useResource } from '../../shared/data/useResource';
 import { locale, t, type MessageKey } from '../../shared/i18n/i18n';
 import { Icon, type IconName } from '../../shared/ui/Icon';
+import { ScreenHeader } from '../../shared/ui/Layout';
 import { LinkCards } from '../../shared/ui/LinkCards';
 import { FlipList } from '../../shared/ui/motion/FlipList';
 import { Skeleton } from '../../shared/ui/Status';
@@ -90,37 +92,18 @@ export default function TravelGuide() {
   const lang = locale.value;
   return (
     <>
-      <section class="group-hero" aria-label={t('travel.guide.title')}>
-        <img
-          class="group-hero__bg"
-          src="/ghats/godavari-3.jpg"
-          alt="Rajahmundry Godavari bridge"
-          aria-hidden="true"
-          decoding="async"
-        />
-        <div class="group-hero__shade" aria-hidden="true" />
-        <div class="group-hero__content">
-          <div class="group-hero__copy">
-            <p class="group-hero__eyebrow">
-              <Icon name="bus" size={15} />
-              <span>{t('module.travel.title')}</span>
-            </p>
-            <h2 class="group-hero__title">{t('travel.guide.title')}</h2>
-            <p class="group-hero__sub">{t('travel.guide.intro')}</p>
-          </div>
-        </div>
-      </section>
+      <ScreenHeader titleKey="module.travel.title" subtitleKey="module.travel.subtitle" />
       <section class="section" aria-labelledby="tg-reach">
         <h2 id="tg-reach" class="section__title">
           {t('travel.guide.reach')}
         </h2>
         <div class="tg-list">
-          {GUIDE_MODES.map((mode, index) => {
+          {GUIDE_MODES.map((mode) => {
             const rows = GUIDE_ROWS.filter((row) => row.mode === mode);
             const modeHubs = hubs === null ? [] : hubs.filter((hub) => hub.mode === mode);
             const links = TRAVEL_LINKS.filter((link) => BOOKING[mode].includes(link.id));
             return (
-              <details key={mode} class="card ghat-card" name="travel-mode" open={index === 0}>
+              <details key={mode} class="card ghat-card" name="travel-mode">
                 <summary class="ghat-card__summary">
                   <span class="ghat-card__top">
                     <span class="link-card__icon link-card__icon--saffron">
@@ -161,6 +144,40 @@ export default function TravelGuide() {
             );
           })}
         </div>
+      </section>
+      <section class="section" aria-labelledby="tg-tourism">
+        <h2 id="tg-tourism" class="section__title">
+          {t('travel.tourism.title')}
+        </h2>
+        <p class="note">{t('travel.tourism.note')}</p>
+        <ul class="card-list">
+          {TOURISM_SPOTS.map((spot) => (
+            <li key={spot.id} class="card fg-spot">
+              <img src={spot.photo.src} alt="" aria-hidden="true" loading="lazy" decoding="async" />
+              <h3 class="card__title">{spot.name}</h3>
+              <p class="card__meta" lang={lang}>
+                {spot.description[lang]}
+              </p>
+              <p class="stamp">
+                <a href={spot.photo.page} target="_blank" rel="noopener noreferrer">
+                  {t('travel.tourism.photo', {
+                    artist: spot.photo.artist,
+                    license: spot.photo.license,
+                  })}
+                </a>
+              </p>
+              <a
+                class="button button--secondary"
+                href={directionsUrl(spot)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <Icon name="map" size={18} />
+                <span>{t('travel.tourism.directions')}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </section>
       <section class="section" aria-labelledby="tg-ghats">
         <h2 id="tg-ghats" class="section__title">
