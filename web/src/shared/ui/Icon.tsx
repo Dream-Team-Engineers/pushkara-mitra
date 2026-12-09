@@ -70,7 +70,8 @@ export type IconName =
   | 'food'
   | 'building'
   | 'tent'
-  | 'rupee';
+  | 'rupee'
+  | 'camera';
 
 const PATHS: Readonly<Record<IconName, readonly string[]>> = {
   pin: [
@@ -85,6 +86,10 @@ const PATHS: Readonly<Record<IconName, readonly string[]>> = {
   chat: ['M4 5h16v11H9l-5 4z'],
   calendar: ['M4 5h16v16H4z', 'M4 10h16', 'M9 3v4', 'M15 3v4'],
   dots: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
+  camera: [
+    'M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+    'M12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+  ],
   navigate: ['M20 4l-7 16-2-7-7-2 16-7'],
   expand: ['M4 9V4h5', 'M15 4h5v5', 'M20 15v5h-5', 'M9 20H4v-5'],
   shrink: ['M9 4v5H4', 'M20 9h-5V4', 'M15 20v-5h5', 'M4 15h5v5'],

@@ -1,12 +1,12 @@
 /**
- * Map places (ghats, temples, hospitals). The file is built by scripts/build-map-places.mjs from
+ * Map places (ghats, temples, hospitals, food and places to stay). The file is built by scripts/build-map-places.mjs from
  * OpenStreetMap (ODbL) and served as a static file from this site. Every place is unverified
  * until someone confirms it; nothing here is official guidance. Feature code does not touch the
  * network, so the request lives here with the other data clients.
  */
 export const PLACES_PATH = '/maps/places.json';
 
-export const PLACE_CATEGORIES = ['ghat', 'temple', 'hospital'] as const;
+export const PLACE_CATEGORIES = ['ghat', 'temple', 'hospital', 'food', 'stay'] as const;
 export type PlaceCategory = (typeof PLACE_CATEGORIES)[number];
 
 export interface Place {
@@ -23,7 +23,7 @@ export interface Place {
   readonly lng: number;
 }
 
-const MAX_PLACES = 2000;
+const MAX_PLACES = 3000;
 const MAX_NAME = 120;
 
 function text(value: unknown): string | undefined {

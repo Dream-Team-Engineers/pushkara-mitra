@@ -110,3 +110,33 @@ export function writeFavourites(
     // Storage may be full, blocked or private; the favourites still apply for this visit.
   }
 }
+
+/**
+ * Group cover (owner request 2026-12-09): which of the app's own bundled cover pictures the person
+ * picked for the group screen. One id from a fixed list, on this device only. No photo is uploaded,
+ * nothing is sent to a server, and any other stored value is ignored on read.
+ */
+export const COVER_KEY = 'pm.cover';
+export const COVERS = ['sunset', 'river', 'bridge', 'temple'] as const;
+export type Cover = (typeof COVERS)[number];
+
+export function isCover(value: unknown): value is Cover {
+  return typeof value === 'string' && (COVERS as readonly string[]).includes(value);
+}
+
+export function readCover(store: PreferenceStore | undefined): Cover | null {
+  try {
+    const stored = store?.getItem(COVER_KEY) ?? null;
+    return isCover(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeCover(store: PreferenceStore | undefined, cover: Cover): void {
+  try {
+    store?.setItem(COVER_KEY, cover);
+  } catch {
+    // Storage may be full, blocked or private; the cover still applies for this visit.
+  }
+}

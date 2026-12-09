@@ -396,39 +396,40 @@ export default function LiveGroup() {
 
   const sharingCount = members.filter((member) => member.pos !== null).length;
 
-  if (!opened.value) {
-    return (
-      <GroupList
-        groups={[{ name: groupTitle, members: group.memberCount, status: t('fg.groups.active') }]}
-        onOpen={() => {
-          opened.value = true;
-        }}
-        rowDetail={
-          <ul class="member-list member-list--inline" aria-label={t('group.live.membersTitle')}>
-            {members.map((member) => (
-              <li
-                key={member.id}
-                class={member.online ? 'member-row' : 'member-row member-row--offline'}
-              >
-                <MemberAvatar member={member} />
-                <div class="member-row__body">
-                  <p class="member-row__name">
-                    {memberLabel(member)}
-                    {member.role === 'owner' ? (
-                      <span class="role-badge role-badge--leader">
-                        {t('group.live.roleLeader')}
-                      </span>
-                    ) : null}
-                  </p>
-                  <p class="member-row__meta">{memberLine(member, me)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        }
-      />
-    );
-  }
+  // Hidden for now (owner request): the "My Groups / Explore groups" list screen. #/group opens the group itself.
+  // if (!opened.value) {
+  //   return (
+  //     <GroupList
+  //       groups={[{ name: groupTitle, members: group.memberCount, status: t('fg.groups.active') }]}
+  //       onOpen={() => {
+  //         opened.value = true;
+  //       }}
+  //       rowDetail={
+  //         <ul class="member-list member-list--inline" aria-label={t('group.live.membersTitle')}>
+  //           {members.map((member) => (
+  //             <li
+  //               key={member.id}
+  //               class={member.online ? 'member-row' : 'member-row member-row--offline'}
+  //             >
+  //               <MemberAvatar member={member} />
+  //               <div class="member-row__body">
+  //                 <p class="member-row__name">
+  //                   {memberLabel(member)}
+  //                   {member.role === 'owner' ? (
+  //                     <span class="role-badge role-badge--leader">
+  //                       {t('group.live.roleLeader')}
+  //                     </span>
+  //                   ) : null}
+  //                 </p>
+  //                 <p class="member-row__meta">{memberLine(member, me)}</p>
+  //               </div>
+  //             </li>
+  //           ))}
+  //         </ul>
+  //       }
+  //     />
+  //   );
+  // }
 
   // The same screen, with or without the group messages around it (staging build only).
   const Detail = GROUP_MESSAGES ? GroupWithMessages : GroupDetail;

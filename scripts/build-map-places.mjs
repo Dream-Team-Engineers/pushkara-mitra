@@ -1,7 +1,10 @@
-// Builds web/public/maps/places.json: named ghats, temples and hospitals in the map area, taken from
-// OpenStreetMap (ODbL). Every place is written with verified:false; nothing here is official guidance.
-// Usage: node scripts/build-map-places.mjs   (needs network; the public Overpass servers can be slow, so it retries)
-import { writeFileSync } from 'node:fs';
+// Builds web/public/maps/places.json: named ghats, temples, hospitals, food places and places to stay
+// in the map area, taken from OpenStreetMap (ODbL). Every place is written with verified:false;
+// nothing here is official guidance.
+// Usage: node scripts/build-map-places.mjs                  (rebuilds everything; needs network, retries slow servers)
+//        node scripts/build-map-places.mjs food stay        (refreshes only those categories and keeps the rest of the
+//                                                            file as it is, e.g. the hand-added ghat pins)
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
@@ -26,7 +29,12 @@ const QUERIES = {
   ],
   temple: [`nwr["amenity"="place_of_worship"]["name"](${box});`],
   hospital: [`nwr["amenity"="hospital"]["name"](${box});`],
+  food: [`nwr["amenity"~"^(restaurant|cafe|fast_food|food_court)$"]["name"](${box});`],
+  stay: [`nwr["tourism"~"^(hotel|guest_house|motel|resort|apartment)$"]["name"](${box});`],
 };
+const only = process.argv.slice(2);
+const categories = Object.keys(QUERIES).filter((name) => only.length === 0 || only.includes(name));
+if (categories.length === 0) throw new Error(`Unknown categories: ${only.join(', ')}`);
 
 async function overpass(body) {
   const data = `[out:json][timeout:90];(${body});out center tags;`;
@@ -53,9 +61,17 @@ async function overpass(body) {
   throw new Error(`Overpass failed: ${lastError}`);
 }
 
-const places = [];
-const seen = new Set();
-for (const [category, parts] of Object.entries(QUERIES)) {
+// With category names given, keep every place of the other categories exactly as it is.
+const kept =
+  only.length === 0
+    ? []
+    : JSON.parse(readFileSync(output, 'utf8')).places.filter(
+        (place) => !categories.includes(place.category),
+      );
+const places = [...kept];
+const seen = new Set(kept.map((place) => place.id));
+for (const category of categories) {
+  const parts = QUERIES[category];
   const elements = await overpass(parts.join(''));
   let added = 0;
   for (const element of elements) {

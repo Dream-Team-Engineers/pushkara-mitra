@@ -3410,6 +3410,14 @@ main > a.link-card {
   background: linear-gradient(145deg, #d6433a, #8e170f);
 }
 
+.map-pin--food {
+  background: linear-gradient(145deg, #e6a02e, #9a5b06);
+}
+
+.map-pin--stay {
+  background: linear-gradient(145deg, #9a6bbb, #5a3278);
+}
+
 .map-pin.is-selected {
   width: 2.75rem;
   height: 2.75rem;

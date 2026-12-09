@@ -3,6 +3,8 @@ import type { ComponentChildren } from 'preact';
 import { hrefFor } from '../../app/router';
 import { ExploreGroups } from './ExploreGroups';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
+import { chooseCover, groupCover } from '../../shared/prefs/cover';
+import { COVERS, type Cover } from '../../shared/prefs/preferences';
 import { Fold } from '../../shared/ui/Fold';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { TopBar } from '../../shared/ui/Layout';
@@ -14,6 +16,24 @@ export interface ListedGroup {
   /** Optional chips under the row: the town, then the kind of group. */
   readonly tags?: readonly string[];
 }
+
+/** The app's own cover pictures for the group screen: file, size and name for each choice. */
+const COVER_ART: Readonly<
+  Record<
+    Cover,
+    {
+      readonly src: string;
+      readonly width: number;
+      readonly height: number;
+      readonly label: MessageKey;
+    }
+  >
+> = {
+  sunset: { src: '/design/group-cover.webp', width: 741, height: 199, label: 'fg.cover.sunset' },
+  river: { src: '/design/footer-river.webp', width: 1352, height: 280, label: 'fg.cover.river' },
+  bridge: { src: '/design/foot-bridge.webp', width: 1343, height: 314, label: 'fg.cover.bridge' },
+  temple: { src: '/design/foot-help.webp', width: 1343, height: 416, label: 'fg.cover.temple' },
+};
 
 /** Opens a folded part of the group screen and brings it into view. */
 function show(id: string): void {
@@ -240,6 +260,8 @@ export function GroupDetail({
   readonly children: ComponentChildren;
 }) {
   const soon = useSignal(false);
+  const picking = useSignal(false);
+  const cover = COVER_ART[groupCover.value];
   const tiles: readonly { icon: IconName; label: string; run: () => void }[] = [
     {
       icon: 'chat',
@@ -274,19 +296,13 @@ export function GroupDetail({
   ];
   return (
     <>
-      <div class="fg-cover">
-        <img src="/design/group-cover.webp" width={390} height={230} alt="" aria-hidden="true" />
-        <button
-          type="button"
-          class="fg-icon-button fg-cover__back"
-          aria-label={t('nav.back')}
-          onClick={onBack}
-        >
+      <div class="fg-gd-top">
+        <button type="button" class="fg-icon-button" aria-label={t('nav.back')} onClick={onBack}>
           <Icon name="back" size={22} />
         </button>
         <button
           type="button"
-          class="fg-icon-button fg-cover__more"
+          class="fg-icon-button"
           aria-label={t('fg.group.more')}
           onClick={() => {
             show('group-manage');
@@ -295,15 +311,72 @@ export function GroupDetail({
           <Icon name="dots" size={22} />
         </button>
       </div>
+      <div class="fg-cover">
+        <img
+          class={`fg-cover__img fg-cover__img--${groupCover.value}`}
+          src={cover.src}
+          width={cover.width}
+          height={cover.height}
+          alt=""
+          aria-hidden="true"
+        />
+        <button
+          type="button"
+          class="fg-cover__change"
+          aria-expanded={picking.value}
+          aria-controls="fg-cover-picker"
+          onClick={() => {
+            picking.value = !picking.value;
+          }}
+        >
+          <Icon name="camera" size={18} />
+          {t('fg.group.changeCover')}
+        </button>
+      </div>
+      {picking.value ? (
+        <fieldset id="fg-cover-picker" class="fg-cover-picker">
+          <legend>{t('fg.group.coverTitle')}</legend>
+          {COVERS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              class="fg-cover-picker__option"
+              aria-pressed={groupCover.value === id}
+              onClick={() => {
+                chooseCover(id);
+                picking.value = false;
+              }}
+            >
+              <img
+                src={COVER_ART[id].src}
+                width={COVER_ART[id].width}
+                height={COVER_ART[id].height}
+                alt=""
+                aria-hidden="true"
+                loading="lazy"
+              />
+              <span>{t(COVER_ART[id].label)}</span>
+            </button>
+          ))}
+        </fieldset>
+      ) : null}
       <div class="fg-detail">
         <h1 id="screen-title" tabIndex={-1}>
           {name}
         </h1>
-        <p class="fg-detail__count">{t('fg.groups.members', { n: members })}</p>
+        <p class="fg-detail__count">
+          <Icon name="group" size={18} />
+          {t('fg.groups.members', { n: members })}
+        </p>
         <div class="fg-actions">
-          {tiles.map((tile) => (
-            <button key={tile.icon} type="button" class="fg-card" onClick={tile.run}>
-              <Icon name={tile.icon} size={22} />
+          {tiles.map((tile, index) => (
+            <button
+              key={tile.icon}
+              type="button"
+              class={index === 0 ? 'fg-card is-primary' : 'fg-card'}
+              onClick={tile.run}
+            >
+              <Icon name={tile.icon} size={26} />
               {tile.label}
             </button>
           ))}
@@ -339,6 +412,7 @@ export function GroupDetail({
             show('group-manage');
           }}
         >
+          <Icon name="pin" size={20} />
           {t('fg.group.shareMine')}
         </button>
         {notice}

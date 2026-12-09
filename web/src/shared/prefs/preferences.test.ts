@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   ACCENT_KEY,
+  COVER_KEY,
   LOCALE_KEY,
+  readCover,
   readPreferences,
   THEME_KEY,
+  writeCover,
   writePreference,
   type PreferenceStore,
 } from './preferences';
@@ -58,5 +61,32 @@ describe('preferences', () => {
     writePreference(store, THEME_KEY, 'dark');
     writePreference(store, ACCENT_KEY, 'blue');
     expect([...store.data.keys()].sort()).toEqual([ACCENT_KEY, LOCALE_KEY, THEME_KEY]);
+  });
+});
+
+describe('group cover', () => {
+  it('keeps only a cover from the fixed list', () => {
+    const store = memoryStore();
+    expect(readCover(store)).toBeNull();
+    writeCover(store, 'river');
+    expect(store.data.get(COVER_KEY)).toBe('river');
+    expect(readCover(store)).toBe('river');
+    expect(readCover(memoryStore({ [COVER_KEY]: 'https://example.com/x.jpg' }))).toBeNull();
+  });
+
+  it('works without storage and when storage throws', () => {
+    expect(readCover(undefined)).toBeNull();
+    const broken: PreferenceStore = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    expect(readCover(broken)).toBeNull();
+    expect(() => {
+      writeCover(broken, 'sunset');
+    }).not.toThrow();
   });
 });

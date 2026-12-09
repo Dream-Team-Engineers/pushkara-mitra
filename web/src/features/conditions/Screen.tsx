@@ -262,11 +262,19 @@ export function ConditionsExtras() {
           <Bi k="conditions.safety" />
         </h2>
         {alerts !== null && alerts.length > 0 ? (
-          <AlertBanner alerts={alerts} flush />
+          <>
+            <AlertBanner alerts={alerts} flush />
+            <p class="note note--flush">{t('conditions.safetyNote')}</p>
+          </>
         ) : (
-          <p class="note note--flush">{t('conditions.noneVerified')}</p>
+          <div class="sf-none">
+            <img src="/design/safety-shield.webp" width={212} height={122} alt="" />
+            <div>
+              <h3>{t('conditions.noneVerified')}</h3>
+              <p>{t('conditions.safetyNote')}</p>
+            </div>
+          </div>
         )}
-        <p class="note note--flush">{t('conditions.safetyNote')}</p>
       </section>
     </>
   );

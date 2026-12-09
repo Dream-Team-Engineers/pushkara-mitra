@@ -70,6 +70,8 @@ describe('frontend content guard', () => {
       'https://www.openstreetmap.org/?mlat=',
       // Owner choice 2026-12-08: Get Directions opens Google Maps with the destination only.
       'https://www.google.com/maps/dir/?api=1&destination=',
+      // Owner request 2026-12-09: a place-name search link to Google Maps (name only, no position).
+      'https://www.google.com/maps/search/?api=1&query=',
     ],
     'shared/ui/YouTubeEmbed.tsx': ['https://www.youtube-nocookie.com/embed/'],
   };

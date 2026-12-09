@@ -18,15 +18,19 @@ export function RevealList({
   readonly children: ComponentChildren;
 }) {
   const listRef = useRef<HTMLUListElement>(null);
+  // Items that already played their entrance. Kept across renders: the shared 1-second clock
+  // re-renders these lists, and replaying the reveal each time made the cards blink.
+  const revealed = useRef(new WeakSet<Element>());
 
   useEffect(() => {
     const list = listRef.current;
     if (list === null || prefersReducedMotion()) return undefined;
-    const items = [...list.children];
+    const items = [...list.children].filter((item) => !revealed.current.has(item));
     if (items.length === 0) return undefined;
 
     if (typeof IntersectionObserver !== 'function') {
       items.slice(0, MAX_STAGGER_ITEMS).forEach((item, index) => {
+        revealed.current.add(item);
         animateEl(
           item,
           [
@@ -44,13 +48,12 @@ export function RevealList({
       return undefined;
     }
 
-    const revealed = new WeakSet<Element>();
     const observer = new IntersectionObserver(
       (entries) => {
         let batchIndex = 0;
         for (const entry of entries) {
-          if (!entry.isIntersecting || revealed.has(entry.target)) continue;
-          revealed.add(entry.target);
+          if (!entry.isIntersecting || revealed.current.has(entry.target)) continue;
+          revealed.current.add(entry.target);
           observer.unobserve(entry.target);
           animateEl(
             entry.target,

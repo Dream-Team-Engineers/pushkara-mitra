@@ -7,7 +7,7 @@ import { user } from '../../shared/auth/google';
 import { formatNumber, t } from '../../shared/i18n/i18n';
 import { ChipGroup, type ChipOption } from '../../shared/ui/Chips';
 import { PrototypeBanner } from '../../shared/ui/Layout';
-import { GroupDetail, GroupList } from './GroupDesign';
+import { GroupDetail } from './GroupDesign';
 import { FlipList } from '../../shared/ui/motion/FlipList';
 import { memberTone } from './members';
 
@@ -357,32 +357,34 @@ export function PrototypeGroup({ initiallyOpen = false }: { readonly initiallyOp
     </>
   );
 
-  if (!opened.value) {
-    return (
-      <>
-        <GroupList
-          groups={
-            inGroup.value
-              ? [
-                  {
-                    name: t('fg.groups.sample'),
-                    members: members.value.length,
-                    status: t('fg.groups.active'),
-                    tags: [t('fg.groups.sampleTown'), t('fg.groups.sampleKind')],
-                  },
-                ]
-              : []
-          }
-          onOpen={() => {
-            opened.value = true;
-          }}
-        >
-          {body}
-        </GroupList>
-        <PrototypeBanner />
-      </>
-    );
-  }
+  // Hidden for now (owner request): the "My Groups / Explore groups" list screen. #/group opens the group itself.
+  // if (!opened.value) {
+  //   return (
+  //     <>
+  //       <GroupList
+  //         groups={
+  //           inGroup.value
+  //             ? [
+  //                 {
+  //                   name: t('fg.groups.sample'),
+  //                   members: members.value.length,
+  //                   status: t('fg.groups.active'),
+  //                   tags: [t('fg.groups.sampleTown'), t('fg.groups.sampleKind')],
+  //                 },
+  //               ]
+  //             : []
+  //         }
+  //         onOpen={() => {
+  //           opened.value = true;
+  //         }}
+  //       >
+  //         {body}
+  //       </GroupList>
+  //       <PrototypeBanner />
+  //     </>
+  //   );
+  // }
+
   return (
     <GroupDetail
       name={t('fg.groups.sample')}

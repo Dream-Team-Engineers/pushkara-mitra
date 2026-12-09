@@ -9,7 +9,12 @@ import {
   type Place,
   type PlaceCategory,
 } from '../../shared/data/places';
-import { osmPointUrl, googleDirectionsUrl, osmSearchUrl } from '../../shared/data/sourceLinks';
+import {
+  osmPointUrl,
+  googleDirectionsUrl,
+  googleSearchUrl,
+  osmSearchUrl,
+} from '../../shared/data/sourceLinks';
 import { user } from '../../shared/auth/google';
 import {
   connectLive,
@@ -81,6 +86,8 @@ const CATEGORY_KEY = {
   ghat: 'map.cat.ghat',
   temple: 'map.cat.temple',
   hospital: 'map.cat.hospital',
+  food: 'map.cat.food',
+  stay: 'map.cat.stay',
 } as const satisfies Record<PlaceCategory, MessageKey>;
 
 function placeName(place: Place): string {
@@ -144,14 +151,6 @@ function CategoryTiles({
           </button>
         );
       })}
-      {/* No food or stay places are on the map yet, so these show nought and do nothing. */}
-      {(['food', 'bed'] as const).map((icon) => (
-        <button key={icon} type="button" class={`map-tile map-tile--${icon}`} disabled>
-          <Icon name={icon} size={24} />
-          <span>{t(icon === 'food' ? 'fg.map.food' : 'fg.map.stay')}</span>
-          <span>(0)</span>
-        </button>
-      ))}
     </div>
   );
 }
@@ -457,13 +456,13 @@ function GroupCard({
 
 /**
  * The picture on the place card. There are no photos of the individual places, so it is an
- * illustration of the kind of place: a temple drawing, a hospital symbol, else the river.
+ * illustration of the kind of place: a temple drawing, a symbol for hospitals, food and stays, else the river.
  */
 function PlacePicture({ category }: { readonly category: PlaceCategory | undefined }) {
-  if (category === 'hospital') {
+  if (category === 'hospital' || category === 'food' || category === 'stay') {
     return (
-      <span class="fg-place__symbol" aria-hidden="true">
-        <Icon name="hospital" size={36} />
+      <span class={`fg-place__symbol fg-place__symbol--${category}`} aria-hidden="true">
+        <Icon name={PLACE_ICON[category]} size={36} />
       </span>
     );
   }
@@ -851,7 +850,7 @@ export default function MapScreen() {
           ) : null}
         </>
       )}
-      <Fold icon="layers" label={t('fg.fold.map')} open={deviceLocation.value.status !== 'idle'}>
+      <Fold icon="layers" label={t('fg.fold.map')} open>
         {FLAGS.geolocation ? <LocateControl outside={outside.value} /> : null}
         <OfflineMapControl />
         <a
@@ -866,6 +865,24 @@ export default function MapScreen() {
           <span class="link-card__body">
             <span class="card__title">{t('map.openOsm')}</span>
             <span class="card__meta">{t('map.osmNote')}</span>
+          </span>
+          <span class="link-card__go">
+            <Icon name="external" size={20} />
+            <span class="visually-hidden">{t('links.opensNewTab')}</span>
+          </span>
+        </a>
+        <a
+          class="card link-card"
+          href={googleSearchUrl('Rajahmundry, Andhra Pradesh')}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <span class="link-card__icon">
+            <Icon name="map" />
+          </span>
+          <span class="link-card__body">
+            <span class="card__title">{t('map.openGoogle')}</span>
+            <span class="card__meta">{t('map.googleNote')}</span>
           </span>
           <span class="link-card__go">
             <Icon name="external" size={20} />

@@ -6,4 +6,6 @@ export const PLACE_ICON: Readonly<Record<PlaceCategory, IconName>> = {
   ghat: 'ghats',
   temple: 'temple',
   hospital: 'hospital',
+  food: 'food',
+  stay: 'bed',
 };

@@ -215,6 +215,11 @@ export function googleDirectionsUrl(lat: number, lng: number): string {
   );
 }
 
+/** A place-name search in Google Maps, opened in a new tab. Only the name is in the link. */
+export function googleSearchUrl(query: string): string {
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+}
+
 export function osmSearchUrl(query: string): string {
   return 'https://www.openstreetmap.org/search?query=' + encodeURIComponent(query);
 }

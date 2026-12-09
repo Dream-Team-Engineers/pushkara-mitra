@@ -261,14 +261,15 @@ body {
   height: 100%;
   object-fit: contain;
 }
-/* Tall phones: the whole picture, full width and stretched at most about 10% (it is 941 x 1672),
-   centred over the soft copy. */
+/* Tall phones: the picture fills the screen from top to bottom with no bands. It is stretched at most
+   about 10% taller, and on very tall screens a little is trimmed from the left and right instead. */
 @media (max-aspect-ratio: 9/16) {
   .fg-splash img {
-    height: min(100%, 195vw);
-    margin-block: auto;
+    left: 50%;
+    right: auto;
+    width: max(100%, 51.2dvh);
+    transform: translateX(-50%);
     object-fit: fill;
-    mask-image: linear-gradient(transparent, #000 3%, #000 97%, transparent);
   }
 }
 
@@ -2902,6 +2903,12 @@ html:root[data-theme='dark']
 .app[data-route='map'] .map-stage .map-pin--hospital {
   background: #d83d36;
 }
+.app[data-route='map'] .map-stage .map-pin--food {
+  background: #d78a17;
+}
+.app[data-route='map'] .map-stage .map-pin--stay {
+  background: #7e52a0;
+}
 .app[data-route='map'] .map-stage .map-pin.is-selected {
   width: 3.1rem;
   height: 3.1rem;
@@ -3630,6 +3637,7 @@ html:root[data-theme='dark']
 .map-tile--food .icon {
   color: #d78a17;
 }
+.map-tile--stay .icon,
 .map-tile--bed .icon {
   color: #7e52a0;
 }
@@ -5074,4 +5082,234 @@ html:root[data-theme='light']
 }
 .app main :is(.card, .b-card) .note {
   background: none;
+}
+
+/* Map: five category chips (ghats, temples, hospitals, food, stay) wrap into readable pills, with
+   a colour for each kind, as in the owner's Live Map drawing. */
+.app[data-route='map'] .map-tiles {
+  flex-wrap: wrap;
+  overflow: visible;
+  gap: 8px 6px;
+}
+.app[data-route='map'] .map-tiles .map-tile {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.app[data-route='map'] .map-tiles .map-tile span {
+  font-size: 13px;
+}
+.app[data-route='map'] .map-tiles .map-tile .icon {
+  width: 18px;
+  height: 18px;
+}
+.app[data-route='map'] .map-tile--temple .icon {
+  color: #b96b18;
+}
+.app[data-route='map'] .map-tile[aria-pressed='true'] {
+  border-width: 2px;
+  box-shadow: 0 2px 8px rgb(31 107 58 / 0.18);
+}
+/* "More map options": its link cards and notes sit in the same soft cards as the rest. */
+.app[data-route='map'] .fg-fold__body {
+  display: grid;
+  gap: 10px;
+  padding: 6px 12px 14px;
+}
+.app[data-route='map'] .fg-fold__body .link-card {
+  margin: 0;
+  border: 1.5px solid #14532d;
+  border-radius: 14px;
+  background: #fffdf8;
+}
+.app[data-route='map'] .fg-fold__body .link-card__icon {
+  background: #e3f1e4;
+  color: #14532d;
+}
+.app[data-route='map'] .fg-fold__body .page-foot {
+  margin: 0;
+}
+/* "More map options": the notes at the bottom are plain text in one soft card, not separate strips. */
+.app[data-route='map'] .fg-fold__body .page-foot {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fbf0dd;
+}
+.app[data-route='map'] .fg-fold__body .page-foot .note {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.app[data-route='map'] .fg-top {
+  min-height: 58px;
+  height: 58px;
+}
+/* Live Map header, cut from the owner's drawing: clouds, birds and the Godavari bridge on the left,
+   the temple on the right. The cream behind them is transparent, so they sit on any page colour. */
+.app[data-route='map'] .fg-top {
+  background:
+    url('/design/map-head-right.webp') right 40px bottom 0 / 32% auto no-repeat,
+    url('/design/map-head-left.webp') left bottom 0 / 48% auto no-repeat;
+}
+.app[data-route='map'] .fg-top {
+  min-height: 72px;
+  height: 72px;
+}
+.app[data-route='map'] .fg-top h1 {
+  padding-block-end: 26px;
+}
+/* Group Detail, to the owner's drawing: round back and more buttons on the page, then an inset,
+   rounded cover photo, a green serif name, tiles with a highlighted first one, and a wide
+   Share My Location button. */
+.fg-gd-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 4px 10px;
+}
+.fg-gd-top .fg-icon-button {
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(80 40 10 / 0.16);
+  color: #3a2a1a;
+}
+.fg-cover {
+  height: 112px;
+  margin-inline: 0;
+  border-radius: 22px;
+  box-shadow: 0 6px 18px rgb(120 70 20 / 0.22);
+}
+.fg-cover img {
+  object-position: 30% 55%;
+}
+.fg-detail {
+  padding-top: 14px;
+}
+.fg-detail h1 {
+  color: #14532d;
+  font-family: Georgia, 'Noto Serif', serif;
+  font-size: 30px;
+  line-height: 1.15;
+}
+.fg-detail__count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: #4b3a2a;
+  font-size: 14px;
+}
+.fg-detail__count svg {
+  color: #14532d;
+}
+.fg-actions {
+  gap: 8px;
+  margin-top: 14px;
+}
+.fg-actions button {
+  gap: 6px;
+  min-height: 76px;
+  padding: 8px 4px;
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1.2;
+  text-align: center;
+}
+.fg-actions svg {
+  color: #14532d;
+}
+.fg-actions .is-primary {
+  border-color: #c9dfc9;
+  background: #dcecd9;
+  color: #14532d;
+  font-weight: 700;
+}
+.fg-detail > .fg-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #1c6b3a, #115228);
+  box-shadow: 0 6px 14px rgb(17 82 40 / 0.28);
+  font-size: 17px;
+  font-weight: 700;
+}
+/* Change Cover: a dark pill on the cover, and a row of the app's own pictures to choose from. */
+.fg-cover {
+  position: relative;
+}
+.fg-cover .fg-cover__change {
+  position: absolute;
+  inset: auto 10px 10px auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(40 30 22 / 0.62);
+  color: #fff;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(3px);
+}
+.fg-cover .fg-cover__change svg {
+  color: #fff;
+}
+.fg-cover__img--river,
+.fg-cover__img--bridge,
+.fg-cover__img--temple {
+  object-position: 50% 60%;
+}
+.fg-cover-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 10px;
+  border: 1px solid #ecdcc4;
+  border-radius: 18px;
+  background: #fffaf2;
+}
+.fg-cover-picker legend {
+  padding: 0 6px;
+  color: #14532d;
+  font-weight: 700;
+}
+.fg-cover-picker__option {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: #fff;
+  color: #3a2a1a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+.fg-cover-picker__option img {
+  width: 100%;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.fg-cover-picker__option[aria-pressed='true'] {
+  border-color: #1f6b3a;
+  background: #e7f2e6;
 }
