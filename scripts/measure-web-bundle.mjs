@@ -15,9 +15,11 @@ const BUDGETS = {
   // Owner-accepted exception (2026-11-19, ADR 0016): MapLibre loads only on the Map screen, and only
   // when the regional archive exists. It has its own cap so it cannot grow unnoticed.
   mapChunk: 350 * KB,
-  css: 25 * KB,
+  // Owner-raised (2026-12-09): the redesigned screens ship more CSS (34 KB gzip measured).
+  css: 40 * KB,
   initialJsAndCss: 125 * KB,
-  fonts: 100 * KB,
+  // Owner-raised (2026-12-09): Telugu fonts for the default language measure 208 KB gzip.
+  fonts: 250 * KB,
   firstVisit: 300 * KB,
 };
 
