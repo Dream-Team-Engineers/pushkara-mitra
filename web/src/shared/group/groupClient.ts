@@ -344,6 +344,112 @@ export async function refreshRemoved(groupId: string): Promise<void> {
   }
 }
 
+/** One Explore result: name and size only. */
+export interface FoundGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly memberCount: number;
+  readonly requested: boolean;
+}
+
+export type FindOutcome = readonly FoundGroup[] | 'short' | 'error';
+
+/** Explore: finds active groups by the start of their name, or by group id. No other search exists. */
+export async function findGroups(
+  query: string,
+  request: Fetch = defaultFetch,
+): Promise<FindOutcome> {
+  const q = query.trim();
+  const response = await send(request, `${BASE}/find?q=${encodeURIComponent(q)}`, 'GET');
+  if (response.status === 400) return 'short';
+  if (response.status !== 200) return 'error';
+  const body: unknown = await response.json();
+  const list = isRecord(body) ? body['groups'] : undefined;
+  if (!Array.isArray(list)) return 'error';
+  const found: FoundGroup[] = [];
+  for (const row of list) {
+    if (!isRecord(row)) return 'error';
+    const { id, name, memberCount, requested } = row;
+    if (
+      typeof id !== 'string' ||
+      !GROUP_ID.test(id) ||
+      typeof name !== 'string' ||
+      typeof memberCount !== 'number' ||
+      typeof requested !== 'boolean'
+    ) {
+      return 'error';
+    }
+    found.push({ id, name, memberCount, requested });
+  }
+  return found;
+}
+
+export type RequestOutcome = 'sent' | 'in-group' | 'full' | 'removed' | 'error';
+
+/** Asks the group's leader to let this person in. */
+export async function requestToJoin(
+  groupId: string,
+  request: Fetch = defaultFetch,
+): Promise<RequestOutcome> {
+  if (!GROUP_ID.test(groupId)) return 'error';
+  const response = await send(request, `${BASE}/${groupId}/request`, 'POST', {});
+  if (response.status === 204) return 'sent';
+  if (response.status === 403) return 'removed';
+  if (response.status === 409) {
+    const code = await errorCode(response);
+    return code === 'GROUP_FULL' ? 'full' : 'in-group';
+  }
+  return 'error';
+}
+
+/** People waiting to join, as the leader sees them: the handle and the first name. */
+export const joinRequests = signal<readonly RemovedPerson[]>([]);
+
+/** The leader's pending requests (owner only). Null when not allowed or unavailable. */
+export async function loadJoinRequests(
+  groupId: string,
+  request: Fetch = defaultFetch,
+): Promise<readonly RemovedPerson[] | null> {
+  if (!GROUP_ID.test(groupId)) return null;
+  const response = await send(request, `${BASE}/${groupId}/requests`, 'GET');
+  if (response.status !== 200) return null;
+  const body: unknown = await response.json();
+  const list = isRecord(body) ? body['requests'] : undefined;
+  if (!Array.isArray(list)) return null;
+  const people: RemovedPerson[] = [];
+  for (const row of list) {
+    if (!isRecord(row)) return null;
+    const { id, name } = row;
+    if (typeof id !== 'string' || !HANDLE.test(id) || typeof name !== 'string') return null;
+    people.push({ id, name });
+  }
+  return people;
+}
+
+export async function refreshJoinRequests(groupId: string): Promise<void> {
+  try {
+    const list = await loadJoinRequests(groupId);
+    if (list !== null) joinRequests.value = list;
+  } catch {
+    // Requests are a convenience; the members list does not depend on them.
+  }
+}
+
+/** The leader approves or declines one request. True when done. */
+export async function decideJoinRequest(
+  groupId: string,
+  handle: string,
+  approve: boolean,
+  request: Fetch = defaultFetch,
+): Promise<boolean> {
+  if (!HANDLE.test(handle)) return false;
+  const response = await send(request, `${BASE}/${groupId}/decide`, 'POST', {
+    member: handle,
+    approve,
+  });
+  return response.status === 204;
+}
+
 /**
  * The server's list joined with the live room: everyone appears, online or not, with a position
  * only while they share. Someone in the room but not yet in the list (just joined) is added.
@@ -677,5 +783,6 @@ export function disconnectLive(): void {
   liveMembers.value = [];
   roster.value = [];
   removedPeople.value = [];
+  joinRequests.value = [];
   liveStatus.value = 'off';
 }

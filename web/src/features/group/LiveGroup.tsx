@@ -12,15 +12,18 @@ import {
   createGroup,
   renameGroup,
   replaceJoinCode,
+  decideJoinRequest,
   disconnectLive,
   GROUP_NAME_MAX,
   joinGroup,
+  joinRequests,
   leaveGroup,
   liveEnded,
   liveMembers,
   liveStatus,
   loadGroup,
   mergeMembers,
+  refreshJoinRequests,
   refreshRemoved,
   refreshRoster,
   removedPeople,
@@ -160,9 +163,11 @@ export default function LiveGroup() {
   useEffect(() => {
     if (!leaderNow || groupId === null) {
       removedPeople.value = [];
+      joinRequests.value = [];
       return;
     }
     void refreshRemoved(groupId);
+    void refreshJoinRequests(groupId);
   }, [leaderNow, groupId]);
 
   // The small map loads only once somebody is sharing and the regional map is on this site.
@@ -395,6 +400,29 @@ export default function LiveGroup() {
         onOpen={() => {
           opened.value = true;
         }}
+        rowDetail={
+          <ul class="member-list member-list--inline" aria-label={t('group.live.membersTitle')}>
+            {members.map((member) => (
+              <li
+                key={member.id}
+                class={member.online ? 'member-row' : 'member-row member-row--offline'}
+              >
+                <MemberAvatar member={member} />
+                <div class="member-row__body">
+                  <p class="member-row__name">
+                    {memberLabel(member)}
+                    {member.role === 'owner' ? (
+                      <span class="role-badge role-badge--leader">
+                        {t('group.live.roleLeader')}
+                      </span>
+                    ) : null}
+                  </p>
+                  <p class="member-row__meta">{memberLine(member, me)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        }
       />
     );
   }
@@ -712,6 +740,61 @@ export default function LiveGroup() {
             </div>
           ) : null}
         </section>
+
+        {isLeader && joinRequests.value.length > 0 ? (
+          <section class="group-section" aria-labelledby="requests-title">
+            <h2 id="requests-title" class="group-section__title">
+              {t('group.live.requestsTitle')}
+            </h2>
+            <ul class="member-list">
+              {joinRequests.value.map((person) => (
+                <li key={person.id} class="member-row">
+                  <MemberAvatar
+                    member={{
+                      id: person.id,
+                      name: person.name,
+                      role: 'member',
+                      you: false,
+                      online: false,
+                      pos: null,
+                    }}
+                  />
+                  <div class="member-row__body">
+                    <p class="member-row__name">{person.name || t('group.live.member')}</p>
+                  </div>
+                  <div class="member-row__actions">
+                    {[true, false].map((approve) => (
+                      <button
+                        key={String(approve)}
+                        type="button"
+                        class={
+                          approve
+                            ? 'button button--primary button--compact'
+                            : 'button button--secondary button--compact'
+                        }
+                        disabled={busy.value}
+                        onClick={() =>
+                          void run(async () => {
+                            const done = await decideJoinRequest(group.id, person.id, approve);
+                            await refreshJoinRequests(group.id);
+                            if (approve) {
+                              await refresh();
+                              await refreshRoster(group.id);
+                            }
+                            return done;
+                          })
+                        }
+                      >
+                        {t(approve ? 'group.live.approve' : 'group.live.decline')}
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <p class="group-panel__hint">{t('group.live.requestsNote')}</p>
+          </section>
+        ) : null}
 
         {isLeader && removedPeople.value.length > 0 ? (
           <section class="group-section" aria-labelledby="removed-title">

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import core from '../../migrations/0002_backend_core.sql?raw';
 import groupName from '../../migrations/0004_group_name.sql?raw';
 import groupBlock from '../../migrations/0005_group_block.sql?raw';
+import groupRequest from '../../migrations/0016_group_request.sql?raw';
 import partnersMigration from '../../migrations/0007_partners.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
 import businessMigration from '../../migrations/0014_business_partners.sql?raw';
@@ -77,6 +78,7 @@ beforeAll(async () => {
     core,
     groupName,
     groupBlock,
+    groupRequest,
     partnersMigration,
     memberName,
     codeVersion,

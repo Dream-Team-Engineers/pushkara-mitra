@@ -68,7 +68,7 @@ export function groupExpirySeconds(now: number): number {
 const INVITE_USES = 50;
 const GROUP_ID = /^[a-z2-7]{26}$/;
 const GROUP_ACTION =
-  /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|removed|allow|members|rename|newcode|transfer|notices)$/;
+  /^\/groups\/[a-z2-7]{26}\/(invite|leave|live|remove|removed|allow|members|rename|newcode|transfer|notices|request|requests|decide)$/;
 /** Longest first name kept for a member (ADR 0017, migration 0009). */
 const MEMBER_NAME_MAX = 20;
 
@@ -143,6 +143,8 @@ const MESSAGES = {
   INVALID_CODE: 'The code is not valid or has expired.',
   REMOVED: 'The group owner removed you from this group.',
   ALREADY_MEMBER: 'Already a member.',
+  QUERY_TOO_SHORT: 'Type at least 3 letters of the group name.',
+  ALREADY_IN_GROUP: 'Already in a group. Leave it first.',
   GROUP_FULL: 'The group is full.',
   INVALID_NAME: 'Use up to 16 letters or digits.',
   NAME_REQUIRED: 'Enter a group name.',
@@ -556,6 +558,65 @@ async function allowBack(
   return new Response(null, { status: 204, headers: NO_STORE });
 }
 
+/** Pending requests to join, for the owner only. */
+async function joinRequests(
+  request: Request,
+  repo: Repository,
+  now: number,
+  signed: Signed,
+  groupId: string,
+): Promise<Response> {
+  if (request.method !== 'GET') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'GET' });
+  const rows = await repo.listJoinRequests(signed.subjectRef, groupId, iso(now));
+  if (rows === null) return fail('NOT_FOUND', 404);
+  return ok({
+    requests: await Promise.all(
+      rows.map(async (row) => ({
+        id: await memberHandle(groupId, row.subjectRef),
+        name: row.name ?? '',
+      })),
+    ),
+  });
+}
+
+/** The owner approves or declines one request, named by its per-group handle. */
+async function decideRequest(
+  request: Request,
+  repo: Repository,
+  now: number,
+  signed: Signed,
+  groupId: string,
+): Promise<Response> {
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  const handle = body['member'];
+  const approve = body['approve'];
+  if (
+    !hasOnlyKeys(body, ['member', 'approve']) ||
+    typeof handle !== 'string' ||
+    !MEMBER_HANDLE.test(handle) ||
+    typeof approve !== 'boolean'
+  ) {
+    return fail('INVALID_REQUEST', 400);
+  }
+  const rows = await repo.listJoinRequests(signed.subjectRef, groupId, iso(now));
+  if (rows === null) return fail('NOT_FOUND', 404);
+  let target: string | undefined;
+  for (const row of rows) {
+    if ((await memberHandle(groupId, row.subjectRef)) === handle) target = row.subjectRef;
+  }
+  if (target === undefined) return fail('NOT_FOUND', 404);
+  // One group per person: someone who joined another group meanwhile cannot be approved here.
+  if (approve && (await repo.listGroups(target, iso(now))).some((g) => g.state === 'active')) {
+    await repo.decideJoinRequest(groupId, target, false, iso(now));
+    return fail('ALREADY_IN_GROUP', 409);
+  }
+  const result = await repo.decideJoinRequest(groupId, target, approve, iso(now));
+  if (result === 'full') return fail('GROUP_FULL', 409);
+  if (result === 'not_found') return fail('NOT_FOUND', 404);
+  return new Response(null, { status: 204, headers: NO_STORE });
+}
+
 /** The owner hands ownership to another member, named by their per-group handle. */
 async function transferOwner(
   request: Request,
@@ -701,6 +762,9 @@ async function groups(
   };
 
   const firstName = memberFirstName(signed.name);
+  /** One active group per person: a second one would only be spam (owner decision 2026-12-09). */
+  const inActiveGroup = async (): Promise<boolean> =>
+    (await repo.listGroups(signed.subjectRef, iso(now))).some((g) => g.state === 'active');
 
   if (rest === '') {
     if (request.method === 'GET') {
@@ -728,6 +792,7 @@ async function groups(
     if (name === undefined) return fail('INVALID_NAME', 400);
     // A group needs a name (owner decision 2026-11-28), and no two active groups share one.
     if (name === null) return fail('NAME_REQUIRED', 400);
+    if (await inActiveGroup()) return fail('ALREADY_IN_GROUP', 409);
     if (await repo.groupNameTaken(name)) return fail('NAME_TAKEN', 409);
     const id = randomId();
     const code = await groupJoinCode(secret, id);
@@ -752,6 +817,15 @@ async function groups(
     return ok({ id, joinCode: code }, 201);
   }
 
+  if (rest === '/find') {
+    if (request.method !== 'GET') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'GET' });
+    // Name or group id only: there is no search by mobile number, and none of the searcher's data is kept.
+    const q = (new URL(request.url).searchParams.get('q') ?? '').trim().slice(0, 40);
+    if (!GROUP_ID.test(q.toLowerCase()) && Array.from(q).length < 3)
+      return fail('QUERY_TOO_SHORT', 400);
+    return ok({ groups: await repo.findGroups(signed.subjectRef, q, iso(now)) });
+  }
+
   if (rest === '/join') {
     if (request.method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
     if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
@@ -762,6 +836,7 @@ async function groups(
     }
     const code = body['code'].toUpperCase().replaceAll(/[\s-]/g, '');
     if (!JOIN_CODE.test(code)) return fail('INVALID_CODE', 400);
+    if (await inActiveGroup()) return fail('ALREADY_IN_GROUP', 409);
     const result = await repo.joinWithCode(
       signed.subjectRef,
       await sha256Hex(`join.v1|${code}`),
@@ -778,7 +853,7 @@ async function groups(
   }
 
   const match =
-    /^\/([a-z2-7]{26})\/(invite|leave|live|remove|removed|allow|members|rename|newcode|transfer|notices)$/.exec(
+    /^\/([a-z2-7]{26})\/(invite|leave|live|remove|removed|allow|members|rename|newcode|transfer|notices|request|requests|decide)$/.exec(
       rest,
     );
   if (match !== null) {
@@ -788,6 +863,7 @@ async function groups(
     if (match[2] === 'members') return members(request, repo, now, signed, id);
     if (match[2] === 'removed') return removedPeople(request, repo, now, signed, id);
     if (match[2] === 'notices') return notices(request, repo, now, signed, id);
+    if (match[2] === 'requests') return joinRequests(request, repo, now, signed, id);
     if (request.method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
     if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
     if (match[2] === 'leave') {
@@ -807,6 +883,16 @@ async function groups(
     if (match[2] === 'remove') return removeMember(request, deps, repo, now, signed, id);
     if (match[2] === 'transfer') return transferOwner(request, deps, repo, now, signed, id);
     if (match[2] === 'allow') return allowBack(request, repo, now, signed, id);
+    if (match[2] === 'decide') return decideRequest(request, repo, now, signed, id);
+    if (match[2] === 'request') {
+      if (await inActiveGroup()) return fail('ALREADY_IN_GROUP', 409);
+      const sent = await repo.requestJoin(id, signed.subjectRef, firstName, iso(now));
+      if (sent === 'not_found') return fail('NOT_FOUND', 404);
+      if (sent === 'already_member') return fail('ALREADY_MEMBER', 409);
+      if (sent === 'full') return fail('GROUP_FULL', 409);
+      if (sent === 'removed') return fail('REMOVED', 403);
+      return new Response(null, { status: 204, headers: NO_STORE });
+    }
     if (match[2] === 'rename') {
       // Only the owner of an active group may rename it; anyone else gets the same answer as a wrong id.
       const body = await readJsonObject(request);
@@ -851,7 +937,11 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
   const isPartners = PARTNER_PATHS.includes(path);
   const isMe = path === '/me' || path === '/me/consents';
   // Unknown paths are 404 before any flag, limiter, database or session is consulted.
-  const knownGroups = path === '/groups' || path === '/groups/join' || GROUP_ACTION.test(path);
+  const knownGroups =
+    path === '/groups' ||
+    path === '/groups/join' ||
+    path === '/groups/find' ||
+    GROUP_ACTION.test(path);
   if (!isSos && !isPing && !isCrowd && !isMe && !isPartners && !(isGroups && knownGroups)) {
     return fail('NOT_FOUND', 404);
   }

@@ -1,6 +1,7 @@
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { hrefFor } from '../../app/router';
+import { ExploreGroups } from './ExploreGroups';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
 import { Fold } from '../../shared/ui/Fold';
 import { Icon, type IconName } from '../../shared/ui/Icon';
@@ -24,14 +25,13 @@ function show(id: string): void {
 
 /** The three steps under "How Groups Work": icon, tone, and text keys. */
 const HOW_STEPS: readonly {
-  readonly icon: IconName;
-  readonly tone: string;
+  readonly art: string;
   readonly title: MessageKey;
   readonly body: MessageKey;
 }[] = [
-  { icon: 'qr', tone: 'peach', title: 'fg.how.invite.title', body: 'fg.how.invite.body' },
-  { icon: 'pin', tone: 'green', title: 'fg.how.share.title', body: 'fg.how.share.body' },
-  { icon: 'group', tone: 'violet', title: 'fg.how.find.title', body: 'fg.how.find.body' },
+  { art: 'tile-invite', title: 'fg.tile.invite.title', body: 'fg.tile.invite.body' },
+  { art: 'tile-live', title: 'fg.tile.live.title', body: 'fg.tile.live.body' },
+  { art: 'tile-chat', title: 'fg.tile.chat.title', body: 'fg.tile.chat.body' },
 ];
 
 /** Three friendly figures for the Create a Group card. Decorative. */
@@ -55,10 +55,13 @@ function GroupFigures() {
 export function GroupList({
   groups,
   onOpen,
+  rowDetail,
   children,
 }: {
   readonly groups: readonly ListedGroup[];
   readonly onOpen: () => void;
+  /** Shown right under the group row, so members are seen without opening another screen. */
+  readonly rowDetail?: ComponentChildren;
   /** Create and join forms, shown after Create Group (or at once when there is no group). */
   readonly children?: ComponentChildren;
 }) {
@@ -82,16 +85,30 @@ export function GroupList({
           </span>
         </button>
       </TopBar>
-      <div class="fg-gl-hero">
+      <div class={explore.value ? 'fg-gl-hero fg-gl-hero--side' : 'fg-gl-hero'}>
         <Icon name="group" size={40} />
         <div>
           <p class="fg-gl-hero__title" aria-hidden="true">
-            {t('fg.groups.title')}
+            {t(explore.value ? 'fg.groups.exploreTab' : 'fg.groups.title')}
           </p>
-          <p class="fg-gl-hero__tag">{t('fg.groups.tagline')}</p>
+          <p class="fg-gl-hero__tag">
+            {t(explore.value ? 'fg.explore.tagline' : 'fg.groups.tagline')}
+          </p>
         </div>
-        <img src="/design/foot-bridge.webp" alt="" aria-hidden="true" width={420} height={98} />
+        {explore.value ? (
+          <img src="/design/foot-bridge.webp" alt="" aria-hidden="true" width={420} height={98} />
+        ) : null}
       </div>
+      {explore.value ? null : (
+        <img
+          class="fg-gl-banner"
+          src="/design/foot-bridge.webp"
+          alt=""
+          aria-hidden="true"
+          width={1343}
+          height={314}
+        />
+      )}
       <div class="fg-seg">
         <button
           type="button"
@@ -115,38 +132,41 @@ export function GroupList({
         </button>
       </div>
       {explore.value ? (
-        <p class="note">{t('fg.groups.exploreNone')}</p>
+        <ExploreGroups canJoin={groups.length === 0} onCreate={start} />
       ) : (
         groups.map((group, index) => (
-          <button key={group.name} type="button" class="fg-group-row" onClick={onOpen}>
-            <img
-              src={`/design/group-${String((index % 3) + 1)}.webp`}
-              width={64}
-              height={64}
-              alt=""
-              aria-hidden="true"
-            />
-            <span>
-              <b>{group.name}</b>
-              <small>
-                <Icon name="group" size={16} />
-                {t('fg.groups.members', { n: group.members })}
-                <i class="fg-dot" aria-hidden="true" />
-                {group.status}
-              </small>
-              {group.tags === undefined ? null : (
-                <span class="fg-tags">
-                  {group.tags.map((tag, i) => (
-                    <em key={tag}>
-                      <Icon name={i === 0 ? 'pin' : 'group'} size={14} />
-                      {tag}
-                    </em>
-                  ))}
-                </span>
-              )}
-            </span>
-            <Icon name="next" size={18} />
-          </button>
+          <>
+            <button key={group.name} type="button" class="fg-group-row" onClick={onOpen}>
+              <img
+                src={`/design/group-${String((index % 3) + 1)}.webp`}
+                width={64}
+                height={64}
+                alt=""
+                aria-hidden="true"
+              />
+              <span>
+                <b>{group.name}</b>
+                <small>
+                  <Icon name="group" size={16} />
+                  {t('fg.groups.members', { n: group.members })}
+                  <i class="fg-dot" aria-hidden="true" />
+                  {group.status}
+                </small>
+                {group.tags === undefined ? null : (
+                  <span class="fg-tags">
+                    {group.tags.map((tag, i) => (
+                      <em key={tag}>
+                        <Icon name={i === 0 ? 'pin' : 'group'} size={14} />
+                        {tag}
+                      </em>
+                    ))}
+                  </span>
+                )}
+              </span>
+              <Icon name="next" size={18} />
+            </button>
+            {rowDetail}
+          </>
         ))
       )}
       {creating.value ? (
@@ -163,16 +183,18 @@ export function GroupList({
           </button>
         </div>
       )}
-      <section class="fg-how" aria-labelledby="fg-how-title">
-        <h2 id="fg-how-title" class="fg-how__title">
-          {t('fg.how.title')}
-        </h2>
+      <section class="fg-how" aria-label={t('fg.how.title')}>
         <ol class="fg-how__steps">
           {HOW_STEPS.map((step) => (
-            <li key={step.icon} class="fg-how__step">
-              <span class={`fg-how__icon fg-how__icon--${step.tone}`} aria-hidden="true">
-                <Icon name={step.icon} size={24} />
-              </span>
+            <li key={step.art} class="fg-how__step">
+              <img
+                class="fg-how__art"
+                src={`/design/${step.art}.svg`}
+                width={120}
+                height={90}
+                alt=""
+                aria-hidden="true"
+              />
               <h3>{t(step.title)}</h3>
               <p>{t(step.body)}</p>
             </li>
@@ -188,7 +210,6 @@ export function GroupList({
           {t('fg.groups.privacy')}
         </span>
       </p>
-      <img class="fg-skyline" src="/design/foot-bridge.webp" alt="" aria-hidden="true" />
     </div>
   );
 }

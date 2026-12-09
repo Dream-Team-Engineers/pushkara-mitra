@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import core from '../../migrations/0002_backend_core.sql?raw';
 import groupName from '../../migrations/0004_group_name.sql?raw';
 import groupBlock from '../../migrations/0005_group_block.sql?raw';
+import groupRequest from '../../migrations/0016_group_request.sql?raw';
 import partnersMigration from '../../migrations/0007_partners.sql?raw';
 import pushMigration from '../../migrations/0010_partner_push.sql?raw';
 import businessMigration from '../../migrations/0014_business_partners.sql?raw';
@@ -147,6 +148,7 @@ beforeAll(async () => {
     core,
     groupName,
     groupBlock,
+    groupRequest,
     partnersMigration,
     memberName,
     codeVersion,
@@ -711,5 +713,49 @@ describe('owner leaving', () => {
     const { group, ownerCookie, firstCookie } = await trio('memberleaves');
     await post(`/api/v1/groups/${group.id}/leave`, {}, firstCookie);
     expect(await rolesFor(ownerCookie, group.id)).toEqual(['Asha:owner', 'Sita:member']);
+  });
+});
+
+describe('one group per person and Explore', () => {
+  const get = (path: string, cookie: string) =>
+    call(path, { headers: { Origin: ORIGIN, Cookie: cookie } });
+
+  it('refuses a second group, created or joined', async () => {
+    const cookie = await signIn('single-owner', 'Asha Rao');
+    await createGroup(cookie);
+    expect((await post('/api/v1/groups', { name: freshName() }, cookie)).status).toBe(409);
+    const other = await createGroup(await signIn('single-other', 'Ravi K'));
+    expect((await post('/api/v1/groups/join', { code: other.joinCode }, cookie)).status).toBe(409);
+  });
+
+  it('finds a group by name start or id, and the leader approves a request', async () => {
+    const owner = await signIn('explore-owner', 'Asha Rao');
+    const name = freshName();
+    const created = await post('/api/v1/groups', { name }, owner);
+    const group: { id: string } = await created.json();
+    const seeker = await signIn('explore-seeker', 'Sita Devi');
+
+    expect((await get('/api/v1/groups/find?q=Te', seeker)).status).toBe(400);
+    const byName = await get(`/api/v1/groups/find?q=${name.toLowerCase()}`, seeker);
+    const named: { groups: { id: string; requested: boolean }[] } = await byName.json();
+    expect(named.groups.some((g) => g.id === group.id)).toBe(true);
+    const byId = await get(`/api/v1/groups/find?q=${group.id}`, seeker);
+    const idHit: { groups: { name: string }[] } = await byId.json();
+    expect(idHit.groups.map((g) => g.name)).toEqual([name]);
+
+    expect((await post(`/api/v1/groups/${group.id}/request`, {}, seeker)).status).toBe(204);
+    const listed = await get(`/api/v1/groups/${group.id}/requests`, owner);
+    const pending: { requests: { id: string; name: string }[] } = await listed.json();
+    expect(pending.requests.map((r) => r.name)).toEqual(['Sita']);
+    // Only the leader sees requests.
+    expect((await get(`/api/v1/groups/${group.id}/requests`, seeker)).status).toBe(404);
+
+    const handle = pending.requests[0]?.id;
+    const decide = `/api/v1/groups/${group.id}/decide`;
+    expect((await post(decide, { member: handle, approve: true }, seeker)).status).toBe(404);
+    expect((await post(decide, { member: handle, approve: true }, owner)).status).toBe(204);
+    const mine = await get('/api/v1/groups', seeker);
+    const body: { groups: { id: string }[] } = await mine.json();
+    expect(body.groups.map((g) => g.id)).toEqual([group.id]);
   });
 });

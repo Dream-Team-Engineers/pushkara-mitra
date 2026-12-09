@@ -12,7 +12,10 @@ import { RouteView } from './RouteView';
 import { current, hrefFor, titleKeyFor } from './router';
 
 // Screens with their own footer drawing; every other screen uses the bridge at sunset.
-const FOOTERS: Partial<Record<string, string>> = { help: '/design/foot-help.webp' };
+const FOOTERS: Partial<Record<string, string>> = {
+  help: '/design/foot-help.webp',
+  group: '/design/footer-river.webp',
+};
 
 export function App() {
   const state = current.value;

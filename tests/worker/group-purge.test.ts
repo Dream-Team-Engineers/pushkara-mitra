@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import core from '../../migrations/0002_backend_core.sql?raw';
 import groupName from '../../migrations/0004_group_name.sql?raw';
 import groupBlock from '../../migrations/0005_group_block.sql?raw';
+import groupRequest from '../../migrations/0016_group_request.sql?raw';
 import memberName from '../../migrations/0009_member_name.sql?raw';
 import codeVersion from '../../migrations/0012_group_code_version.sql?raw';
 import { d1Repository } from '../../src/db/repository';
@@ -13,7 +14,7 @@ const repo = d1Repository(DB);
 const NOW = '2026-12-01T00:00:00.000Z';
 
 beforeAll(async () => {
-  for (const migration of [core, groupName, groupBlock, memberName, codeVersion]) {
+  for (const migration of [core, groupName, groupBlock, groupRequest, memberName, codeVersion]) {
     for (const statement of migration.split(/;\s*\n\s*\n/)) {
       const sql = statement.trim();
       if (sql !== '') await DB.prepare(sql).run();

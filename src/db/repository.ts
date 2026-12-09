@@ -69,6 +69,15 @@ export type JoinResult =
       readonly reason: 'invalid_code' | 'already_member' | 'full' | 'removed';
     };
 
+/** One Explore result: a group's name and size. Never its members, code or place. */
+export interface FoundGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly memberCount: number;
+  /** The searching person already asked to join. */
+  readonly requested: boolean;
+}
+
 /** A person the owner removed: the hidden id and the first name kept at removal, for the owner only. */
 export interface RemovedRow {
   readonly subjectRef: string;
@@ -203,6 +212,28 @@ export interface Repository {
     nowIso: string,
   ): Promise<boolean>;
   listGroups(subjectRef: string, nowIso: string): Promise<readonly GroupSummary[]>;
+  /** Explore: active groups whose name starts with `query` (case-insensitive) or whose id is `query`. */
+  findGroups(subjectRef: string, query: string, nowIso: string): Promise<readonly FoundGroup[]>;
+  /** The person asks to join an active, unexpired, not-full group they are not blocked from. */
+  requestJoin(
+    groupId: string,
+    subjectRef: string,
+    name: string | null,
+    nowIso: string,
+  ): Promise<'sent' | 'not_found' | 'already_member' | 'full' | 'removed'>;
+  /** Pending requests, only when `ownerRef` owns this active, unexpired group; otherwise null. */
+  listJoinRequests(
+    ownerRef: string,
+    groupId: string,
+    nowIso: string,
+  ): Promise<readonly RemovedRow[] | null>;
+  /** Owner decides: approval makes the person a member; either way the request is deleted. */
+  decideJoinRequest(
+    groupId: string,
+    subjectRef: string,
+    approve: boolean,
+    nowIso: string,
+  ): Promise<'ok' | 'not_found' | 'full'>;
   /**
    * Owner only: moves the group to its next code version and drops the old code. Returns the new
    * version, or null when the person does not own this active, unexpired group.
@@ -548,6 +579,113 @@ export function d1Repository(db: D1Database): Repository {
         return { ok: false, reason: 'full' };
       }
       return { ok: true, groupId };
+    },
+
+    async findGroups(subjectRef, query, nowIso) {
+      const escaped = query.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
+      const rows = await all<{ id: string; name: string; member_count: number; requested: number }>(
+        `SELECT g.id, g.name,
+                (SELECT COUNT(*) FROM membership x WHERE x.group_id = g.id) AS member_count,
+                EXISTS (SELECT 1 FROM group_request r WHERE r.group_id = g.id AND r.subject_ref = ?) AS requested
+         FROM group_ g
+         WHERE g.state = 'active' AND g.expires_at > ? AND g.name IS NOT NULL
+           AND (g.id = ? OR lower(g.name) LIKE lower(?) ESCAPE '\\')
+         ORDER BY g.name LIMIT 10`,
+        subjectRef,
+        nowIso,
+        query.toLowerCase(),
+        `${escaped}%`,
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        memberCount: r.member_count,
+        requested: r.requested === 1,
+      }));
+    },
+
+    async requestJoin(groupId, subjectRef, name, nowIso) {
+      const live = await all(
+        "SELECT 1 AS ok FROM group_ WHERE id = ? AND state = 'active' AND expires_at > ?",
+        groupId,
+        nowIso,
+      );
+      if (live.length === 0) return 'not_found';
+      const member = await all(
+        'SELECT 1 AS ok FROM membership WHERE group_id = ? AND subject_ref = ?',
+        groupId,
+        subjectRef,
+      );
+      if (member.length > 0) return 'already_member';
+      const blocked = await all(
+        'SELECT 1 AS ok FROM group_block WHERE group_id = ? AND subject_ref = ?',
+        groupId,
+        subjectRef,
+      );
+      if (blocked.length > 0) return 'removed';
+      const counted = await all<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM membership WHERE group_id = ?',
+        groupId,
+      );
+      if ((counted[0]?.n ?? 0) >= MAX_GROUP_MEMBERS) return 'full';
+      await run(
+        `INSERT OR IGNORE INTO group_request (group_id, subject_ref, requested_at, display_name)
+         VALUES (?, ?, ?, ?)`,
+        groupId,
+        subjectRef,
+        nowIso,
+        name,
+      );
+      return 'sent';
+    },
+
+    async listJoinRequests(ownerRef, groupId, nowIso) {
+      const owner = await all(
+        `SELECT 1 AS ok FROM membership m JOIN group_ g ON g.id = m.group_id
+         WHERE m.group_id = ? AND m.subject_ref = ? AND m.role = 'owner'
+           AND g.state = 'active' AND g.expires_at > ?`,
+        groupId,
+        ownerRef,
+        nowIso,
+      );
+      if (owner.length !== 1) return null;
+      const rows = await all<{ subject_ref: string; display_name: string | null }>(
+        `SELECT subject_ref, display_name FROM group_request WHERE group_id = ?
+         ORDER BY requested_at, rowid`,
+        groupId,
+      );
+      return rows.map((r) => ({ subjectRef: r.subject_ref, name: r.display_name }));
+    },
+
+    async decideJoinRequest(groupId, subjectRef, approve, nowIso) {
+      const pending = await all(
+        'SELECT 1 AS ok FROM group_request WHERE group_id = ? AND subject_ref = ?',
+        groupId,
+        subjectRef,
+      );
+      if (pending.length === 0) return 'not_found';
+      if (approve) {
+        const inserted = await run(
+          `INSERT OR IGNORE INTO membership (group_id, subject_ref, role, joined_at, display_name)
+           SELECT ?, ?, 'member', ?, display_name FROM group_request
+           WHERE group_id = ? AND subject_ref = ?
+             AND (SELECT COUNT(*) FROM membership WHERE group_id = ?) < ?`,
+          groupId,
+          subjectRef,
+          nowIso,
+          groupId,
+          subjectRef,
+          groupId,
+          MAX_GROUP_MEMBERS,
+        );
+        if (inserted.meta.changes !== 1) return 'full';
+      }
+      await run(
+        'DELETE FROM group_request WHERE group_id = ? AND subject_ref = ?',
+        groupId,
+        subjectRef,
+      );
+      return 'ok';
     },
 
     async leaveGroup(subjectRef, groupId) {
@@ -1245,6 +1383,7 @@ export function d1Repository(db: D1Database): Repository {
         db.prepare(`DELETE FROM invitation WHERE group_id IN ${due}`).bind(nowIso),
         db.prepare(`DELETE FROM group_block WHERE group_id IN ${due}`).bind(nowIso),
         db.prepare('DELETE FROM group_ WHERE expires_at <= ?').bind(nowIso),
+        db.prepare(`DELETE FROM group_request WHERE group_id NOT IN (SELECT id FROM group_)`),
       ]);
       return results[3]?.meta.changes ?? 0;
     },
@@ -1261,6 +1400,7 @@ export function d1Repository(db: D1Database): Repository {
         db.prepare('DELETE FROM consent_ledger WHERE subject_ref = ?').bind(subjectRef),
         db.prepare('DELETE FROM membership WHERE subject_ref = ? RETURNING 1').bind(subjectRef),
         db.prepare('DELETE FROM group_block WHERE subject_ref = ?').bind(subjectRef),
+        db.prepare('DELETE FROM group_request WHERE subject_ref = ?').bind(subjectRef),
         // Partner data (ADR 0019): application, name and email, reads, updates. The audit trail keeps
         // the admin's decision but loses the person.
         db.prepare('DELETE FROM partner WHERE subject_ref = ?').bind(subjectRef),
