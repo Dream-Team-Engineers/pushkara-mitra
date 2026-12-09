@@ -14,10 +14,10 @@ interface NavItem {
 
 const NAV_BEFORE: readonly NavItem[] = [
   { id: 'home', label: 'nav.home', also: ['ghats'] },
-  { id: 'map', label: 'nav.map' },
+  { id: 'updates', label: 'nav.events' },
 ];
 const NAV_AFTER: readonly NavItem[] = [
-  { id: 'alerts', label: 'fg.nav.alerts' },
+  { id: 'map', label: 'nav.map' },
   { id: 'profile', label: 'fg.nav.profile' },
 ];
 
@@ -32,7 +32,7 @@ function NavLink({ item }: { readonly item: NavItem }) {
   );
 }
 
-/** Home, Map, the raised Groups button, Alerts and Profile. */
+/** Home, Events, the raised Group button, Map and Profile. */
 export function BottomBar() {
   return (
     <nav class="bottom-bar" aria-label={t('nav.main')}>

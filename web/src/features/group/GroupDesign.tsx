@@ -74,16 +74,18 @@ export function GroupList({
   return (
     <div class="fg-gl">
       <TopBar title={t('fg.groups.title')}>
-        <button
-          type="button"
-          class="fg-icon-button"
-          aria-label={t('fg.groups.createTitle')}
-          onClick={start}
-        >
-          <span class="fg-plus">
-            <Icon name="plus" size={18} />
-          </span>
-        </button>
+        {groups.length > 0 ? null : (
+          <button
+            type="button"
+            class="fg-icon-button"
+            aria-label={t('fg.groups.createTitle')}
+            onClick={start}
+          >
+            <span class="fg-plus">
+              <Icon name="plus" size={18} />
+            </span>
+          </button>
+        )}
       </TopBar>
       <div class={explore.value ? 'fg-gl-hero fg-gl-hero--side' : 'fg-gl-hero'}>
         <Icon name="group" size={40} />
@@ -169,7 +171,7 @@ export function GroupList({
           </>
         ))
       )}
-      {creating.value ? (
+      {groups.length > 0 ? null : creating.value ? (
         children
       ) : (
         <div class="fg-create">

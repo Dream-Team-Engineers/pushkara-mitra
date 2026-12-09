@@ -59,7 +59,8 @@ describe('Travel guide', () => {
     async (code) => {
       await setLocale(code);
       const html = render(<TravelGuide />);
-      expect(html).toContain(t('travel.guide.title'));
+      expect(html).toContain(t('travel.tourism.title'));
+      expect(html).toContain('google.com/maps/dir/');
       expect(html).toContain(t('travel.shuttle.title'));
       expect(html).toContain(t('travel.advisory.text'));
       expect(html).toContain(t('travel.advisory.note'));

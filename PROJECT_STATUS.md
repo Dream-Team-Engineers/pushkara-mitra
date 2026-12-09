@@ -19,6 +19,22 @@
 | B. Launch readiness: resources, checks, approvals (16 items) | 8      | 8 (2 partly open) | **50%** (50% left) |
 | **Both together (28 items)**                                 | **20** | **8**             | **71% / 29%**      |
 
+## Staging: new nav, Events tab, Tourism specials, group rules, warm theme — 9 Dec 2026, 8:44 PM IST
+
+- **Source and environment:** commit `e21da42` on `main` (pushed, no PR), rebased onto upstream `18d6197`. Staging only, deployed by the `Deploy staging` workflow run 48333670406; production not touched. An earlier local staging upload of the same work (version `e567d93f-323d-4412-89b9-5de02f35a5c3`, built before the rebase) was replaced by this one.
+- **What changed (owner request, 9 Dec 2026):**
+  - **Bottom nav:** Home, Events, Group (raised centre button), Map, Profile. Alerts left the bar (still on the Home bell); Pilgrim Pass stays on the Home grid and Profile. The More sheet is gone: About / Contact, Advertise, Volunteers, Privacy and Share App are rows on Profile.
+  - **Events / Rituals screen** (was Culture / News): one page, in order: programme by date and time, rituals, culture, news. The Home card is renamed, and the Home "Festival Updates" card shows the events of the day (or the next day that has any).
+  - **Travel:** Tourism specials added: 7 spots (Dowleswaram Barrage, Havelock Bridge, Papikondalu, Pattiseema, Antarvedi, Draksharamam, Maredumilli), each with a Google Maps directions link (no location read) and a Wikimedia Commons photo (CC BY or CC BY-SA, credited on screen and in `web/public/tourism/CREDITS.txt`). The Travel guide itself is behind `VITE_TRAVEL_GUIDE`, so staging only.
+  - **Groups:** before sign-in only Create and Join show (each goes to sign-in). Inside a group the Create card and "+" are hidden, so no second group without leaving. The group opens with the members and Leave, Make admin and Remove already shown. Leave, remove and transfer already existed in the Worker; no Worker or database change.
+  - **Theme:** the old green and teal colours are replaced by the Home amber-brown across the shared styles, tokens, group radar and map.
+- **Sample data:** `web/src/shared/data/programme.ts` holds labelled sample entries (26 Jun to 7 Jul 2027), shown in staging only; production shows "No programme has been announced yet". Nothing is presented as official.
+- **Passed before push:** `npm run gate` on the rebased code (lint, typecheck, 112 test files passed with 1 skipped, 1492 tests passed with 24 skipped, build, size budget within limits, 175 routing cases). CI after push: Deploy staging, CI, Security, Supply chain and Scorecard all succeeded.
+- **Verified after deploy:** staging `/healthz` answers `{"status":"ok"}`; the home page and `/tourism/dowleswaram.jpg` answer 200. Not tested: the new screens in a browser or on a phone, signed-in group screens (leave, make admin, remove), the prototype group screen (still the old flow).
+- **Budgets:** upstream raised CSS to 40 KB and fonts to 250 KB (`2437230`); `docs/frontend/budgets-and-licences.md` now matches the script.
+- **Open (NEEDS REVIEW):** OQ-075 (sample programme, and the new Hindi and Telugu strings written by the agent) and OQ-076 (tourism list, descriptions, photo licences). Legal sign-off is not recorded for this change (last recorded: 0 of 5 gates).
+- **Rollback:** `git revert e21da42`, then `npm run ship:staging`; or `npx wrangler rollback <previous version id> --env staging` (list versions with `npx wrangler deployments list --env staging`). No migration.
+
 ## Staging deploy: working tree on top of `8719cb4`, size check skipped — 9 Dec 2026, 1:08 AM IST
 
 - **Source:** commit `8719cb4` on `main` **plus uncommitted changes**, so no single commit rebuilds this version. Staging only; production not touched.

@@ -7,7 +7,6 @@ import { AdBanner } from '../shared/ui/AdBanner';
 import { Icon } from '../shared/ui/Icon';
 import { BottomBar } from '../shared/ui/Layout';
 import { LanguageSheet } from '../shared/ui/LanguageSheet';
-import { MoreSheet } from '../shared/ui/MoreSheet';
 import { RouteView } from './RouteView';
 import { current, hrefFor, titleKeyFor } from './router';
 
@@ -74,7 +73,6 @@ export function App() {
       )}
       {bar ? <BottomBar /> : null}
       <LanguageSheet />
-      <MoreSheet />
     </div>
   );
 }

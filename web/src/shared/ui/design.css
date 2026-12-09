@@ -1,3 +1,9 @@
+/* Viewport heights, corrected for the "Desktop site" zoom (see viewport.ts): 1dvh / zoom. */
+:root {
+  --dvh: calc(1dvh / var(--page-zoom, 1));
+  --vh1: calc(1vh / var(--page-zoom, 1));
+}
+
 /*
  * The owner's screen design (Pushkara Mitra App Screens, 2026-12-06). Loaded after styles.css so it
  * wins. The light theme takes the design's warm palette; dark and outdoor keep their own colours.
@@ -53,20 +59,25 @@ html:root:not([data-theme]) {
   --accent-soft: #fdeacb;
   --line: #f0ddbf;
   --fg-page: linear-gradient(180deg, #fef1e1, #fde6c8);
+  --primary: #7f5200;
+  --primary-fill: #7f5200;
+  --primary-soft: #fdeacb;
+  --header-bg: #4d3006;
+  --header-glow: #c76f00;
 }
 /* The design's green is the default; the other colour choices keep their own. */
 html:root[data-theme='light'][data-accent='green'],
 html:root:not([data-theme]) {
-  --primary: #1f5b35;
-  --primary-fill: #1f5b35;
-  --primary-soft: #e4f2e3;
+  --primary: #7f5200;
+  --primary-fill: #7f5200;
+  --primary-soft: #fdeacb;
 }
 body {
   background: var(--ground);
 }
 .app {
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: calc(100 * var(--vh1));
+  min-height: calc(100 * var(--dvh));
   background: var(--fg-page);
 }
 .app main {
@@ -269,8 +280,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-height: 100dvh;
-  padding: calc(env(safe-area-inset-top, 0px) + clamp(16px, 6dvh, 56px)) 22px 0;
+  min-height: calc(100 * var(--dvh));
+  padding: calc(env(safe-area-inset-top, 0px) + clamp(16px, calc(6 * var(--dvh)), 56px)) 22px 0;
   box-sizing: border-box;
   overflow: hidden;
   text-align: center;
@@ -286,11 +297,11 @@ body {
 }
 .fg-lang__logo {
   width: 220px;
-  height: clamp(92px, 21dvh, 172px);
+  height: clamp(92px, calc(21 * var(--dvh)), 172px);
   object-fit: contain;
 }
 .fg-lang h1 {
-  margin: clamp(10px, 2.5dvh, 22px) 0 6px;
+  margin: clamp(10px, calc(2.5 * var(--dvh)), 22px) 0 6px;
   font-size: 24px;
   font-weight: 700;
 }
@@ -309,14 +320,14 @@ body {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 1.8dvh, 16px);
-  margin-top: clamp(16px, 4dvh, 36px);
+  gap: clamp(10px, calc(1.8 * var(--dvh)), 16px);
+  margin-top: clamp(16px, calc(4 * var(--dvh)), 36px);
 }
 .fg-lang__option {
   display: flex;
   align-items: center;
   gap: 14px;
-  min-height: clamp(64px, 10dvh, 80px);
+  min-height: clamp(64px, calc(10 * var(--dvh)), 80px);
   padding: 0 16px 0 12px;
   border: 2px solid transparent;
   border-radius: 20px;
@@ -375,7 +386,7 @@ body {
 }
 .fg-lang .fg-button {
   flex: none;
-  margin-top: clamp(14px, 3dvh, 26px);
+  margin-top: clamp(14px, calc(3 * var(--dvh)), 26px);
   border-radius: 28px;
 }
 .fg-lang__skyline {
@@ -393,7 +404,7 @@ body {
 .fg-onb {
   position: relative;
   display: flex;
-  min-height: 100dvh;
+  min-height: calc(100 * var(--dvh));
   flex-direction: column;
   overflow: hidden;
   background: #fdf1de;
@@ -406,7 +417,7 @@ body {
   position: relative;
   container-type: inline-size;
   flex: none;
-  margin-top: clamp(-52px, calc(100dvh - 790px), 0px);
+  margin-top: clamp(-52px, calc(calc(100 * var(--dvh)) - 790px), 0px);
 }
 .fg-onb__art img {
   display: block;
@@ -1633,7 +1644,7 @@ html:root:not([data-theme]) .app[data-route='home'] {
 }
 .fg-home {
   --u: min(calc(100cqw / 850), 0.62px);
-  --v: clamp(var(--u), calc((100dvh - 150px) / 1240), calc(var(--u) * 1.55));
+  --v: clamp(var(--u), calc((100 * var(--dvh) - 150px) / 1240), calc(var(--u) * 1.55));
   container-type: inline-size;
   position: relative;
   padding-top: env(safe-area-inset-top, 0px);
@@ -2145,7 +2156,7 @@ html:root:not([data-theme]) .fg-around__box {
   font: inherit;
 }
 .fg-search__results {
-  max-height: 45vh;
+  max-height: calc(45 * var(--vh1));
   margin: 10px 0 0;
   padding: 0;
   overflow-y: auto;
@@ -2232,6 +2243,11 @@ html:root .app .bottom-bar a.bottom-bar__fab {
 }
 .fg-nav-icon--group {
   --icon: url('/design/home/nav-groups.svg');
+  width: 25px;
+  height: 25px;
+}
+.fg-nav-icon--updates {
+  --icon: url('/design/home/nav-events.svg');
 }
 .fg-nav-icon--profile {
   --icon: url('/design/home/nav-profile.svg');
@@ -2249,6 +2265,38 @@ html:root .app .bottom-bar a.bottom-bar__fab {
 .bottom-bar__fab .fg-nav-icon {
   width: 25px;
   height: 25px;
+}
+
+/* Events and rituals by date and time */
+.fg-day__title {
+  margin: 12px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent-text);
+}
+.fg-programme {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+.fg-programme__time {
+  min-width: 64px;
+  font-weight: 700;
+  color: var(--primary);
+}
+.fg-programme small {
+  display: block;
+}
+
+/* Tourism specials */
+.fg-spot img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 8px;
 }
 
 /* Phone view on every screen size: a wider window shows one centred phone-width column (32rem, as
@@ -2479,7 +2527,7 @@ html:root[data-theme='dark'] .pg__ic--ink {
 }
 .pg-pop {
   width: min(400px, calc(100% - 24px));
-  max-height: 90dvh;
+  max-height: calc(90 * var(--dvh));
   padding: 0;
   overflow-y: auto;
   scrollbar-width: none;
@@ -4876,5 +4924,154 @@ html:root:not([data-theme]) .cu-pandits {
 }
 .cu > .note {
   margin-top: 16px;
+  background: none;
+}
+
+/*
+ * One look for every screen (9 Dec 2026): the main screen is the reference.
+ * 1. No blank scroll: the page ends where the content and the footer drawing end, above the bar.
+ * 2. One icon scale: small 14, standard 18, feature 22 (the main screen's icons are 10 to 17).
+ * 3. One card look: the main screen's soft peach card, 17px corners, thin edge, light shadow.
+ * 4. No ruled divider lines inside lists; spacing separates the rows.
+ */
+
+/* 1. Blank space. The content already stops 16px above the footer drawing, which sits above the bar. */
+.app main {
+  padding-bottom: 16px;
+}
+.app[data-bar='yes'] .fg-footer,
+.app[data-bar] .fg-footer:has(+ .fg-sos-fab) {
+  margin-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+.app[data-bar='no'] .fg-footer:has(+ .fg-sos-fab),
+.app[data-route='help'] .fg-footer {
+  margin-bottom: 0;
+}
+
+/* 2. Icons. */
+.app:not([data-route='home']) main .icon {
+  width: var(--icon, 18px);
+  height: var(--icon, 18px);
+}
+.app
+  main
+  :is(
+    .fg-tags,
+    .map-tile,
+    .tv-checked,
+    .fg-menu li > a,
+    .fg-menu li > button,
+    .b-row__go,
+    .link-card__go,
+    .fg-seg
+  )
+  > .icon,
+.app main :is(.fg-tags, .map-tile, .tv-checked, .b-row__go, .link-card__go) .icon {
+  --icon: 14px;
+}
+.app
+  main
+  :is(.fg-gl-hero, .st-head__icon, .fg-sos-tiles, .sf-heading, .sf-river__badge, .tv-heading)
+  .icon,
+.app main :is(.fg-gl-hero, .st-head__icon, .sf-heading, .sf-river__badge, .tv-heading) svg {
+  --icon: 22px;
+}
+.app main .fg-avatar .icon {
+  --icon: 40px;
+}
+.app .fg-sos-fab .icon,
+.app .lang-button .icon {
+  --icon: 16px;
+}
+
+/* 3. Cards. */
+.app
+  main
+  :is(
+    .card,
+    .b-card,
+    .b-menu,
+    .link-card,
+    .fg-group-row,
+    .fg-create,
+    .fg-menu,
+    .fg-fold,
+    .tv-card,
+    .tv-note,
+    .st-note,
+    .sf-group,
+    .sf-river,
+    .sf-none,
+    .proto-banner
+  ) {
+  border: 1px solid var(--pm-card-edge);
+  border-radius: 17px;
+  box-shadow: 0 4px 12px rgb(170 104 30 / 12%);
+}
+.app main :is(.state, .notice, .fg-privacy) {
+  border-radius: 17px;
+}
+html:root {
+  --pm-card-edge: var(--line);
+}
+html:root:not([data-theme]),
+html:root[data-theme='light'] {
+  --pm-card-edge: #fffaf2;
+}
+html:root:not([data-theme])
+  .app
+  main
+  :is(
+    .card,
+    .b-card,
+    .link-card,
+    .fg-group-row,
+    .fg-create,
+    .fg-menu,
+    .fg-fold,
+    .tv-card,
+    .tv-note,
+    .st-note,
+    .sf-group,
+    .sf-river,
+    .sf-none
+  ),
+html:root[data-theme='light']
+  .app
+  main
+  :is(
+    .card,
+    .b-card,
+    .link-card,
+    .fg-group-row,
+    .fg-create,
+    .fg-menu,
+    .fg-fold,
+    .tv-card,
+    .tv-note,
+    .st-note,
+    .sf-group,
+    .sf-river,
+    .sf-none
+  ) {
+  background: linear-gradient(180deg, #fef5ea, #fdecd9);
+}
+
+/* 4. Rules. */
+.app main :is(.b-menu, .notice-list) > li,
+.app main .fg-menu li > :is(a, button) {
+  border-block: 0;
+}
+.app main .pv-request {
+  border-block-start: 0;
+}
+
+/* A card inside a card stays flat, so the main card is the only raised surface. */
+.app main :is(.card, .b-card) :is(.link-card, .b-menu, .fg-menu) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.app main :is(.card, .b-card) .note {
   background: none;
 }
