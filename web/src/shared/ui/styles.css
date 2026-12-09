@@ -2058,7 +2058,7 @@ details.note summary {
   justify-content: center;
   gap: 0.2rem;
   min-width: 0;
-  min-height: clamp(4.5rem, 11vh, 6rem);
+  min-height: clamp(4.5rem, calc(11 * var(--vh1)), 6rem);
   padding: 0.35rem 0.2rem;
   overflow-wrap: anywhere;
   border: 1px solid #e8c987;
@@ -2966,7 +2966,7 @@ main {
   gap: var(--space-3);
   width: 100%;
   max-width: 32rem;
-  max-height: 92dvh;
+  max-height: calc(92 * var(--dvh));
   overflow-y: auto;
   padding: var(--space-2) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom));
   background: var(--sheet-bg);
@@ -3252,7 +3252,7 @@ main > a.link-card {
 }
 
 .map-stage .live-map {
-  height: min(60dvh, 34rem);
+  height: min(calc(60 * var(--dvh)), 34rem);
   min-height: 20rem;
   margin: 0;
   border: 2px solid var(--glass-edge, var(--line-strong));
@@ -3526,7 +3526,7 @@ main > a.link-card {
 .map-skeleton {
   position: absolute;
   inset: var(--space-3) var(--space-3) auto;
-  height: min(60dvh, 34rem);
+  height: min(calc(60 * var(--dvh)), 34rem);
   min-height: 20rem;
   background: var(--glass-card);
   border: 2px solid var(--glass-edge, var(--line-strong));

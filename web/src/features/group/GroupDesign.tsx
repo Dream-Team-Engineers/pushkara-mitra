@@ -188,7 +188,6 @@ export function GroupList({
           {t('fg.groups.privacy')}
         </span>
       </p>
-      <img class="fg-skyline" src="/design/foot-bridge.webp" alt="" aria-hidden="true" />
     </div>
   );
 }
