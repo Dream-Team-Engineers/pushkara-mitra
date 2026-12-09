@@ -189,7 +189,7 @@ ws.onmessage = (message) => {
       `console.error: ${data.params.args.map((a) => a.value ?? a.description).join(' ')}`,
     );
   // This test serves only static files, with no Worker behind it, so the public content API
-  // (/api/public/...) and the crowd endpoint (/api/v1/crowd, off unless FLAG_CROWD is set) answer 404
+  // (/api/public/...), the partner lists (/api/v1/partners/...) and the crowd endpoint (/api/v1/crowd, off unless FLAG_CROWD is set) answer 404
   // here, and they cannot be reached at all during the offline phase.
   // The app is built to handle both (it shows its draft or offline state) and the browser logs
   // each as an error. Ignore exactly those two cases for those paths; every other error, including
@@ -198,7 +198,7 @@ ws.onmessage = (message) => {
     data.method === 'Log.entryAdded' &&
     data.params.entry.level === 'error' &&
     !(
-      /\/api\/(?:public\/|v1\/crowd(?:\?|$))/.test(data.params.entry.url ?? '') &&
+      /\/api\/(?:public\/|v1\/partners\/|v1\/crowd(?:\?|$))/.test(data.params.entry.url ?? '') &&
       /status of 404|ERR_INTERNET_DISCONNECTED/.test(data.params.entry.text ?? '')
     )
   )
@@ -255,7 +255,9 @@ try {
   });
 
   // 1. Online: load, render every route.
-  await send('Page.navigate', { url: `${base}/` });
+  // "#/" is the Home route itself; a bare "/" sends each launch to the language screen first, which
+  // shows the Hindi name and so legitimately loads the Hindi font.
+  await send('Page.navigate', { url: `${base}/#/` });
   await waitFor(
     `document.querySelector('#app') && document.querySelector('#app').children.length > 0`,
     'app to mount',
