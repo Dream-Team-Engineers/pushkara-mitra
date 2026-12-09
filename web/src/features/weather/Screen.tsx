@@ -99,14 +99,14 @@ function Header() {
   return (
     <div class="wx-head">
       <div class="wx-head__bar">
-        <a class="fg-icon-button" href={hrefFor('home')} aria-label={t('nav.back')}>
-          <Icon name="back" size={24} />
-        </a>
         <p class="sf-brand">
           <img src={`${ART}/logo-mark.webp`} width={280} height={166} alt="" />
           <span>{t('app.name')}</span>
         </p>
         <div class="wx-head__end">
+          <a class="fg-icon-button" href={hrefFor('home')} aria-label={t('nav.back')}>
+            <Icon name="back" size={24} />
+          </a>
           <a class="fg-icon-button" href={hrefFor('alerts')} aria-label={t('alerts.title')}>
             <Icon name="bell" size={22} />
           </a>
