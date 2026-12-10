@@ -18,6 +18,7 @@ import { AlertBanner } from '../../shared/ui/AlertBanner';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { Marquee } from '../../shared/ui/Marquee';
 import { PanchangPopup } from '../../shared/ui/PanchangStrip';
+import { WeatherPopup } from '../weather/WeatherCard';
 import { SearchSheet } from './SearchSheet';
 
 interface QuickCard {
@@ -192,11 +193,19 @@ function newsWhen(item: NewsItem): string {
 function AroundYou({ weather }: { readonly weather: ReturnType<typeof useLiveWeather> }) {
   const sky = computePanchang(now.value, locale.value);
   const panchang = useSignal(false);
+  const forecast = useSignal(false);
   return (
     <section class="fg-around" aria-labelledby="around-title">
       <h2 id="around-title">{t('fg.home.around')}</h2>
       <div class="fg-around__cards">
-        <a class="fg-card fg-around__weather" href={hrefFor('weather')}>
+        <button
+          type="button"
+          class="fg-card fg-around__weather"
+          aria-haspopup="dialog"
+          onClick={() => {
+            forecast.value = true;
+          }}
+        >
           <img src={`${ART}/weather.svg`} width={144} height={144} alt="" />
           <span>
             <b>{t('fg.home.weather')}</b>
@@ -209,7 +218,7 @@ function AroundYou({ weather }: { readonly weather: ReturnType<typeof useLiveWea
                   : t(CONDITION_TEXT[weather.condition])}
             </small>
           </span>
-        </a>
+        </button>
         <button
           type="button"
           class="fg-card fg-around__panchang"
@@ -228,6 +237,13 @@ function AroundYou({ weather }: { readonly weather: ReturnType<typeof useLiveWea
           </span>
         </button>
       </div>
+      {forecast.value ? (
+        <WeatherPopup
+          onClose={() => {
+            forecast.value = false;
+          }}
+        />
+      ) : null}
       {panchang.value ? (
         <PanchangPopup
           onClose={() => {
@@ -325,6 +341,15 @@ export default function HomeScreen() {
               </section>
               <Countdown />
               {EVENT.datesConfirmed ? null : <p class="note">{t('home.countdown.pending')}</p>}
+              {/* Sample ads only; real sponsored content needs counsel and a source (OQ-044). */}
+              {SHOW_SAMPLES ? (
+                <Marquee
+                  tone="ad"
+                  badge={t('home.sponsored')}
+                  label={t('home.sponsored')}
+                  items={ADS}
+                />
+              ) : null}
             </div>
             <div>
               <ul class="fg-tiles">
@@ -397,15 +422,6 @@ export default function HomeScreen() {
           <AroundYou weather={weather} />
         </div>
         <div class="fg-home__more">
-          {/* The strip holds sample ads only; real sponsored content needs counsel and a source (OQ-044). */}
-          {SHOW_SAMPLES ? (
-            <Marquee
-              tone="ad"
-              badge={t('home.sponsored')}
-              label={t('home.sponsored')}
-              items={ADS}
-            />
-          ) : null}
           <p class="disclaimer">{t('app.disclaimer')}</p>
           {weather === null ? null : (
             <p class="note page-foot">

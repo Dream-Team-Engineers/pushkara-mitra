@@ -2541,6 +2541,25 @@ html:root[data-theme='dark'] .pg__ic--ink {
   flex: none;
   color: var(--primary);
 }
+/* Weather card: the Panchangam card's parts, with the forecast glyph in the tile icon slot. */
+.wx-now strong {
+  color: var(--primary);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 30px;
+  line-height: 1;
+}
+.wx-tile-glyph {
+  display: grid;
+  place-items: center;
+  color: var(--accent-text);
+}
+.pg__more-title {
+  margin: 14px 0 0;
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
 .pg-pop {
   width: min(400px, calc(100% - 24px));
   max-height: calc(90 * var(--dvh));
@@ -3145,7 +3164,7 @@ html:root[data-theme='dark']
   position: absolute;
   z-index: -1;
   right: -14px;
-  bottom: -6px;
+  bottom: 38px;
   width: calc(88% + 14px);
   height: auto;
   mask-image:
@@ -3182,7 +3201,8 @@ html:root[data-theme='dark']
   font-size: 13.5px;
 }
 .tv-head__reach {
-  margin: 34px 0 0;
+  position: relative;
+  margin: 40px 0 0;
   font-family: 'Playfair Display', 'Mitra Telugu', 'Mitra Devanagari', serif;
   font-size: 17px;
   font-weight: 700;
