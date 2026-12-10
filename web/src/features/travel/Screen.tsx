@@ -55,6 +55,7 @@ function Header() {
         {t('module.travel.title')}
       </h1>
       <p class="tv-head__sub">{t('module.travel.subtitle')}</p>
+      <p class="tv-head__reach">{t('travel.reach.city')}</p>
     </div>
   );
 }

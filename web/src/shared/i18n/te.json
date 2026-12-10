@@ -179,6 +179,7 @@
     "travel.dep": "బయలుదేరు {time}",
     "travel.arr": "చేరుకుంటుంది {time}",
     "travel.reach.title": "ఘాట్‌కు ఎలా చేరాలి",
+    "travel.reach.city": "రాజమహేంద్రవరం ఎలా చేరాలి",
     "travel.reach.station": "సమీప రైల్వే స్టేషన్",
     "travel.reach.shuttle": "షటిల్ లేదా బస్ పాయింట్",
     "travel.reach.walk": "ఘాట్‌కు నడక",
@@ -969,6 +970,8 @@
     "fg.cu.headlines": "తాజా శీర్షికలు",
     "fg.cu.events": "రాబోయే కార్యక్రమాలు",
     "fg.cu.rituals": "ఆచారాలు",
+    "fg.cu.eventSchedule": "కార్యక్రమాల షెడ్యూల్",
+    "fg.cu.ritualTimings": "ఆచార సమయాలు",
     "fg.cu.panditsTitle": "ధృవీకరించిన పండితులను కనుగొనండి",
     "fg.cu.panditsText": "ధృవీకరించిన వివరాలు మరియు సంప్రదింపు సమాచారంతో అధికారిక పూజారులు / పండితులను చూడండి.",
     "fg.cu.panditsCta": "పండితులను కనుగొనండి"

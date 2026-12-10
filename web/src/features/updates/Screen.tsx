@@ -572,7 +572,7 @@ export default function UpdatesScreen() {
               <ProgrammeList
                 items={ofKind(PROGRAMME, 'event')}
                 headingId="events-title"
-                heading="updates.tab.events"
+                heading="fg.cu.eventSchedule"
               />
               <Cards
                 items={filterUpdates(items, 'events')}
@@ -585,7 +585,7 @@ export default function UpdatesScreen() {
               <ProgrammeList
                 items={ofKind(PROGRAMME, 'ritual')}
                 headingId="rituals-title"
-                heading="updates.tab.rituals"
+                heading="fg.cu.ritualTimings"
               />
               <PanchangStrip />
               <Cards

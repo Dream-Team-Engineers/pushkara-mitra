@@ -179,6 +179,7 @@
     "travel.dep": "Departs {time}",
     "travel.arr": "Arrives {time}",
     "travel.reach.title": "How to reach the ghat",
+    "travel.reach.city": "How to reach Rajamahendravaram",
     "travel.reach.station": "Nearest railway station",
     "travel.reach.shuttle": "Shuttle or bus point",
     "travel.reach.walk": "Walk to the ghat",
@@ -969,6 +970,8 @@
     "fg.cu.headlines": "Live Headlines",
     "fg.cu.events": "Upcoming Events",
     "fg.cu.rituals": "Rituals",
+    "fg.cu.eventSchedule": "Event schedule",
+    "fg.cu.ritualTimings": "Ritual timings",
     "fg.cu.panditsTitle": "Find Verified Pandits",
     "fg.cu.panditsText": "View authorised priests / pandits with verified details and contact information.",
     "fg.cu.panditsCta": "Find Pandits"

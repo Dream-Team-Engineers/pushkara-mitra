@@ -179,6 +179,7 @@
     "travel.dep": "प्रस्थान {time}",
     "travel.arr": "आगमन {time}",
     "travel.reach.title": "घाट तक कैसे पहुँचें",
+    "travel.reach.city": "राजमहेंद्रवरम कैसे पहुँचें",
     "travel.reach.station": "निकटतम रेलवे स्टेशन",
     "travel.reach.shuttle": "शटल या बस पॉइंट",
     "travel.reach.walk": "घाट तक पैदल",
@@ -969,6 +970,8 @@
     "fg.cu.headlines": "ताज़ा सुर्खियाँ",
     "fg.cu.events": "आगामी कार्यक्रम",
     "fg.cu.rituals": "अनुष्ठान",
+    "fg.cu.eventSchedule": "कार्यक्रम समय-सारणी",
+    "fg.cu.ritualTimings": "अनुष्ठान समय",
     "fg.cu.panditsTitle": "सत्यापित पंडित खोजें",
     "fg.cu.panditsText": "सत्यापित विवरण और संपर्क जानकारी के साथ अधिकृत पुजारियों / पंडितों को देखें।",
     "fg.cu.panditsCta": "पंडित खोजें"
