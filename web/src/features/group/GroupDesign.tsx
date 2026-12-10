@@ -86,27 +86,13 @@ export function GroupList({
   readonly children?: ComponentChildren;
 }) {
   const explore = useSignal(false);
-  const creating = useSignal(false);
+  // Create and join sit under the label on this screen, so "start" only leaves Explore.
   const start = (): void => {
     explore.value = false;
-    creating.value = true;
   };
   return (
     <div class="fg-gl">
-      <TopBar title={t('fg.groups.title')}>
-        {groups.length > 0 ? null : (
-          <button
-            type="button"
-            class="fg-icon-button"
-            aria-label={t('fg.groups.createTitle')}
-            onClick={start}
-          >
-            <span class="fg-plus">
-              <Icon name="plus" size={18} />
-            </span>
-          </button>
-        )}
-      </TopBar>
+      <TopBar title={t('fg.groups.title')} />
       <div class={explore.value ? 'fg-gl-hero fg-gl-hero--side' : 'fg-gl-hero'}>
         <Icon name="group" size={40} />
         <div>
@@ -191,19 +177,17 @@ export function GroupList({
           </>
         ))
       )}
-      {groups.length > 0 ? null : creating.value ? (
-        children
-      ) : (
-        <div class="fg-create">
-          <GroupFigures />
-          <div class="fg-create__text">
-            <h2>{t('fg.groups.createTitle')}</h2>
-            <p>{t('fg.groups.createBody')}</p>
+      {groups.length > 0 ? null : (
+        <section class="fg-create-all" aria-labelledby="fg-create-title">
+          <div class="fg-create">
+            <GroupFigures />
+            <div class="fg-create__text">
+              <h2 id="fg-create-title">{t('fg.groups.createTitle')}</h2>
+              <p>{t('fg.groups.createBody')}</p>
+            </div>
           </div>
-          <button type="button" class="fg-button" onClick={start}>
-            {t('fg.groups.createButton')}
-          </button>
-        </div>
+          {children}
+        </section>
       )}
       <section class="fg-how" aria-label={t('fg.how.title')}>
         <ol class="fg-how__steps">

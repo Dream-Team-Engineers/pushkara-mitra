@@ -1,5 +1,5 @@
 import { hrefFor } from '../../app/router';
-import { directionsUrl, TOURISM_SPOTS } from '../../shared/data/tourism';
+import { TourismSpots } from '../../shared/ui/TourismSpots';
 import { TRAVEL_LINKS } from '../../shared/data/sourceLinks';
 import {
   GHAT_SHUTTLES,
@@ -145,40 +145,7 @@ export default function TravelGuide() {
           })}
         </div>
       </section>
-      <section class="section" aria-labelledby="tg-tourism">
-        <h2 id="tg-tourism" class="section__title">
-          {t('travel.tourism.title')}
-        </h2>
-        <p class="note">{t('travel.tourism.note')}</p>
-        <ul class="card-list">
-          {TOURISM_SPOTS.map((spot) => (
-            <li key={spot.id} class="card fg-spot">
-              <img src={spot.photo.src} alt="" aria-hidden="true" loading="lazy" decoding="async" />
-              <h3 class="card__title">{spot.name}</h3>
-              <p class="card__meta" lang={lang}>
-                {spot.description[lang]}
-              </p>
-              <p class="stamp">
-                <a href={spot.photo.page} target="_blank" rel="noopener noreferrer">
-                  {t('travel.tourism.photo', {
-                    artist: spot.photo.artist,
-                    license: spot.photo.license,
-                  })}
-                </a>
-              </p>
-              <a
-                class="button button--secondary"
-                href={directionsUrl(spot)}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <Icon name="map" size={18} />
-                <span>{t('travel.tourism.directions')}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <TourismSpots />
       <section class="section" aria-labelledby="tg-ghats">
         <h2 id="tg-ghats" class="section__title">
           {t('travel.guide.ghats')}

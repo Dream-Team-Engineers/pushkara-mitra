@@ -1,3 +1,4 @@
+import { useSignal } from '@preact/signals';
 import { useId } from 'preact/hooks';
 import { Bi } from '../../shared/ui/Bi';
 import { hrefFor } from '../../app/router';
@@ -26,12 +27,13 @@ import {
   type ProgrammeItem,
 } from '../../shared/data/programme';
 import { mapFocus } from '../../shared/map/focusTarget';
-import { Icon } from '../../shared/ui/Icon';
+import { Icon, type IconName } from '../../shared/ui/Icon';
 import { LinkCards } from '../../shared/ui/LinkCards';
 import { LanguageButton } from '../../shared/ui/LanguageSheet';
 import { PanchangStrip } from '../../shared/ui/PanchangStrip';
 import { PhotoCredit } from '../../shared/ui/PhotoCredit';
 import { RevealList } from '../../shared/ui/motion/RevealList';
+import { TourismSpots } from '../../shared/ui/TourismSpots';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { YouTubeEmbed } from '../../shared/ui/YouTubeEmbed';
 
@@ -334,7 +336,7 @@ function Header() {
         <LanguageButton />
       </div>
       <h1 id="screen-title" tabIndex={-1}>
-        {t('module.updates.title')}
+        {t('fg.cu.title')}
       </h1>
       <p class="cu-head__sub">{t('fg.cu.subtitle')}</p>
     </header>
@@ -557,16 +559,94 @@ function ProgrammeList({
   );
 }
 
-/** Events and rituals by date and time, then culture, then news (owner request 2026-12-09). */
+type Section = 'events' | 'rituals' | 'places';
+
+const SECTIONS: readonly (readonly [Section, IconName, MessageKey])[] = [
+  ['events', 'calendar', 'updates.tab.events'],
+  ['rituals', 'lotus', 'updates.tab.rituals'],
+  ['places', 'temple', 'fg.cu.mustVisit'],
+];
+
+/** One of three choices, drawn like the Train / Bus / Flight choice on Travel. */
+function Sections({
+  section,
+  onSelect,
+}: {
+  readonly section: Section;
+  readonly onSelect: (value: Section) => void;
+}) {
+  return (
+    <div class="fg-modes" role="group" aria-label={t('updates.tab.legend')}>
+      {SECTIONS.map(([id, icon, label]) => (
+        <button
+          key={id}
+          type="button"
+          class="fg-mode"
+          aria-pressed={section === id}
+          onClick={() => {
+            onSelect(id);
+          }}
+        >
+          <span>
+            <Icon name={icon} size={26} />
+            {t(label)}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Events, rituals and must-visit places, one choice at a time (owner request 2026-12-10). Events:
+ * the schedule, upcoming events, official videos and news. Rituals: timings, today's Panchangam,
+ * ritual cards and verified pandits. Must visit places: tourism specials, landmarks and culture.
+ */
 export default function UpdatesScreen() {
   const live = useLiveNews();
+  const section = useSignal<Section>('events');
   return (
     <div class="cu">
       <Header />
+      <Sections
+        section={section.value}
+        onSelect={(value) => {
+          section.value = value;
+        }}
+      />
       <ResourceView
         resource={updatesResource}
         render={(items) => {
           const headlines = headlinesFor(live, items, 'news');
+          if (section.value === 'rituals') {
+            return (
+              <>
+                <ProgrammeList
+                  items={ofKind(PROGRAMME, 'ritual')}
+                  headingId="rituals-title"
+                  heading="fg.cu.ritualTimings"
+                />
+                <PanchangStrip />
+                <Cards
+                  items={filterUpdates(items, 'rituals')}
+                  icon="sec-rituals"
+                  title="fg.cu.rituals"
+                  arts={['ritual-1']}
+                  columns={false}
+                />
+                <Pandits />
+              </>
+            );
+          }
+          if (section.value === 'places') {
+            return (
+              <>
+                <TourismSpots />
+                <Landmarks />
+                <Culture />
+              </>
+            );
+          }
           return (
             <>
               <ProgrammeList
@@ -582,22 +662,6 @@ export default function UpdatesScreen() {
                 columns={false}
               />
               <OfficialVideos />
-              <ProgrammeList
-                items={ofKind(PROGRAMME, 'ritual')}
-                headingId="rituals-title"
-                heading="fg.cu.ritualTimings"
-              />
-              <PanchangStrip />
-              <Cards
-                items={filterUpdates(items, 'rituals')}
-                icon="sec-rituals"
-                title="fg.cu.rituals"
-                arts={['ritual-1']}
-                columns={false}
-              />
-              <Pandits />
-              <Landmarks />
-              <Culture />
               <Headlines items={headlines} />
             </>
           );

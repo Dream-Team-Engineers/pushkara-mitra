@@ -93,12 +93,12 @@ export function TravelDesign({ initialMode = null }: { readonly initialMode?: Tr
   return (
     <div class="tv">
       <Header />
-      <div class="tv-modes" role="group" aria-label={t('travel.mode.legend')}>
+      <div class="fg-modes" role="group" aria-label={t('travel.mode.legend')}>
         {MODES.map(([id, icon, label]) => (
           <button
             key={id}
             type="button"
-            class={`tv-mode tv-mode--${id}`}
+            class="fg-mode"
             aria-pressed={mode.value === id}
             onClick={() => {
               mode.value = mode.value === id ? null : id;
