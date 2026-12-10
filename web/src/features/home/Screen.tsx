@@ -104,7 +104,7 @@ interface HomeTile {
   readonly label: MessageKey;
 }
 
-/** The tiles of the owner's Home drawing, in its order, then the three it leaves out. */
+/** The tiles of the owner's Home drawing, in its order, then the four it leaves out. */
 const TILES: readonly HomeTile[] = [
   { id: 'ghats', art: 'ghats', label: 'module.ghats.title' },
   { id: 'group', art: 'groups', label: 'fg.nav.groups' },
@@ -113,6 +113,7 @@ const TILES: readonly HomeTile[] = [
   { id: 'help', art: 'emergency', label: 'fg.home.emergency' },
   { id: 'updates', art: 'culture', label: 'module.updates.title' },
   { id: 'partner', art: 'partner', label: 'module.partner.title' },
+  { id: 'advertise', art: 'advertise', label: 'more.advertise' },
   { id: 'partners', art: 'volunteers', label: 'module.partners.title' },
 ];
 

@@ -1270,7 +1270,7 @@ body {
   color: var(--text-muted);
 }
 .fg-profile__account {
-  margin-top: 20px;
+  margin-block: 12px;
   text-align: left;
 }
 .fg-profile__account .note {

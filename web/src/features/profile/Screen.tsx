@@ -6,7 +6,6 @@ import { Icon, type IconName } from '../../shared/ui/Icon';
 import { languageSheetOpen } from '../../shared/ui/LanguageSheet';
 import { TopBar } from '../../shared/ui/Layout';
 import { shareApp } from '../../shared/ui/shareApp';
-import { FLAGS } from '../../shared/flags/flags';
 import Account from './Account';
 
 function Row({
@@ -34,7 +33,7 @@ function Row({
   );
 }
 
-/** My Profile, as drawn in the design, with sign-in and account actions below the menu. */
+/** My Profile, as drawn in the design, with the account card first and the menu below it. */
 export default function ProfileScreen() {
   const name = user.value?.name ?? '';
   return (
@@ -48,6 +47,11 @@ export default function ProfileScreen() {
       </div>
       <h2>{name === '' ? t('fg.profile.pilgrim') : name}</h2>
       <p class="fg-profile__role">{t('fg.profile.role')}</p>
+      <div class="fg-profile__account">
+        <Fold icon="person" label={t(user.value === null ? 'fg.fold.signin' : 'fg.fold.account')}>
+          <Account />
+        </Fold>
+      </div>
       <ul class="fg-menu">
         <Row href={hrefFor('ghats')} icon="bookmark" label={t('fg.profile.saved')} />
         <Row href={hrefFor('map')} icon="download" label={t('fg.profile.offline')} />
@@ -74,9 +78,6 @@ export default function ProfileScreen() {
         <Row href={hrefFor('help')} icon="question" label={t('fg.profile.help')} />
         <Row href={hrefFor('about')} icon="info" label={t('fg.profile.about')} />
         <Row href={hrefFor('advertise')} icon="megaphone" label={t('more.advertise')} />
-        {FLAGS.partners ? (
-          <Row href={hrefFor('partners')} icon="partners" label={t('more.volunteers')} />
-        ) : null}
         <Row href={hrefFor('privacy')} icon="shield" label={t('more.privacy')} />
         <li>
           <button type="button" onClick={shareApp}>
@@ -88,11 +89,6 @@ export default function ProfileScreen() {
           </button>
         </li>
       </ul>
-      <div class="fg-profile__account">
-        <Fold icon="person" label={t(user.value === null ? 'fg.fold.signin' : 'fg.fold.account')}>
-          <Account />
-        </Fold>
-      </div>
     </div>
   );
 }
