@@ -113,7 +113,7 @@ export function TravelDesign({ initialMode = null }: { readonly initialMode?: Tr
       </div>
       {mode.value === null ? null : <Hubs mode={mode.value} />}
       <section aria-labelledby="tv-reach">
-        <h2 id="tv-reach" class="tv-heading">
+        <h2 id="tv-reach" class="section__title">
           <svg viewBox="0 0 24 24" width={24} height={24} aria-hidden="true">
             <path
               d="M12 2a8 8 0 0 0-8 8c0 5.500 8 12 8 12s8-6.500 8-12a8 8 0 0 0-8-8zm0 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"
@@ -140,7 +140,7 @@ export function TravelDesign({ initialMode = null }: { readonly initialMode?: Tr
         </div>
       </section>
       <section aria-labelledby="tv-book">
-        <h2 id="tv-book" class="tv-heading">
+        <h2 id="tv-book" class="section__title">
           <svg viewBox="0 0 24 24" width={24} height={24} aria-hidden="true">
             <path
               d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 7v2m0 2v2m0 2v2"

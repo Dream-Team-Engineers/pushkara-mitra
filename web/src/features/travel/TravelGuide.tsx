@@ -106,7 +106,7 @@ export default function TravelGuide() {
               <details key={mode} class="card ghat-card" name="travel-mode">
                 <summary class="ghat-card__summary">
                   <span class="ghat-card__top">
-                    <span class="link-card__icon link-card__icon--saffron">
+                    <span class="link-card__icon">
                       <Icon name={ICON[mode]} />
                     </span>
                     <h3 class="card__title ghat-card__name">{t(TITLE[mode])}</h3>
@@ -158,7 +158,7 @@ export default function TravelGuide() {
             <details key={ghat.id} class="card ghat-card">
               <summary class="ghat-card__summary">
                 <span class="ghat-card__top">
-                  <span class="link-card__icon link-card__icon--navy">
+                  <span class="link-card__icon">
                     <Icon name="bus" />
                   </span>
                   <h3 class="card__title ghat-card__name">{ghat.name[lang]}</h3>

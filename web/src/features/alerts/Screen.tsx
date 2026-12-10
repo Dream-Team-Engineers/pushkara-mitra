@@ -28,7 +28,7 @@ function NoticeCard({ notice }: { readonly notice: CmsNoticeItem }) {
       <div class={severe ? 'card alert-banner' : 'card'} lang={lang}>
         <div class="weather__top">
           <span class="ghat-card__top">
-            <span class={severe ? 'alert-banner__badge' : 'link-card__icon link-card__icon--navy'}>
+            <span class={severe ? 'alert-banner__badge' : 'link-card__icon'}>
               <Icon name="alert" size={16} />
             </span>
             <h3 class="card__title">{notice.title[lang]}</h3>

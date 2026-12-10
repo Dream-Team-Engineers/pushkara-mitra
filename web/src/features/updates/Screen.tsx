@@ -114,7 +114,6 @@ function SectionHead({
     <div class="cu-sec__head">
       <img src={`${ART}/${icon}.webp`} width={36} height={36} alt="" aria-hidden="true" />
       <h2 id={titleId}>{t(title)}</h2>
-      <i class="cu-sec__rule" aria-hidden="true" />
       {onAll === undefined ? null : (
         <button type="button" class="cu-sec__all" onClick={onAll}>
           {t('fg.home.viewAll')}
@@ -437,7 +436,7 @@ export function Culture() {
                 <details class="card ghat-card">
                   <summary class="ghat-card__summary">
                     <span class="ghat-card__top">
-                      <span class="link-card__icon link-card__icon--navy">
+                      <span class="link-card__icon">
                         <Icon name="book" />
                       </span>
                       <span class="card__title ghat-card__name" lang={article.lang}>

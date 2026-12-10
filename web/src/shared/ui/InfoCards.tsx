@@ -2,17 +2,6 @@ import type { SourceLink } from '../data/sourceLinks';
 import { locale, t } from '../i18n/i18n';
 import { Icon } from './Icon';
 
-/** One colour per kind of task: trips and stays saffron, culture navy, everything else teal. */
-const TONES: Record<string, string> = {
-  train: 'saffron',
-  bus: 'saffron',
-  plane: 'saffron',
-  bed: 'saffron',
-  temple: 'navy',
-  partners: 'navy',
-  book: 'navy',
-};
-
 /**
  * Display-only operator cards: the same reviewed content as LinkCards (publisher, note, checked
  * date) but with no hyperlink — the pilgrim reads where to book, the app never navigates away.
@@ -25,13 +14,7 @@ export function InfoCards({ links }: { readonly links: readonly SourceLink[] }) 
       {links.map((link) => (
         <li key={link.id}>
           <div class="card link-card" lang={lang}>
-            <span
-              class={
-                TONES[link.icon] === undefined
-                  ? 'link-card__icon'
-                  : `link-card__icon link-card__icon--${TONES[link.icon] ?? ''}`
-              }
-            >
+            <span class="link-card__icon">
               <Icon name={link.icon} />
             </span>
             <span class="link-card__body">

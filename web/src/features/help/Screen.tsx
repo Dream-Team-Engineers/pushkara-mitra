@@ -35,7 +35,7 @@ function LivePointCard({ point }: { readonly point: LiveHelpPoint }) {
     <li class="card">
       <div class="weather__top">
         <span class="ghat-card__top">
-          <span class="link-card__icon link-card__icon--navy">
+          <span class="link-card__icon">
             <Icon name={point.kind === 'police' ? 'shield' : 'hospital'} />
           </span>
           <h3 class="card__title">{point.name}</h3>

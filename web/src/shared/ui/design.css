@@ -757,9 +757,9 @@ body {
   align-items: center;
   gap: 10px;
   padding: 14px;
-  border: 1px solid #d5e4c4;
+  border: 1px solid var(--line);
   border-radius: 18px;
-  background: #e9f3da;
+  background: var(--accent-soft);
 }
 .fg-cant__icon {
   display: grid;
@@ -893,11 +893,11 @@ body {
   padding: 16px;
   overflow: hidden;
   border-radius: 20px;
-  border: 1px solid #d5e4c4;
+  border: 1px solid var(--line);
   background:
-    linear-gradient(90deg, #e9f3da 55%, rgba(233, 243, 218, 0.4)),
+    linear-gradient(90deg, var(--accent-soft) 55%, transparent),
     url('/design/foot-bridge.webp') right bottom / auto 70% no-repeat;
-  background-color: #e9f3da;
+  background-color: var(--accent-soft);
 }
 .fg-figures {
   flex: none;
@@ -927,7 +927,7 @@ body {
   flex: 1 1 150px;
   min-width: 0;
   padding-inline-start: 10px;
-  border-inline-start: 1px solid #cfdcc0;
+  border-inline-start: 1px solid var(--line);
 }
 .fg-how {
   margin-top: 20px;
@@ -3247,27 +3247,6 @@ html:root[data-theme='dark']
 .fg-mode[aria-pressed='true'] > span {
   border-color: var(--primary);
 }
-.tv-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 16px 0 8px;
-  color: var(--primary);
-  font-family: 'Playfair Display', 'Mitra Telugu', 'Mitra Devanagari', serif;
-  font-size: 17px;
-}
-.tv-heading > svg {
-  flex: none;
-  color: var(--accent);
-}
-.tv-heading::after {
-  content: '';
-  flex: 1;
-  min-width: 12px;
-  height: 1px;
-  background: var(--accent);
-  opacity: 0.5;
-}
 .tv-reach {
   position: relative;
   isolation: isolate;
@@ -4544,8 +4523,6 @@ html:root[data-theme='light'] .cu,
 html:root:not([data-theme]) .cu {
   --cu-ink: #0f2412;
   --cu-muted: #6b5a47;
-  --cu-green: #0d5a2e;
-  --cu-rust: #b83c0a;
   --cu-card: linear-gradient(180deg, #fffaf2, #fff6e8);
   --cu-edge: #fffaf2;
 }
@@ -4706,21 +4683,8 @@ html:root[data-theme='dark'] .cu-tab {
   max-width: 44px;
   object-fit: contain;
 }
-.cu-sec__head h2 {
-  margin: 0;
-  font-family: 'Playfair Display', 'Mitra Telugu', 'Mitra Devanagari', serif;
-  font-size: clamp(20px, calc(var(--u) * 38), 32px);
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--cu-green);
-}
-.cu-sec__rule {
-  flex: 1;
-  min-width: 12px;
-  height: 1px;
-  background: linear-gradient(90deg, var(--cu-gold), rgb(233 178 79 / 18%));
-}
 .cu-sec__all {
+  margin-inline-start: auto;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -5534,4 +5498,43 @@ html:root:not([data-theme]) .app-header {
   list-style: none;
   display: grid;
   gap: 6px;
+}
+
+/*
+ * One theme for every screen (owner request 2026-12-10, approved numbers). Home is the reference;
+ * the rules below replace the per-screen page titles, sub-headings and icon badges.
+ */
+html:root .app h1:not(.fg-home h1) {
+  font-family: 'Playfair Display', 'Mitra Telugu', 'Mitra Devanagari', serif;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0;
+  color: var(--primary);
+}
+html:root :is(.section__title, .cu-sec__head h2, .fg-day__title) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: var(--text);
+}
+html:root .section__title {
+  margin: 16px 0 8px;
+}
+.link-card__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.link-card__icon svg {
+  width: 24px;
+  height: 24px;
 }

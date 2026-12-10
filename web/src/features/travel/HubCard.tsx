@@ -24,7 +24,7 @@ export function HubCard({ hub }: { readonly hub: TransitHub }) {
     <li class="card" data-flip-id={hub.id}>
       <div class="weather__top">
         <span class="ghat-card__top">
-          <span class="link-card__icon link-card__icon--navy">
+          <span class="link-card__icon">
             <Icon name={MODE_ICON[hub.mode]} />
           </span>
           <h3 class="card__title">{hub.name}</h3>
