@@ -246,7 +246,7 @@ body {
   overflow: hidden;
   background: #fde6c8;
 }
-/* Wide screens: the whole picture at full height, over a soft copy of itself instead of blank sides. */
+/* Wide screens: the picture is held to the same 32rem column as the app, over a soft copy of itself instead of blank sides. */
 .fg-splash::before {
   content: '';
   position: absolute;
@@ -256,19 +256,17 @@ body {
 }
 .fg-splash img {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  inset: 0 auto 0 50%;
+  width: min(100%, 32rem);
   height: 100%;
-  object-fit: contain;
+  transform: translateX(-50%);
+  object-fit: cover;
 }
 /* Tall phones: the picture fills the screen from top to bottom with no bands. It is stretched at most
    about 10% taller, and on very tall screens a little is trimmed from the left and right instead. */
 @media (max-aspect-ratio: 9/16) {
   .fg-splash img {
-    left: 50%;
-    right: auto;
-    width: max(100%, 51.2dvh);
-    transform: translateX(-50%);
+    width: min(max(100%, 51.2dvh), 32rem);
     object-fit: fill;
   }
 }
