@@ -794,31 +794,19 @@ body {
 .fg-seg {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  gap: 6px;
   margin: 8px 0 12px;
-  padding: 4px;
+  padding: 6px 4px;
   border-radius: 28px;
-  border: 1px solid var(--line);
-  background: #fff9ee;
+  background: var(--surface);
+  box-shadow: 0 3px 12px rgb(120 80 20 / 12%);
 }
 .fg-seg button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  border: 0;
-  border-radius: 24px;
-  background: none;
-  color: var(--primary-fill);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 700;
   cursor: pointer;
-}
-.fg-seg button[aria-pressed='true'] {
-  background: var(--primary-fill);
-  color: #fff;
 }
 .fg-group-row {
   display: flex;
@@ -3201,10 +3189,9 @@ html:root[data-theme='dark']
 .tv-head__reach {
   position: relative;
   margin: 40px 0 0;
-  font-family: 'Playfair Display', 'Mitra Telugu', 'Mitra Devanagari', serif;
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
-  color: var(--primary);
+  color: var(--text);
 }
 .fg-modes {
   display: grid;
@@ -3755,47 +3742,28 @@ html:root[data-theme='dark']
 }
 .fg-gh-pills {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 10px;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
   margin: 14px 0 10px;
+  padding: 6px 4px;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: 0 3px 12px rgb(120 80 20 / 12%);
 }
 .fg-gh-pills button {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 26px;
-  background: #fffaf2;
-  box-shadow: 0 1px 6px rgb(170 110 40 / 14%);
-  color: #1f3a24;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
   cursor: pointer;
 }
-.fg-gh-pills button svg {
-  color: #e58a1f;
-}
 .fg-gh-pills button b {
-  margin-inline-start: auto;
   min-width: 26px;
   padding: 2px 8px;
   border-radius: 14px;
-  background: rgb(229 138 31 / 18%);
+  background: var(--surface);
   font-size: 13px;
   text-align: center;
-}
-.fg-gh-pills button[aria-pressed='true'] {
-  background: #1f5b35;
-  color: #fff;
-}
-.fg-gh-pills button[aria-pressed='true'] svg {
-  color: #fff;
-}
-.fg-gh-pills button[aria-pressed='true'] b {
-  background: rgb(255 255 255 / 22%);
 }
 .fg-gh-selects {
   display: grid;
@@ -3806,22 +3774,21 @@ html:root[data-theme='dark']
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 0 12px;
-  border-radius: 22px;
-  background: #fffaf2;
-  box-shadow: 0 1px 6px rgb(170 110 40 / 14%);
-  color: #c76f00;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 24px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 .fg-gh-select select {
   flex: 1;
   min-width: 0;
   border: 0;
   background: none;
-  color: #1f3a24;
+  color: var(--text);
   font: inherit;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
 }
 .fg-gh-searchrow {
   display: flex;
@@ -4256,33 +4223,6 @@ html:root[data-theme='dark']
   flex-wrap: wrap;
   gap: 8px;
   margin: 0 0 10px;
-}
-.app[data-route='stay'] .choice {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  width: auto;
-  min-height: 44px;
-  padding: 0 11px;
-  border: 1px solid var(--line);
-  border-radius: 22px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 12.5px;
-  font-weight: 700;
-  box-shadow: 0 2px 8px rgb(120 80 20 / 0.1);
-}
-.app[data-route='stay'] .choice .icon {
-  color: var(--accent-text);
-}
-.app[data-route='stay'] .choice[aria-pressed='true'] {
-  border-color: transparent;
-  background: var(--primary-fill);
-  color: #fff;
-}
-.app[data-route='stay'] .choice[aria-pressed='true'] .icon {
-  color: #fff;
 }
 .st-card {
   position: relative;
@@ -5362,20 +5302,6 @@ html:root:not([data-theme]) .field input[type='date'] {
   color-scheme: light;
 }
 
-/* Chips: warm paper when off, deep brown when on (matches the Stay chips on every screen). */
-html:root[data-theme='light'] .choice,
-html:root:not([data-theme]) .choice {
-  border-color: var(--b-field-edge);
-  background: #fffbf2;
-  box-shadow: none;
-}
-html:root[data-theme='light'] .choice[aria-pressed='true'],
-html:root:not([data-theme]) .choice[aria-pressed='true'] {
-  border-color: #7f5200;
-  background: #7f5200;
-  color: #fff;
-  box-shadow: 0 5px 12px rgb(127 82 0 / 0.22);
-}
 html:root[data-theme='light'] .button,
 html:root:not([data-theme]) .button {
   box-shadow: 0 5px 12px rgb(127 82 0 / 0.22);
@@ -5537,4 +5463,34 @@ html:root .section__title {
 .link-card__icon svg {
   width: 24px;
   height: 24px;
+}
+
+/* Option buttons: the look of the Train / Bus / Flight bar, for every filter, tab and choice. */
+html:root :is(.choice, .fg-seg button, .fg-gh-pills button) {
+  min-height: 46px;
+  padding-inline: 12px;
+  border: 2px solid transparent;
+  border-radius: 24px;
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+html:root :is(.choice, .fg-seg button, .fg-gh-pills button)[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+  box-shadow: none;
+  color: var(--text);
+}
+html:root :is(.choice, .fg-seg button, .fg-gh-pills button) .icon {
+  color: var(--accent-text);
+}
+html:root[data-theme='outdoor'] :is(.choice, .fg-seg button, .fg-gh-pills button) {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+html:root[data-theme='outdoor']
+  :is(.choice, .fg-seg button, .fg-gh-pills button)[aria-pressed='true'] {
+  border-color: var(--primary);
 }
