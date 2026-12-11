@@ -201,7 +201,7 @@ describe('public module screens', () => {
       const html = render(<ConditionsScreen />);
       expect(html).toContain('31°C');
       expect(html).toContain('wglyph--rain');
-      expect(html).toContain('rwave--noData');
+      expect(html).not.toContain('rwave');
       expect(html).toContain('Heavy rain alert in East Godavari');
       expect(html).not.toContain(t('conditions.noneVerified'));
       expect(accessibilityIssues(html)).toEqual([]);
@@ -235,7 +235,7 @@ describe('public module screens', () => {
       const html = render(<ConditionsScreen />);
       expect(html).toContain('Rajahmundry (Godavari): 18.2 m');
       expect(html).toContain(t('pv.river.rising'));
-      expect(html).toContain('rwave--moderate');
+      expect(html).not.toContain('rwave');
       expect(html).toContain(t('conditions.riverGaugeNote'));
       expect(accessibilityIssues(html)).toEqual([]);
     } finally {

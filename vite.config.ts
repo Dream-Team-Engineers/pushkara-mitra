@@ -75,7 +75,7 @@ export default defineConfig(({ mode }) => {
       // Travel: off, so every build shows the screen drawn by the owner (2026-12-08). ROLLBACK to
       // the Transport Guide: change '' below to 'enabled', rebuild and redeploy.
       'import.meta.env.VITE_TRAVEL_GUIDE': JSON.stringify(''),
-      // Live Conditions screen (wave strips, gauges, alert banner): staging only. Production keeps
+      // Live Conditions screen (gauges, alert banner): staging only. Production keeps
       // the previous screen (owner decision 2026-12-04).
       'import.meta.env.VITE_CONDITIONS_LIVE': JSON.stringify(staging ? 'enabled' : ''),
       // Labelled sample rows and the sample sponsored strip: every build except production (OQ-044).

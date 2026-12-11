@@ -1,3 +1,4 @@
+import { FLAGS } from '../../shared/flags/flags';
 import { useSignal } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { hrefFor } from '../../app/router';
@@ -191,7 +192,7 @@ export function GroupList({
       )}
       <section class="fg-how" aria-label={t('fg.how.title')}>
         <ol class="fg-how__steps">
-          {HOW_STEPS.map((step) => (
+          {HOW_STEPS.filter((step) => FLAGS.geolocation || step.art !== 'tile-live').map((step) => (
             <li key={step.art} class="fg-how__step">
               <img
                 class="fg-how__art"
@@ -207,15 +208,17 @@ export function GroupList({
           ))}
         </ol>
       </section>
-      <p class="fg-privacy">
-        <span class="fg-privacy__icon" aria-hidden="true">
-          <Icon name="shield" size={26} />
-        </span>
-        <span>
-          <b>{t('fg.how.privacyTitle')}</b>
-          {t('fg.groups.privacy')}
-        </span>
-      </p>
+      {FLAGS.geolocation ? (
+        <p class="fg-privacy">
+          <span class="fg-privacy__icon" aria-hidden="true">
+            <Icon name="shield" size={26} />
+          </span>
+          <span>
+            <b>{t('fg.how.privacyTitle')}</b>
+            {t('fg.groups.privacy')}
+          </span>
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -353,33 +356,37 @@ export function GroupDetail({
           {t('fg.groups.members', { n: members })}
         </p>
         <div class="fg-actions">
-          {tiles.map((tile, index) => (
-            <button
-              key={tile.icon}
-              type="button"
-              class={index === 0 ? 'fg-card is-primary' : 'fg-card'}
-              onClick={tile.run}
-            >
-              <Icon name={tile.icon} size={26} />
-              {tile.label}
-            </button>
-          ))}
+          {tiles
+            .filter((tile) => FLAGS.geolocation || tile.icon !== 'pin')
+            .map((tile, index) => (
+              <button
+                key={tile.icon}
+                type="button"
+                class={index === 0 ? 'fg-card is-primary' : 'fg-card'}
+                onClick={tile.run}
+              >
+                <Icon name={tile.icon} size={26} />
+                {tile.label}
+              </button>
+            ))}
         </div>
         {soon.value ? (
           <p class="note" role="status">
             {t('fg.soon')}
           </p>
         ) : null}
-        <a class="fg-card fg-line-card" href={hrefFor('map')}>
-          <span class="fg-chip-icon fg-chip-icon--round fg-chip-icon--green">
-            <Icon name="pin" size={20} />
-          </span>
-          <span class="fg-line-card__text">
-            <b>{t('fg.group.locationTitle')}</b>
-            <small>{t('fg.group.sharing', { n: sharing })}</small>
-          </span>
-          <Icon name="next" size={18} />
-        </a>
+        {FLAGS.geolocation ? (
+          <a class="fg-card fg-line-card" href={hrefFor('map')}>
+            <span class="fg-chip-icon fg-chip-icon--round fg-chip-icon--green">
+              <Icon name="pin" size={20} />
+            </span>
+            <span class="fg-line-card__text">
+              <b>{t('fg.group.locationTitle')}</b>
+              <small>{t('fg.group.sharing', { n: sharing })}</small>
+            </span>
+            <Icon name="next" size={18} />
+          </a>
+        ) : null}
         <div class="fg-card fg-line-card">
           <span class="fg-chip-icon">
             <Icon name="calendar" size={20} />
@@ -389,16 +396,18 @@ export function GroupDetail({
             <small>{t('fg.group.noMeetup')}</small>
           </span>
         </div>
-        <button
-          type="button"
-          class="fg-button"
-          onClick={() => {
-            show('group-manage');
-          }}
-        >
-          <Icon name="pin" size={20} />
-          {t('fg.group.shareMine')}
-        </button>
+        {FLAGS.geolocation ? (
+          <button
+            type="button"
+            class="fg-button"
+            onClick={() => {
+              show('group-manage');
+            }}
+          >
+            <Icon name="pin" size={20} />
+            {t('fg.group.shareMine')}
+          </button>
+        ) : null}
         {notice}
         <Fold id="group-manage" icon="group" label={t('fg.fold.group')} open={open}>
           {children}

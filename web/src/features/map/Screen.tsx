@@ -889,7 +889,7 @@ export default function MapScreen() {
             <span class="visually-hidden">{t('links.opensNewTab')}</span>
           </span>
         </a>
-        <GroupOnMap state={group.state} members={group.members} />
+        {FLAGS.geolocation ? <GroupOnMap state={group.state} members={group.members} /> : null}
         {/* Placeholder members: only where real groups are off, and not in production (OQ-044). */}
         {SHOW_SAMPLES && group.state === 'off' ? (
           <>
@@ -934,7 +934,7 @@ export default function MapScreen() {
           <p class="note">{t('map.attribution')}</p>
         </div>
       </Fold>
-      {FLAGS.myGroup && LiveMap !== null ? (
+      {FLAGS.myGroup && FLAGS.geolocation && LiveMap !== null ? (
         <GroupCard
           state={group.state}
           members={group.members}

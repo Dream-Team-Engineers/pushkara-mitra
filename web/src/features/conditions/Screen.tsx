@@ -22,7 +22,6 @@ import { formatClock, formatNumber, t, type MessageKey } from '../../shared/i18n
 import { ScreenHeader } from '../../shared/ui/Layout';
 import { CountUp } from '../../shared/ui/motion/CountUp';
 import { FlipList } from '../../shared/ui/motion/FlipList';
-import { RiverWave } from '../../shared/ui/motion/RiverWave';
 import { WeatherGlyph } from '../../shared/ui/motion/WeatherGlyph';
 import { ResourceView } from '../../shared/ui/ResourceView';
 import { SourceStamp } from '../../shared/ui/Status';
@@ -99,7 +98,6 @@ function RiverGauge({ items }: { readonly items: readonly LiveRiver[] }) {
     <div class="tile__gauges">
       {items.map((item) => (
         <div key={item.id} class="tile__gauge">
-          <RiverWave level={item.status} />
           <p class="tile__val">
             {t('conditions.riverGauge', {
               station: item.name,
@@ -156,7 +154,6 @@ function GhatConditions({
           {...(riverText === null ? {} : { text: riverText })}
         />
       </div>
-      <RiverWave level={river} />
       {newest === undefined ? null : (
         <p class="cond-card__note">
           {t('pv.strip.title')} ·{' '}

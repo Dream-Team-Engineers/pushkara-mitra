@@ -3,6 +3,7 @@ import { helplinesResource, helpPointsResource } from '../../shared/data/resourc
 import { useResource } from '../../shared/data/useResource';
 import { useSignal } from '@preact/signals';
 import type { HelplineKind, HelpPointKind } from '../../shared/data/fixtures';
+import { FLAGS } from '../../shared/flags/flags';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
 import { mapFocus } from '../../shared/map/focusTarget';
 import { sharing } from '../../shared/group/groupClient';
@@ -136,16 +137,18 @@ function SosPanel() {
           <span>{t('fg.sos.volunteer')}</span>
         </a>
       </div>
-      <a class="fg-card fg-line-card fg-share" href={hrefFor('group')}>
-        <span class="fg-chip-icon fg-chip-icon--round fg-chip-icon--green">
-          <Icon name="pin" size={22} />
-        </span>
-        <span class="fg-line-card__text">
-          <b>{t('fg.sos.shareTitle')}</b>
-          <small>{t('fg.sos.shareSub')}</small>
-        </span>
-        <span class={sharing.value ? 'fg-toggle is-on' : 'fg-toggle'} aria-hidden="true" />
-      </a>
+      {FLAGS.geolocation ? (
+        <a class="fg-card fg-line-card fg-share" href={hrefFor('group')}>
+          <span class="fg-chip-icon fg-chip-icon--round fg-chip-icon--green">
+            <Icon name="pin" size={22} />
+          </span>
+          <span class="fg-line-card__text">
+            <b>{t('fg.sos.shareTitle')}</b>
+            <small>{t('fg.sos.shareSub')}</small>
+          </span>
+          <span class={sharing.value ? 'fg-toggle is-on' : 'fg-toggle'} aria-hidden="true" />
+        </a>
+      ) : null}
       {contacts.length === 0 ? null : (
         <div class="fg-contacts">
           <h2 class="fg-contacts-title">{t('fg.sos.contacts')}</h2>

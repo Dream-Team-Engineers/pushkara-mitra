@@ -1,3 +1,4 @@
+import { FLAGS } from '../../shared/flags/flags';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
 import { Icon, type IconName } from '../../shared/ui/Icon';
 import { CountUp } from '../../shared/ui/motion/CountUp';
@@ -37,6 +38,25 @@ const STEPS: readonly StepCard[] = [
     icon: 'map',
     title: 'group.hero.stepThree.title',
     note: 'group.hero.stepThree.note',
+  },
+];
+
+/** Steps two and three while live location is off: nothing may promise a live map. */
+const STEPS_NO_LIVE: readonly StepCard[] = [
+  ...STEPS.slice(0, 1),
+  {
+    id: 'join',
+    photo: '/ghats/godavari-1.jpg',
+    icon: 'shield',
+    title: 'group.hero.join.title',
+    note: 'group.hero.join.note',
+  },
+  {
+    id: 'list',
+    photo: '/ghats/godavari-4.jpg',
+    icon: 'group',
+    title: 'group.hero.list.title',
+    note: 'group.hero.list.note',
   },
 ];
 
@@ -95,7 +115,9 @@ export function GroupHero({
             <span>{t('group.hero.badge')}</span>
           </p>
           <h2 class="group-hero__title">{title ?? t('group.hero.title')}</h2>
-          <p class="group-hero__sub">{subtitle ?? t('group.hero.sub')}</p>
+          <p class="group-hero__sub">
+            {subtitle ?? t(FLAGS.geolocation ? 'group.hero.sub' : 'group.hero.subNoLive')}
+          </p>
           <div class="group-hero__stats">
             <span class="group-hero__avatars" aria-hidden="true">
               <span class="member-row__avatar tone-0">A</span>
@@ -131,7 +153,7 @@ export function GroupStoryGrid() {
         {t('group.hero.howTitle')}
       </h2>
       <RevealList class="group-steps">
-        {STEPS.map((step) => (
+        {(FLAGS.geolocation ? STEPS : STEPS_NO_LIVE).map((step) => (
           <li key={step.id} class="card group-step">
             <div class="group-step__media">
               <img

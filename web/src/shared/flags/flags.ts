@@ -53,9 +53,9 @@ export const COUNT_OPENS: boolean = BUILD_ENV.VITE_METRICS === 'enabled';
 export const TRAVEL_GUIDE: boolean = BUILD_ENV.VITE_TRAVEL_GUIDE === 'enabled';
 
 /**
- * Live Conditions screen (weather tile, river gauges, river wave strips, alert banner). Staging
- * build only: production keeps the previous Conditions screen (owner decision 2026-12-04, the
- * green wave strip is not wanted there). Build-time constant, not read from the URL or storage.
+ * Live Conditions screen (weather tile, river gauges, alert banner). Staging build only:
+ * production keeps the previous Conditions screen (owner decision 2026-12-04, over the green wave
+ * strip, which was removed on 2026-12-11). Build-time constant, not read from the URL or storage.
  */
 export const CONDITIONS_LIVE: boolean = BUILD_ENV.VITE_CONDITIONS_LIVE === 'enabled';
 
