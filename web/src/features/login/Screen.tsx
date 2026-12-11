@@ -29,12 +29,14 @@ export default function LoginScreen() {
       <h1 id="screen-title" tabIndex={-1}>
         {t('login.title')}
       </h1>
-      <p>{t('login.note')}</p>
       <div class="fg-login__form">
-        <SignInForm />
+        <SignInForm compact />
       </div>
-      <a class="fg-button fg-button--amber" href={hrefFor('home')}>
+      <a class="fg-login__guest" href={hrefFor('home')}>
         {t('login.guest')} →
+      </a>
+      <a class="fg-login__privacy" href={hrefFor('privacy')}>
+        {t('more.privacy')}
       </a>
     </div>
   );

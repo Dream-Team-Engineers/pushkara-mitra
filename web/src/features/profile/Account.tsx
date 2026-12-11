@@ -106,8 +106,11 @@ function SignedIn() {
   );
 }
 
-/** The age and consent boxes and the Google button; also used by the launch sign-in screen. */
-export function SignInForm() {
+/**
+ * The age and consent boxes and the Google button; also used by the launch sign-in screen, which is
+ * `compact`: the same boxes and button without the explanations.
+ */
+export function SignInForm({ compact = false }: { readonly compact?: boolean }) {
   const adult = useSignal(false);
   const consent = useSignal(false);
   const loadFailed = useSignal(false);
@@ -127,7 +130,7 @@ export function SignInForm() {
   return (
     <>
       {live ? null : <PrototypeBanner />}
-      <p class="note">{t('account.intro')}</p>
+      {compact ? null : <p class="note">{t('account.intro')}</p>}
       <div class="field field--check">
         <input
           id="me-adult"
@@ -139,7 +142,7 @@ export function SignInForm() {
         />
         <label for="me-adult">{t('account.age.adult')}</label>
       </div>
-      <p class="note">{t('account.adultsOnly')}</p>
+      {compact ? null : <p class="note">{t('account.adultsOnly')}</p>}
       <div class="field field--check">
         <input
           id="me-consent"
@@ -151,7 +154,7 @@ export function SignInForm() {
         />
         <label for="me-consent">{t('account.consent')}</label>
       </div>
-      <p class="note">{t('proto.consentPending')}</p>
+      {compact ? null : <p class="note">{t('proto.consentPending')}</p>}
       <div class="actions">
         {live && ready ? (
           <div class="google-slot" ref={slot} />
@@ -162,7 +165,7 @@ export function SignInForm() {
           </button>
         )}
       </div>
-      {live && !ready ? <p class="note">{t('account.ready')}</p> : null}
+      {live && !ready && !compact ? <p class="note">{t('account.ready')}</p> : null}
       {live ? null : <p class="note">{t('account.pending')}</p>}
       {signInError.value ? (
         <p class="field__error" role="alert">
