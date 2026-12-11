@@ -85,6 +85,7 @@ body {
   padding-bottom: 104px;
 }
 .app[data-route='language'] main,
+.app[data-route='login'] main,
 .app[data-route='onboarding'] main {
   padding: 0;
 }
@@ -284,6 +285,20 @@ body {
   box-sizing: border-box;
   overflow: hidden;
   text-align: center;
+}
+.fg-login {
+  padding-bottom: 32px;
+}
+.fg-login__form {
+  margin-top: 12px;
+  align-self: stretch;
+  text-align: start;
+}
+.fg-login .fg-login__form .note {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
 }
 .fg-lang__mandala {
   position: absolute;
@@ -1399,6 +1414,7 @@ body {
   padding-bottom: 12px;
 }
 .app[data-route='language'] main,
+.app[data-route='login'] main,
 .app[data-route='onboarding'] main {
   padding-bottom: 0;
 }
@@ -2626,6 +2642,9 @@ html:root[data-theme='dark'] .pg__ic--ink {
   font-weight: 700;
   line-height: 1.05;
 }
+.sf-back--page {
+  margin-inline: 16px;
+}
 .sf-back {
   display: inline-flex;
   align-items: center;
@@ -3765,15 +3784,16 @@ html:root[data-theme='dark']
 }
 .fg-gh-selects {
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
 }
 .fg-gh-select {
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: 46px;
-  padding: 0 14px;
+  padding: 0 8px;
   border-radius: 24px;
   background: var(--accent-soft);
   color: var(--accent-text);
@@ -3796,6 +3816,7 @@ html:root[data-theme='dark']
 .fg-gh-search {
   display: flex;
   flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   min-height: 46px;

@@ -44,6 +44,7 @@ describe('route table', () => {
         id !== 'weather' &&
         id !== 'language' &&
         id !== 'onboarding' &&
+        id !== 'login' &&
         id !== 'profile',
     );
     expect(modules).toHaveLength(9);

@@ -25,7 +25,7 @@ export function App() {
   }, [title]);
 
   // The first screens draw their own art; Emergency and Pass have no bottom bar in the design.
-  const intro = state === 'language' || state === 'onboarding';
+  const intro = state === 'language' || state === 'onboarding' || state === 'login';
   const bar = !intro && state !== 'help';
 
   return (

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { hrefFor } from '../../app/router';
+import { isEnabled } from '../../shared/flags/flags';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
 import { Icon } from '../../shared/ui/Icon';
 
@@ -41,6 +42,8 @@ const SWIPE_PX = 48;
 
 /** The three introduction slides of the design: Next or swipe to move on, Skip to leave. */
 export default function OnboardingScreen() {
+  // Where sign-in is switched on, the introduction leads to it; otherwise straight to Home.
+  const afterIntro = isEnabled('googleSignIn') ? 'login' : 'home';
   const [index, setIndex] = useState(0);
   const start = useRef<number | null>(null);
   const slide = SLIDES[index] ?? SLIDES[0];
@@ -84,11 +87,11 @@ export default function OnboardingScreen() {
           ))}
         </div>
         <div class="fg-onb__row">
-          <a class="fg-onb__skip" href={hrefFor('home')}>
+          <a class="fg-onb__skip" href={hrefFor(afterIntro)}>
             {t('fg.skip')}
           </a>
           {last ? (
-            <a class="fg-onb__next" href={hrefFor('home')} aria-label={t('fg.next')}>
+            <a class="fg-onb__next" href={hrefFor(afterIntro)} aria-label={t('fg.next')}>
               <Icon name="next" size={26} />
             </a>
           ) : (

@@ -106,7 +106,8 @@ function SignedIn() {
   );
 }
 
-export default function Account() {
+/** The age and consent boxes and the Google button; also used by the launch sign-in screen. */
+export function SignInForm() {
   const adult = useSignal(false);
   const consent = useSignal(false);
   const loadFailed = useSignal(false);
@@ -122,19 +123,6 @@ export default function Account() {
       loadFailed.value = true;
     });
   }, [live, ready, signedIn, loadFailed]);
-
-  if (signedIn) {
-    return (
-      <>
-        <SignedIn />
-        <p class="note">
-          {remembered.value ? t('account.rememberedNote') : t('account.memoryOnly')}
-        </p>
-        <MeMenu signedIn />
-        <p class="build-id">Build {BUILD_ID}</p>
-      </>
-    );
-  }
 
   return (
     <>
@@ -186,6 +174,27 @@ export default function Account() {
           {t('account.loadFailed')}
         </p>
       ) : null}
+    </>
+  );
+}
+
+export default function Account() {
+  if (user.value !== null) {
+    return (
+      <>
+        <SignedIn />
+        <p class="note">
+          {remembered.value ? t('account.rememberedNote') : t('account.memoryOnly')}
+        </p>
+        <MeMenu signedIn />
+        <p class="build-id">Build {BUILD_ID}</p>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <SignInForm />
       <MeMenu signedIn={false} />
       <p class="build-id">Build {BUILD_ID}</p>
     </>

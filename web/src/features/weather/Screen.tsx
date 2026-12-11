@@ -10,7 +10,7 @@ import { WeatherCard } from './WeatherCard';
 export default function WeatherScreen() {
   return (
     <>
-      <a class="sf-back" href={hrefFor('home')}>
+      <a class="sf-back sf-back--page" href={hrefFor('home')}>
         <Icon name="back" size={20} />
         <span>{t('nav.back')}</span>
       </a>

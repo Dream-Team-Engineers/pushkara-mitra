@@ -24,6 +24,7 @@ export const ROUTE_IDS = [
   'deleteAccount',
   'language',
   'onboarding',
+  'login',
   'profile',
 ] as const;
 export type RouteId = (typeof ROUTE_IDS)[number];
@@ -57,6 +58,7 @@ export const ROUTES: readonly RouteInfo[] = [
   { id: 'deleteAccount', path: '/delete-account', titleKey: 'delete.title' },
   { id: 'language', path: '/language', titleKey: 'fg.profile.language' },
   { id: 'onboarding', path: '/onboarding', titleKey: 'app.name' },
+  { id: 'login', path: '/login', titleKey: 'login.title' },
   { id: 'profile', path: '/profile', titleKey: 'fg.profile.title' },
 ];
 
