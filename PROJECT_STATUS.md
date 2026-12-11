@@ -1,5 +1,13 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## Staging: river strip removed, live-location wording hidden where it is off — 11 Dec 2026
+
+- **Source and environment:** commit `76b1c47` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm ci` then `npm run ship:staging`; Worker version `fdd84cf7-d9ab-4776-9ba2-331b4b01ae6c`. Production not touched.
+- **Checked after deploy:** `/healthz` `{"status":"ok"}`; the live entry script matches the local build; Group, Help, Conditions and Map load in headless Edge with no script errors; no wave strip. Staging keeps live location on, so its wording is unchanged there.
+- **Rollback:** `npx wrangler rollback ea71eb0b-ca27-40f0-b799-279a1f83a5a2 --env staging`.
+- **Database:** `0016_group_request.sql` (added 9 Dec, not applied by the deploy) was then applied to staging D1 with the Lead's go-ahead; `wrangler d1 migrations list --env staging --remote` reports no migrations to apply. Join requests were not tried afterwards.
+- **Open:** New te/hi strings need native review (OQ-079). Not checked on a real phone. Legal sign-off: none.
+
 ## Staging: dependency update, one theme across the screens, new Groups, Events and Profile layouts — 10 Dec 2026
 
 - **Source and environment:** commits `5f2e61b`, `d5c7712`, `e4a60dd`, `d302f20`, `fa3e805`, `c503a8b` and `5adb821` on `main` (pushed, no PR, no branch). Staging only, deployed by the `Deploy staging` workflow after each push; the last run is 48595344338 on `5adb821`. Production not touched (still release 20). Owner's requests, 10 Dec 2026, in chat.
