@@ -2,10 +2,15 @@ import { cloudflareTest } from '@cloudflare/vitest-plugin';
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'vitest/config';
 
+// Worker and frontend code both count (gap review 11 Dec 2026). Floors sit a little under the
+// measured figures so a change that drops tests fails `npm run test:coverage`; raise them as tests grow.
 const coverage = {
   provider: 'istanbul' as const,
   reporter: ['text-summary', 'lcov'],
-  include: ['src/**/*.ts'],
+  include: ['src/**/*.ts', 'web/src/**/*.{ts,tsx}'],
+  exclude: ['**/*.test.{ts,tsx}', '**/*.d.ts', 'web/src/shared/testing/**'],
+  // Measured 11 Dec 2026: statements 65.9%, branches 60.3%, functions 56.7%, lines 67.9%.
+  thresholds: { statements: 63, branches: 57, functions: 54, lines: 65 },
 };
 
 export default defineConfig({

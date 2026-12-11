@@ -41,6 +41,21 @@ class_name = "GroupLocation"
 [[env.preview.migrations]]
 tag = "v1"
 new_sqlite_classes = ["GroupLocation"]
+# Shared request limits (gap review 11 Dec 2026). Counted per Cloudflare location across all copies
+# of the Worker, unlike the in-memory fallback. Limits match src/security/rateLimit.ts and src/routes/v1.ts.
+# Unique namespace_id per environment so staging traffic never counts against production.
+[[env.preview.ratelimits]]
+name = "AUTH_RATE_LIMIT"
+namespace_id = "3001"
+simple = { limit = 30, period = 60 }
+[[env.preview.ratelimits]]
+name = "API_RATE_LIMIT"
+namespace_id = "3002"
+simple = { limit = 60, period = 60 }
+[[env.preview.ratelimits]]
+name = "SOS_RATE_LIMIT"
+namespace_id = "3003"
+simple = { limit = 10, period = 60 }
 
 [env.staging]
 name = "pushkara-mitra-staging"
@@ -80,6 +95,21 @@ class_name = "GroupLocation"
 [[env.staging.migrations]]
 tag = "v1"
 new_sqlite_classes = ["GroupLocation"]
+# Shared request limits (gap review 11 Dec 2026). Counted per Cloudflare location across all copies
+# of the Worker, unlike the in-memory fallback. Limits match src/security/rateLimit.ts and src/routes/v1.ts.
+# Unique namespace_id per environment so staging traffic never counts against production.
+[[env.staging.ratelimits]]
+name = "AUTH_RATE_LIMIT"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+[[env.staging.ratelimits]]
+name = "API_RATE_LIMIT"
+namespace_id = "1002"
+simple = { limit = 60, period = 60 }
+[[env.staging.ratelimits]]
+name = "SOS_RATE_LIMIT"
+namespace_id = "1003"
+simple = { limit = 10, period = 60 }
 # D1 for staging (owner approval 2026-11-21): sessions, consent records, groups. No location.
 # Created in region APAC; Cloudflare gives no India residency guarantee (OQ-026).
 [[env.staging.d1_databases]]
@@ -120,6 +150,21 @@ class_name = "GroupLocation"
 [[env.production.migrations]]
 tag = "v1"
 new_sqlite_classes = ["GroupLocation"]
+# Shared request limits (gap review 11 Dec 2026). Counted per Cloudflare location across all copies
+# of the Worker, unlike the in-memory fallback. Limits match src/security/rateLimit.ts and src/routes/v1.ts.
+# Unique namespace_id per environment so staging traffic never counts against production.
+[[env.production.ratelimits]]
+name = "AUTH_RATE_LIMIT"
+namespace_id = "2001"
+simple = { limit = 30, period = 60 }
+[[env.production.ratelimits]]
+name = "API_RATE_LIMIT"
+namespace_id = "2002"
+simple = { limit = 60, period = 60 }
+[[env.production.ratelimits]]
+name = "SOS_RATE_LIMIT"
+namespace_id = "2003"
+simple = { limit = 10, period = 60 }
 # D1 for production (created 2026-11-24, APAC; OQ-026). Migrations 0007 to 0009 are applied
 # separately, with the owner's go, before any release. No location.
 [[env.production.d1_databases]]

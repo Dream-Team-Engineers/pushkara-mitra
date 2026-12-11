@@ -299,7 +299,7 @@ try {
     '/',
     '/manifest.webmanifest',
     '/fonts/NotoSansTelugu-400.woff2',
-    '/fonts/Roboto-400-latin.woff',
+    '/fonts/Inter-400-latin.woff2',
   ];
   check(
     'Cache holds the shell, manifest and default-language fonts',

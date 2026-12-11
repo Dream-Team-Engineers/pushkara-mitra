@@ -118,11 +118,17 @@ describe('Settings about and licences', () => {
     await setLocale(code);
     const html = render(<SettingsScreen />);
     expect(html).toContain(t('settings.about.title'));
-    for (const name of ['Roboto', 'Noto Sans Telugu', 'Noto Sans Devanagari', 'Preact']) {
+    for (const name of [
+      'Inter',
+      'Playfair Display',
+      'Noto Sans Telugu',
+      'Noto Sans Devanagari',
+      'Preact',
+    ]) {
       expect(html).toContain(name);
     }
     expect(html).toContain('SIL OFL 1.1');
-    expect(html).toContain('href="/fonts/Roboto-OFL.txt"');
+    expect(html).toContain('href="/fonts/Inter-OFL.txt"');
     expect(html).toContain(t('settings.about.reviewPending'));
     expect(accessibilityIssues(html)).toEqual([]);
   });

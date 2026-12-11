@@ -29,10 +29,19 @@ import {
 import { handleMapArchive, MAP_ARCHIVE_PATH } from './routes/mapArchive';
 import { handlePublicMedia, PUBLIC_MEDIA_PATH } from './routes/media';
 import { handlePublicCms } from './routes/cms';
-import { syncNoticesFromSheets, syncTimetablesFromSheets } from './google/sheets';
+import {
+  syncNoticesFromSheets,
+  syncRiverFromSheets,
+  syncTimetablesFromSheets,
+} from './google/sheets';
 import { syncYouTubePlaylist } from './google/youtube';
 import { handlePublicNews, PUBLIC_NEWS_PATH, type NewsItem } from './routes/news';
-import { handlePublicRiver, PUBLIC_RIVER_PATH, type RiverReading } from './routes/river';
+import {
+  handlePublicRiver,
+  PUBLIC_RIVER_PATH,
+  validFeedUrl,
+  type RiverReading,
+} from './routes/river';
 import { handlePublicStays, PUBLIC_STAYS_PATH, type LiveStay } from './routes/stays';
 import { handlePublicTravel, PUBLIC_TRAVEL_PATH, type TransitHub } from './routes/travel';
 import { handlePublicWeather, PUBLIC_WEATHER_PATH, type Weather } from './routes/weather';
@@ -84,6 +93,10 @@ export interface Env {
   SESSION_SECRET?: string;
   /** Optional Workers rate-limit binding for /api/auth/*; without it a per-isolate limiter applies. */
   AUTH_RATE_LIMIT?: RateLimitBinding;
+  /** Optional Workers rate-limit binding for /api/v1/* (groups, messages, partners); per-isolate fallback. */
+  API_RATE_LIMIT?: RateLimitBinding;
+  /** Optional Workers rate-limit binding for SOS reports; per-isolate fallback. */
+  SOS_RATE_LIMIT?: RateLimitBinding;
   /** D1 database (sessions, consent, groups, SOS). Created and bound by an owner; absent means no storage. */
   DB?: D1Database;
   /** Kill switches. A feature is on only when its variable is exactly `enabled` (see src/flags.ts). */
@@ -163,6 +176,12 @@ async function route(request: Request, env: Env): Promise<Response> {
       crowdIngestToken: env.CROWD_INGEST_TOKEN,
       groupLocation: env.GROUP_LOCATION,
       googleClientId: env.GOOGLE_CLIENT_ID,
+      ...(env.API_RATE_LIMIT === undefined
+        ? {}
+        : { limiter: bindingRateLimiter(env.API_RATE_LIMIT) }),
+      ...(env.SOS_RATE_LIMIT === undefined
+        ? {}
+        : { sosLimiter: bindingRateLimiter(env.SOS_RATE_LIMIT) }),
     });
   }
 
@@ -258,7 +277,14 @@ async function route(request: Request, env: Env): Promise<Response> {
   }
 
   if (pathname === PUBLIC_RIVER_PATH) {
-    return handlePublicRiver(new URL(request.url), env, undefined, riverStore);
+    return handlePublicRiver(
+      new URL(request.url),
+      env,
+      undefined,
+      riverStore,
+      undefined,
+      env.DB ?? null,
+    );
   }
 
   if (pathname === PUBLIC_CULTURE_PATH) {
@@ -343,7 +369,8 @@ export default {
    * `30 3 * * *` retention sweep (ended groups and their first names; partners one year after the event);
    * the every-15-minutes schedule is the one schedule for all content jobs (Workers Free allows 5 cron schedules per account):
    * every run syncs Sheets notices; on the hour (UTC) it also syncs Sheets timetables; every sixth hour
-   * it also refreshes the official YouTube playlist. Each job is off or a no-op without its flag or
+   * it also refreshes the official YouTube playlist; with FLAG_RIVER on and no RIVER_FEED_URL it syncs
+   * the river gauge tab every run. Each job is off or a no-op without its flag or
    * secrets, and one failing job never stops the others.
    */
   async scheduled(controller: ScheduledController, env: Env): Promise<void> {
@@ -368,6 +395,10 @@ export default {
     if (sheetsConfigured) jobs.push(syncNoticesFromSheets(env));
     if (sheetsConfigured && onTheHour) jobs.push(syncTimetablesFromSheets(env));
     if (onTheHour && at.getUTCHours() % 6 === 0) jobs.push(syncYouTubePlaylist(env));
+    // River gauge tab, only where the river is switched on and no feed address replaces the Sheet.
+    if (sheetsConfigured && envFlags(env).isEnabled('river') && !validFeedUrl(env.RIVER_FEED_URL)) {
+      jobs.push(syncRiverFromSheets(env));
+    }
     await Promise.allSettled(jobs);
   },
 } satisfies ExportedHandler<Env>;

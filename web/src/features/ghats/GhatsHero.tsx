@@ -4,7 +4,22 @@ import { Icon } from '../../shared/ui/Icon';
 import { CountUp } from '../../shared/ui/motion/CountUp';
 import { animateEl } from '../../shared/ui/motion/motion';
 import type { GhatFixture } from '../../shared/data/fixtures';
-import { RiverWave } from '../../shared/ui/motion/RiverWave';
+import { RiverWave, type RiverLevel } from '../../shared/ui/motion/RiverWave';
+import { useLiveRiver, type LiveRiver, type RiverStatus } from '../../shared/data/river';
+
+const SEVERITY: Readonly<Record<RiverStatus, number>> = { low: 0, moderate: 1, high: 2 };
+
+/**
+ * The wave shows the most severe official gauge reading, or a flat "no data" line when the river
+ * service is off or has nothing fresh. It never shows a level that no gauge reported.
+ */
+export function heroRiverLevel(readings: readonly LiveRiver[] | null): RiverLevel {
+  if (readings === null || readings.length === 0) return 'noData';
+  return readings.reduce<RiverStatus>(
+    (worst, reading) => (SEVERITY[reading.status] > SEVERITY[worst] ? reading.status : worst),
+    'low',
+  );
+}
 
 /**
  * Illustrated Godavari photo banner for the Ghats screen. Reuses the existing `group-hero` and
@@ -13,6 +28,7 @@ import { RiverWave } from '../../shared/ui/motion/RiverWave';
  */
 export function GhatsHero({ ghats }: { readonly ghats: readonly GhatFixture[] }) {
   const rootRef = useRef<HTMLElement>(null);
+  const riverLevel = heroRiverLevel(useLiveRiver());
   const east = ghats.filter((ghat) => ghat.district === 'east').length;
   const west = ghats.filter((ghat) => ghat.district === 'west').length;
   const telangana = ghats.filter((ghat) => ghat.district === 'telangana').length;
@@ -79,7 +95,7 @@ export function GhatsHero({ ghats }: { readonly ghats: readonly GhatFixture[] })
             </span>
           </div>
         </div>
-        <RiverWave level="moderate" />
+        <RiverWave level={riverLevel} />
       </div>
     </section>
   );

@@ -1,5 +1,19 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## Branch: gap fixes from the 11 Dec code review — 11 Dec 2026
+
+- **Source and environment:** same branch `dev1/launch-tasks-2026-12-11`, second commit (pushed, not merged). Not deployed; no flag changed in any environment; no migration applied anywhere.
+- **Ghats banner river wave:** no longer a fixed "Rising" wave. It shows the most severe official gauge reading, or a flat "no data" line while the river service is off (`web/src/features/ghats/GhatsHero.tsx`, new test).
+- **Request limits:** `/api/v1` (groups, messages, partners) and SOS now use Workers rate-limit bindings when present, like sign-in already did. `wrangler.toml` adds `AUTH_RATE_LIMIT` (30/min), `API_RATE_LIMIT` (60/min) and `SOS_RATE_LIMIT` (10/min) to preview, staging and production, each with its own `namespace_id`. Counted per Cloudflare location across Worker copies, not worldwide; takes effect on each environment's next deploy. Free-plan availability is not stated by Cloudflare; the in-memory limiter remains the fallback. Guard: `tests/guards/rate-limits.test.ts`.
+- **River level feed:** a second source beside `RIVER_FEED_URL`: staff copy the CWC daily bulletin into the CMS Sheet tab `river_gauge`, the 15-minute cron stores it in D1 (new migration `0017_river_gauge.sql`, not applied anywhere), and `/api/public/river` serves readings up to 12 hours old. Runs only with `FLAG_RIVER` on (off everywhere). Staff guide: `docs/operations/river-gauge-sheet.md`. Source decision still OQ-053.
+- **Size budget:** the unused Roboto font (the 10 Dec theme moved Latin text to Inter) is removed from the built app and the service-worker download; first-visit estimate 297.7 KB to 277.9 KB of 300.
+- **Database:** `0016_group_request.sql` is still applied to staging only; `npm run db:pending:production` lists what production lacks and `npm run db:apply:production` applies it, on the owner's go. New guard `tests/guards/migrations.test.ts` keeps numbers unique (the applied 0012 pair is allowed) and new files expand-only.
+- **Production deploys:** proposal to deploy production from CI on a tag with owner approval and a migration check: `docs/proposals/PRODUCTION_CI_DEPLOY.md`. The live workflow stub is unchanged.
+- **Tests and docs:** coverage now counts the frontend, with floors set just under today's figures (statements 65.9%, branches 60.3%, functions 56.7%, lines 67.9%); README has setup and release steps; stale "not pushed" notes below corrected (those commits are on `main`).
+- **Ready but waiting on a yes:** flag changes for culture, alerts, river and weather, with what each still needs: `docs/operations/flag-release-plan-2026-12-11.md`. Help points, crowd levels and SOS stay off (list fix, Lead decision on reporters, SOS delivery not built).
+- **Tests (Linux cloud machine, 11 Dec 2026):** `npm run gate` exit 0: lint, typecheck and format clean; 119 test files passed, 1590 tests passed; size budget within limits; 175 routing cases passed. `npx vitest run --coverage` passed its new floors. `wrangler deploy --dry-run` for preview, staging and production accepted the three rate-limit bindings. `npm run smoke:web` not run here (no Chrome on this machine); CI runs it. Not checked by sight on a phone.
+- **Rollback:** do not merge, or `git revert` the commit.
+
 ## Branch: Dev1 launch tasks N12, N9, UI2 (M3 and M4 checked) — 11 Dec 2026
 
 - **Source and environment:** branch `dev1/launch-tasks-2026-12-11` (pushed, not merged). Not deployed: staging and production not touched, no flag changed in any environment.
@@ -14,28 +28,28 @@
 
 ## Staging: two Telugu and Hindi wording changes — 11 Dec 2026
 
-- **Source and environment:** commit `63bec88` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging` (113 test files passed, 1 skipped; 1514 tests passed, 24 skipped); Worker version `b6c162e1-c300-47ab-ba22-2c84a1efa8ae`. Production not touched.
+- **Source and environment:** commit `63bec88` on `fix/smoke-test-public-api-404` (now on `main`). Staging only, `npm run ship:staging` (113 test files passed, 1 skipped; 1514 tests passed, 24 skipped); Worker version `b6c162e1-c300-47ab-ba22-2c84a1efa8ae`. Production not touched.
 - **Checked:** `/healthz` `{"status":"ok"}`; the live Telugu and Hindi scripts contain the new wording. The Lead reported the phone test successful on 11 Dec, before this change.
 - **Rollback:** `npx wrangler rollback e766d37d-62b4-425c-9a99-bab31984b42f --env staging`.
 - **Open:** the wording came from an AI check; native review still needed (OQ-079). Legal sign-off: none.
 
 ## Staging: shorter sign-in page — 11 Dec 2026
 
-- **Source and environment:** commit `ee70958` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging` (113 test files passed, 1 skipped; 1514 tests passed, 24 skipped); Worker version `e766d37d-62b4-425c-9a99-bab31984b42f`. Production not touched.
+- **Source and environment:** commit `ee70958` on `fix/smoke-test-public-api-404` (now on `main`). Staging only, `npm run ship:staging` (113 test files passed, 1 skipped; 1514 tests passed, 24 skipped); Worker version `e766d37d-62b4-425c-9a99-bab31984b42f`. Production not touched.
 - **Checked:** `/healthz` `{"status":"ok"}`; the live sign-in page at 390 px shows the title, the age and consent boxes, the Google button, Continue as guest and Privacy, with no script errors. Google sign-in itself not tried.
 - **Rollback:** `npx wrangler rollback 42f5f90e-1d07-41ec-a419-f564169f7071 --env staging`.
 - **Open:** the consent wording still waits for legal review (the line saying so now shows on My Profile only). Legal sign-off: none.
 
 ## Staging: optional sign-in screen at launch, Panchang reference tests, layout fixes — 11 Dec 2026
 
-- **Source and environment:** commit `4e365ac` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging`; Worker version `42f5f90e-1d07-41ec-a419-f564169f7071`. Production not touched.
+- **Source and environment:** commit `4e365ac` on `fix/smoke-test-public-api-404` (now on `main`). Staging only, `npm run ship:staging`; Worker version `42f5f90e-1d07-41ec-a419-f564169f7071`. Production not touched.
 - **Checked:** gate 113 test files passed, 1 skipped; 1514 tests passed, 24 skipped. After deploy `/healthz` `{"status":"ok"}`; the live entry script matches the local build; Sign in, Ghats, Weather and the introduction load at 390 px in headless Edge with no script errors; the introduction's Skip leads to sign-in; the Ghats filters fit.
 - **Rollback:** `npx wrangler rollback fdd84cf7-d9ab-4776-9ba2-331b4b01ae6c --env staging`.
 - **Open:** Google sign-in on the new screen not tried; not checked on a real phone; te/hi strings need native review (OQ-079); consent wording on the sign-in controls is still waiting for legal review. Legal sign-off: none.
 
 ## Staging: river strip removed, live-location wording hidden where it is off — 11 Dec 2026
 
-- **Source and environment:** commit `76b1c47` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm ci` then `npm run ship:staging`; Worker version `fdd84cf7-d9ab-4776-9ba2-331b4b01ae6c`. Production not touched.
+- **Source and environment:** commit `76b1c47` on `fix/smoke-test-public-api-404` (now on `main`). Staging only, `npm ci` then `npm run ship:staging`; Worker version `fdd84cf7-d9ab-4776-9ba2-331b4b01ae6c`. Production not touched.
 - **Checked after deploy:** `/healthz` `{"status":"ok"}`; the live entry script matches the local build; Group, Help, Conditions and Map load in headless Edge with no script errors; no wave strip. Staging keeps live location on, so its wording is unchanged there.
 - **Rollback:** `npx wrangler rollback ea71eb0b-ca27-40f0-b799-279a1f83a5a2 --env staging`.
 - **Database:** `0016_group_request.sql` (added 9 Dec, not applied by the deploy) was then applied to staging D1 with the Lead's go-ahead; `wrangler d1 migrations list --env staging --remote` reports no migrations to apply. Join requests were not tried afterwards.

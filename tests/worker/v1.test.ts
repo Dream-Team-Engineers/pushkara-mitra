@@ -204,6 +204,30 @@ describe('SOS intake', () => {
     }
     expect(last).toBe(429);
   });
+
+  it('uses the shared rate-limit bindings when they are configured', async () => {
+    const keys: string[] = [];
+    const deny = {
+      limit: ({ key }: { key: string }) => {
+        keys.push(key);
+        return Promise.resolve({ success: false });
+      },
+    };
+    const allow = { limit: () => Promise.resolve({ success: true }) };
+    const withBindings: Env = { ...ENABLED, SOS_RATE_LIMIT: deny, API_RATE_LIMIT: allow };
+    const sos = await post(
+      '/api/v1/sos',
+      { requestId: 'binding-sos-1x', category: 'other' },
+      undefined,
+      withBindings,
+    );
+    expect(sos.status).toBe(429);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^sos\|/);
+    const apiDenied: Env = { ...ENABLED, API_RATE_LIMIT: deny };
+    expect((await call('/api/v1/me', {}, apiDenied)).status).toBe(429);
+    expect(keys[1]).toMatch(/^v1\|/);
+  });
 });
 
 describe('signed-in routes', () => {

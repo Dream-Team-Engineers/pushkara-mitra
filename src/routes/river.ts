@@ -18,6 +18,11 @@ import { envFlags } from '../flags';
  * missing or not https, or no fresh reading, it answers 404 and the screen falls back to volunteer
  * reports or "No data". Nothing about the reader is sent or stored and no user input reaches upstream.
  *
+ * Second source, for when no feed address is set: staff copy the morning bulletin's readings into the
+ * CMS Google Sheet tab `river_gauge`, the 15-minute cron stores them in D1 (cms_river_gauge, migration
+ * 0017), and this route reads them from there. The same freshness and plausibility checks apply, so a
+ * row nobody updated stops showing after 12 hours. The flag still decides whether anything is shown.
+ *
  * Feed contract (JSON): { stations: [{ id, levelM, warningM, dangerM, trend?, observedAt }] } where id
  * is `rajahmundry` or `dowleswaram`, levels are metres, and observedAt is an ISO 8601 time.
  * The level words come from the gauge's own thresholds: below warning = normal, from warning up to
@@ -123,6 +128,43 @@ export function parseRiverFeed(body: unknown, now: number): readonly RiverReadin
 
 export type RiverFetcher = (url: string, init: RequestInit) => Promise<Response>;
 
+interface GaugeRow {
+  readonly station: string;
+  readonly level_m: number;
+  readonly warning_m: number;
+  readonly danger_m: number;
+  readonly trend: string | null;
+  readonly observed_at: string;
+}
+
+/**
+ * Readings the Sheet sync stored, shaped as the feed contract so they pass the same checks. A missing
+ * table (migration 0017 not applied) or any read error gives no readings, never an error page.
+ */
+export async function readStoredRiver(
+  db: D1Database,
+  now: number,
+): Promise<readonly RiverReading[]> {
+  try {
+    const { results } = await db
+      .prepare(
+        'SELECT station, level_m, warning_m, danger_m, trend, observed_at FROM cms_river_gauge',
+      )
+      .all<GaugeRow>();
+    const stations = results.map((row) => ({
+      id: row.station,
+      levelM: row.level_m,
+      warningM: row.warning_m,
+      dangerM: row.danger_m,
+      trend: row.trend,
+      observedAt: row.observed_at,
+    }));
+    return parseRiverFeed({ stations }, now);
+  } catch {
+    return [];
+  }
+}
+
 function answer(items: readonly RiverReading[], fetchedAt: number): Response {
   return Response.json(
     { kind: 'river', fetchedAt: new Date(fetchedAt).toISOString(), items },
@@ -136,11 +178,16 @@ export async function handlePublicRiver(
   fetcher: RiverFetcher = (input, init) => fetch(input, init),
   store: Store<readonly RiverReading[]> | null = null,
   now: () => number = Date.now,
+  db: D1Database | null = null,
 ): Promise<Response> {
   if (parseStrictQuery(url, []) === null) return publicError('INVALID_QUERY', 400);
   // Fails closed until the owner has decided the labelling and recorded the source terms (OQ-053).
-  if (!envFlags(env).isEnabled('river') || !validFeedUrl(env.RIVER_FEED_URL)) {
-    return publicError('CONTENT_UNAVAILABLE', 404);
+  if (!envFlags(env).isEnabled('river')) return publicError('CONTENT_UNAVAILABLE', 404);
+  if (!validFeedUrl(env.RIVER_FEED_URL)) {
+    if (db === null) return publicError('CONTENT_UNAVAILABLE', 404);
+    const time = now();
+    const items = await readStoredRiver(db, time);
+    return items.length === 0 ? publicError('CONTENT_UNAVAILABLE', 404) : answer(items, time);
   }
   const held = (await store?.read()) ?? null;
   if (held !== null && now() < held.freshUntil) return answer(held.value, held.confirmedAt);

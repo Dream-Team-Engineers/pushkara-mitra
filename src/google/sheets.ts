@@ -19,7 +19,13 @@ export const SHEET_TABS = [
   'darshan_timings',
   'translations_override',
 ] as const;
-export type SheetTab = (typeof SHEET_TABS)[number];
+/**
+ * The river gauge tab is synced on its own (only where FLAG_RIVER is on and no RIVER_FEED_URL is set),
+ * so a Sheet without that tab never breaks the notice or timetable syncs.
+ */
+export const RIVER_TAB = 'river_gauge';
+export type SheetTab = (typeof SHEET_TABS)[number] | typeof RIVER_TAB;
+const KNOWN_TABS: readonly string[] = [...SHEET_TABS, RIVER_TAB];
 
 const NOTICE_TABS: readonly SheetTab[] = ['notices'];
 const TIMETABLE_TABS: readonly SheetTab[] = [
@@ -137,6 +143,49 @@ export const translationOverrideRowSchema = z.object({
   verified_on: verifiedDateSchema,
 });
 
+/**
+ * One row per gauge, copied by staff from the CWC daily flood bulletin. Levels are metres. observed_at
+ * must carry its time zone (e.g. 2026-12-11T08:00+05:30) so the reading is never shifted. source names
+ * the bulletin and its date. Freshness and plausibility are checked again when the route reads it.
+ */
+const metres = z
+  .string()
+  .trim()
+  .regex(/^-?\d{1,3}(\.\d{1,3})?$/, 'must be metres, e.g. 14.25')
+  .transform(Number);
+
+export const riverGaugeRowSchema = z.object({
+  station: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .pipe(z.enum(['rajahmundry', 'dowleswaram'])),
+  level_m: metres,
+  warning_m: metres,
+  danger_m: metres,
+  trend: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .optional()
+    .transform((v) => (v === undefined || v === '' ? null : v))
+    .refine(
+      (v) => v === null || v === 'rising' || v === 'steady' || v === 'falling',
+      'trend must be rising, steady or falling',
+    ),
+  observed_at: z
+    .string()
+    .trim()
+    .regex(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:\d{2})$/,
+      'observed_at must be ISO 8601 with a time zone',
+    )
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'observed_at must be a valid time')
+    .transform((v) => new Date(Date.parse(v)).toISOString()),
+  source: z.string().trim().min(1).max(200),
+});
+
+export type RiverGaugeRow = z.infer<typeof riverGaugeRowSchema>;
 export type NoticeRow = z.infer<typeof noticeRowSchema>;
 export type TimetableRow = z.infer<typeof timetableRowSchema>;
 export type DarshanRow = z.infer<typeof darshanRowSchema>;
@@ -233,7 +282,7 @@ async function writeFetchLog(
 function tabFromRange(range: string | undefined, fallback: SheetTab): SheetTab {
   if (range === undefined) return fallback;
   const raw = (range.split('!')[0] ?? '').replace(/^'+|'+$/g, '').trim();
-  return (SHEET_TABS as readonly string[]).includes(raw) ? (raw as SheetTab) : fallback;
+  return KNOWN_TABS.includes(raw) ? (raw as SheetTab) : fallback;
 }
 
 export async function syncSheetsTabs(
@@ -408,6 +457,35 @@ export async function syncSheetsTabs(
             ),
         );
       }
+    } else if (tab === RIVER_TAB) {
+      const res = parseSheetRows(values, riverGaugeRowSchema);
+      // One reading per station: a repeated station keeps its first row and the rest are skipped.
+      const seen = new Set<string>();
+      const rows = res.valid.filter((row) => !seen.has(row.station) && seen.add(row.station));
+      rowsOk += rows.length;
+      rowsSkipped += res.skipped.length + (res.valid.length - rows.length);
+      for (const s of res.skipped) skippedNotes.push(`${tab}#${String(s.rowNumber)}(${s.reason})`);
+      if (rows.length !== res.valid.length) skippedNotes.push(`${tab}(duplicate station)`);
+      statements.push(db.prepare('DELETE FROM cms_river_gauge'));
+      for (const row of rows) {
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO cms_river_gauge (station, level_m, warning_m, danger_m, trend, observed_at, source, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(
+              row.station,
+              row.level_m,
+              row.warning_m,
+              row.danger_m,
+              row.trend,
+              row.observed_at,
+              row.source,
+              nowIso,
+            ),
+        );
+      }
     } else {
       const res = parseSheetRows(values, translationOverrideRowSchema);
       rowsOk += res.valid.length;
@@ -474,4 +552,13 @@ export function syncAllSheets(
   nowMs: number = Date.now(),
 ): Promise<SyncResult> {
   return syncSheetsTabs(env, SHEET_TABS, 'sheets:all', fetcher, nowMs);
+}
+
+/** River gauge readings from the `river_gauge` tab into cms_river_gauge (needs migration 0017). */
+export function syncRiverFromSheets(
+  env: SheetsSyncEnv,
+  fetcher: typeof fetch = fetch,
+  nowMs: number = Date.now(),
+): Promise<SyncResult> {
+  return syncSheetsTabs(env, [RIVER_TAB], 'sheets:river', fetcher, nowMs);
 }
