@@ -61,13 +61,11 @@ async function overpass(body) {
   throw new Error(`Overpass failed: ${lastError}`);
 }
 
-// With category names given, keep every place of the other categories exactly as it is.
-const kept =
-  only.length === 0
-    ? []
-    : JSON.parse(readFileSync(output, 'utf8')).places.filter(
-        (place) => !categories.includes(place.category),
-      );
+// With category names given, keep every place of the other categories exactly as it is. Travel places
+// (category "transport") come from scripts/build-transport-places.mjs, not Overpass, so they are always kept.
+const kept = JSON.parse(readFileSync(output, 'utf8')).places.filter((place) =>
+  only.length === 0 ? place.category === 'transport' : !categories.includes(place.category),
+);
 const places = [...kept];
 const seen = new Set(kept.map((place) => place.id));
 for (const category of categories) {

@@ -19,6 +19,9 @@ import { FlipList } from '../../shared/ui/motion/FlipList';
 import { Skeleton } from '../../shared/ui/Status';
 import { HubCard } from './HubCard';
 
+/** Opens the map on railway stations, the airport and bus stands (OpenStreetMap, unverified). */
+const TRANSPORT_ON_MAP = `${hrefFor('map')}?show=transport`;
+
 const ICON: Readonly<Record<GuideMode, IconName>> = {
   train: 'train',
   bus: 'bus',
@@ -138,7 +141,11 @@ export default function TravelGuide() {
                     <a class="button button--secondary" href={hrefFor('map')}>
                       {t('travel.routeOnMap')}
                     </a>
-                  ) : null}
+                  ) : (
+                    <a class="button button--secondary" href={TRANSPORT_ON_MAP}>
+                      <Icon name="map" /> {t('travel.transportOnMap')}
+                    </a>
+                  )}
                 </div>
               </details>
             );

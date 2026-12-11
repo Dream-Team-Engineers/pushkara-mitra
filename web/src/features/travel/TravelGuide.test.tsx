@@ -93,4 +93,11 @@ describe('Travel guide', () => {
     expect(html).toContain('3.2 km');
     expect(html).toContain('href="#/map"');
   });
+
+  it('links the train, bus and flight accordions to the travel places on the map', async () => {
+    await setLocale('en');
+    const html = render(<TravelGuide />);
+    expect(html.split('href="#/map?show=transport"').length - 1).toBe(3);
+    expect(html).toContain(t('travel.transportOnMap'));
+  });
 });

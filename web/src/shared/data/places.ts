@@ -1,17 +1,31 @@
 /**
- * Map places (ghats, temples, hospitals, food and places to stay). The file is built by scripts/build-map-places.mjs from
+ * Map places (ghats, temples, hospitals, food, places to stay, and railway stations, the airport and bus
+ * stands). The file is built by scripts/build-map-places.mjs and scripts/build-transport-places.mjs from
  * OpenStreetMap (ODbL) and served as a static file from this site. Every place is unverified
  * until someone confirms it; nothing here is official guidance. Feature code does not touch the
  * network, so the request lives here with the other data clients.
  */
 export const PLACES_PATH = '/maps/places.json';
 
-export const PLACE_CATEGORIES = ['ghat', 'temple', 'hospital', 'food', 'stay'] as const;
+export const PLACE_CATEGORIES = [
+  'ghat',
+  'temple',
+  'hospital',
+  'food',
+  'stay',
+  'transport',
+] as const;
 export type PlaceCategory = (typeof PLACE_CATEGORIES)[number];
+
+/** Kind of travel place, for places in the `transport` category. */
+export const TRANSPORT_MODES = ['rail', 'air', 'bus'] as const;
+export type TransportMode = (typeof TRANSPORT_MODES)[number];
 
 export interface Place {
   readonly id: string;
   readonly category: PlaceCategory;
+  /** Railway station, airport or bus stand; only on `transport` places. */
+  readonly mode?: TransportMode;
   readonly name: string;
   readonly nameTe?: string;
   readonly nameHi?: string;
@@ -46,6 +60,10 @@ function parsePlace(raw: unknown): Place | null {
   const nameTe = text(row['nameTe']);
   const nameHi = text(row['nameHi']);
   const area = text(row['area']);
+  const mode =
+    category === 'transport' ? TRANSPORT_MODES.find((value) => value === row['mode']) : undefined;
+  // A travel place without a known kind would get the wrong icon and label: leave it out.
+  if (category === 'transport' && mode === undefined) return null;
   return {
     id,
     category,
@@ -55,6 +73,7 @@ function parsePlace(raw: unknown): Place | null {
     ...(nameTe === undefined ? {} : { nameTe }),
     ...(nameHi === undefined ? {} : { nameHi }),
     ...(area === undefined ? {} : { area }),
+    ...(mode === undefined ? {} : { mode }),
     ...(row['approx'] === true ? { approx: true } : {}),
   };
 }

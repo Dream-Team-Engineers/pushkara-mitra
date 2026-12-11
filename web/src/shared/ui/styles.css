@@ -5803,3 +5803,7 @@ a.qcard:active,
   margin-inline-start: auto;
   justify-content: flex-end;
 }
+
+.map-pin--transport {
+  background: linear-gradient(145deg, #2f7fb8, #12507d);
+}

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadPlaces, parsePlaces, resetPlacesCache } from './places';
 
@@ -21,6 +23,47 @@ describe('parsePlaces', () => {
       'text',
     ];
     expect(parsePlaces({ places: rows }).map((place) => place.id)).toEqual(['node/1']);
+  });
+
+  it('keeps a travel place with its kind and drops one without a known kind', () => {
+    const station = { ...good, id: 'node/7', category: 'transport', name: 'Godavari' };
+    const rows = [
+      { ...station, mode: 'rail' },
+      { ...station, id: 'node/8', mode: 'boat' },
+      { ...station, id: 'node/9' },
+      { ...good, id: 'node/10', mode: 'rail' },
+    ];
+    const parsed = parsePlaces({ places: rows });
+    expect(parsed.map((place) => place.id)).toEqual(['node/7', 'node/10']);
+    expect(parsed[0]).toMatchObject({ category: 'transport', mode: 'rail' });
+    // A kind is only kept on travel places.
+    expect(parsed[1]).not.toHaveProperty('mode');
+  });
+
+  it('ships railway stations, the airport and bus stands inside the map area', () => {
+    const file = JSON.parse(
+      readFileSync(resolve(process.cwd(), 'web/public/maps/places.json'), 'utf8'),
+    ) as {
+      readonly verified: boolean;
+      readonly places: readonly unknown[];
+    };
+    expect(file.verified).toBe(false);
+    const transport = parsePlaces(file).filter((place) => place.category === 'transport');
+    expect(transport.length).toBe(
+      file.places.filter((row) => (row as { category?: unknown }).category === 'transport').length,
+    );
+    const names = (mode: string) =>
+      transport.filter((place) => place.mode === mode).map((place) => place.name);
+    expect(names('rail')).toEqual(expect.arrayContaining(['Rajahmundry', 'Godavari', 'Kovvur']));
+    expect(names('air')).toEqual(['Rajahmundry Airport Terminal']);
+    expect(names('bus')).toEqual(expect.arrayContaining(['APSRTC Bus Station, Rajamahendravaram']));
+    for (const place of transport) {
+      expect(place.id).toMatch(/^(node|way|relation)\/\d+$/);
+      expect(place.lng).toBeGreaterThanOrEqual(81.6);
+      expect(place.lng).toBeLessThanOrEqual(81.95);
+      expect(place.lat).toBeGreaterThanOrEqual(16.88);
+      expect(place.lat).toBeLessThanOrEqual(17.28);
+    }
   });
 
   it('returns nothing for a body that is not a place list', () => {

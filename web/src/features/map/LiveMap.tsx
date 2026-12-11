@@ -16,7 +16,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { Place } from '../../shared/data/places';
 import type { MapFocus } from '../../shared/map/focusTarget';
 import { Icon } from '../../shared/ui/Icon';
-import { PLACE_ICON } from './placeIcons';
+import { placeIcon } from './placeIcons';
 import type { DevicePosition } from '../../shared/location/deviceLocation';
 import { t } from '../../shared/i18n/i18n';
 import {
@@ -287,7 +287,7 @@ export function LiveMap({
         element.type = 'button';
         element.className = `map-pin map-pin--${place.category}`;
         element.setAttribute('aria-label', latest.current.placeLabel(place));
-        render(<Icon name={PLACE_ICON[place.category]} size={18} />, element);
+        render(<Icon name={placeIcon(place)} size={18} />, element);
         element.addEventListener('click', () => {
           latest.current.onSelect?.(place.id);
         });

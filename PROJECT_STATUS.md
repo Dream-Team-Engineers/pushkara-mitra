@@ -1,8 +1,16 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
-## Branch: gap fixes from the 11 Dec code review — 11 Dec 2026
+## Map: railway stations, airport and bus stands — 11 Dec 2026
 
-- **Source and environment:** same branch `dev1/launch-tasks-2026-12-11`, second commit (pushed, not merged). Not deployed; no flag changed in any environment; no migration applied anywhere.
+- **Source and environment:** commit on `main` after `af81faf`, deployed to staging by the "Deploy staging" workflow. Production not touched; no flag changed; no migration.
+- **What changed:** the Map has a sixth chip, Travel, with 10 railway stations (Rajahmundry, Godavari, Kovvur, Nidadavolu Junction and six smaller stations), the Rajahmundry Airport terminal and 8 bus stands (APSRTC stations at Rajamahendravaram, Kovvur, Nidadavolu, Seethanagaram, Gokavaram and Polavaram, plus the Gokavaram and Kotipalli bus stands). Each pin shows a train, plane or bus icon and its kind in the label. The Travel page's train, bus and flight sections link straight to this view (`#/map?show=transport`).
+- **Where the positions come from:** OpenStreetMap (ODbL), read from the map archive the site already serves (`web/public/maps/godavari.pmtiles`) by the new `scripts/build-transport-places.mjs`; no new data source and no network needed. Unverified like every other map place; not official guidance. The official APSRTC Rajamahendravaram bus station name stays "awaiting" on the Travel page (OQ-055).
+- **Open:** native review of the new Telugu and Hindi labels (OQ-078). Legal sign-off: none (OSM attribution, OQ-036).
+- **Rollback:** `git revert` the commit, or `npx wrangler rollback --env staging`.
+
+## Merged: gap fixes from the 11 Dec code review — 11 Dec 2026
+
+- **Source and environment:** branch `dev1/launch-tasks-2026-12-11`, second commit `af81faf`, merged to `main` on 11 Dec and deployed to staging by the "Deploy staging" workflow (check, browser smoke test and `/healthz` passed; Worker version `11fa36c7-02fb-4daa-9bba-fe57c0fb4135`). Production not touched; no flag changed in any environment; no migration applied anywhere (0017 is not on the staging database yet). The three rate-limit bindings were accepted on deploy.
 - **Ghats banner river wave:** no longer a fixed "Rising" wave. It shows the most severe official gauge reading, or a flat "no data" line while the river service is off (`web/src/features/ghats/GhatsHero.tsx`, new test).
 - **Request limits:** `/api/v1` (groups, messages, partners) and SOS now use Workers rate-limit bindings when present, like sign-in already did. `wrangler.toml` adds `AUTH_RATE_LIMIT` (30/min), `API_RATE_LIMIT` (60/min) and `SOS_RATE_LIMIT` (10/min) to preview, staging and production, each with its own `namespace_id`. Counted per Cloudflare location across Worker copies, not worldwide; takes effect on each environment's next deploy. Free-plan availability is not stated by Cloudflare; the in-memory limiter remains the fallback. Guard: `tests/guards/rate-limits.test.ts`.
 - **River level feed:** a second source beside `RIVER_FEED_URL`: staff copy the CWC daily bulletin into the CMS Sheet tab `river_gauge`, the 15-minute cron stores it in D1 (new migration `0017_river_gauge.sql`, not applied anywhere), and `/api/public/river` serves readings up to 12 hours old. Runs only with `FLAG_RIVER` on (off everywhere). Staff guide: `docs/operations/river-gauge-sheet.md`. Source decision still OQ-053.
@@ -14,9 +22,9 @@
 - **Tests (Linux cloud machine, 11 Dec 2026):** `npm run gate` exit 0: lint, typecheck and format clean; 119 test files passed, 1590 tests passed; size budget within limits; 175 routing cases passed. `npx vitest run --coverage` passed its new floors. `wrangler deploy --dry-run` for preview, staging and production accepted the three rate-limit bindings. `npm run smoke:web` not run here (no Chrome on this machine); CI runs it. Not checked by sight on a phone.
 - **Rollback:** do not merge, or `git revert` the commit.
 
-## Branch: Dev1 launch tasks N12, N9, UI2 (M3 and M4 checked) — 11 Dec 2026
+## Merged: Dev1 launch tasks N12, N9, UI2 (M3 and M4 checked) — 11 Dec 2026
 
-- **Source and environment:** branch `dev1/launch-tasks-2026-12-11` (pushed, not merged). Not deployed: staging and production not touched, no flag changed in any environment.
+- **Source and environment:** branch `dev1/launch-tasks-2026-12-11` commit `8e02460`, merged to `main` on 11 Dec and on staging with `af81faf`. Production not touched, no flag changed in any environment.
 - **N12 (prototype leftovers):** confirmed off. Production sets none of `FLAG_PILGRIM_PASS`, `FLAG_SOS`, `FLAG_PHOTO_UPLOAD`, `FLAG_MISSING_PERSON_REPORTS`, `FLAG_PAYMENTS`, `FLAG_DONATIONS`, `FLAG_CROWD`, `FLAG_HELP_POINTS`, and the frontend keeps Pilgrim Pass, SOS dispatch, photo upload, missing persons, partner contact forms, payments and donations as literal `false`. New guard `tests/guards/v1-scope.test.ts` pins all of this.
 - **N9 (help points):** kept off in production (pinned by the same guard). The district Hospitals list (eastgodavari.ap.gov.in, public utilities) is the likely official source, but it could not be read from the agent's environment, so the data was not changed.
 - **M3 (rituals):** the 6:45 PM Pushkar Ghat harathi added in `0b144e4` is the only timing on the district Cultural Tourism page (OQ-081 updated). No official Pushkaralu 2027 ritual schedule found.

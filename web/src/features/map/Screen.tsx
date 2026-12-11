@@ -8,6 +8,7 @@ import {
   PLACE_CATEGORIES,
   type Place,
   type PlaceCategory,
+  type TransportMode,
 } from '../../shared/data/places';
 import {
   osmPointUrl,
@@ -53,7 +54,7 @@ import { Spinner } from '../../shared/ui/Status';
 import { theme } from '../../shared/ui/theme';
 import type { LiveMapProps } from './LiveMap';
 import { flavorFor, MAP_BOUNDS } from './mapStyle';
-import { PLACE_ICON } from './placeIcons';
+import { PLACE_ICON, placeIcon } from './placeIcons';
 
 /**
  * Maps. The base map is public: when the regional archive is on this site (/maps/godavari.pmtiles)
@@ -88,7 +89,25 @@ const CATEGORY_KEY = {
   hospital: 'map.cat.hospital',
   food: 'map.cat.food',
   stay: 'map.cat.stay',
+  transport: 'map.cat.transport',
 } as const satisfies Record<PlaceCategory, MessageKey>;
+const MODE_KEY = {
+  rail: 'map.mode.rail',
+  air: 'map.mode.air',
+  bus: 'map.mode.bus',
+} as const satisfies Record<TransportMode, MessageKey>;
+
+/** What kind of place this is, in words: "Railway station" for a travel place, else its category. */
+function kindLabel(place: Pick<Place, 'category' | 'mode'>): string {
+  return t(place.mode === undefined ? CATEGORY_KEY[place.category] : MODE_KEY[place.mode]);
+}
+
+/** The first view, from the address: `#/map?show=transport` opens on that kind of place. */
+export function filterFromHash(hash: string): Filter {
+  const query = hash.split('?')[1] ?? '';
+  const show = new URLSearchParams(query).get('show');
+  return PLACE_CATEGORIES.find((category) => category === show) ?? 'main';
+}
 
 function placeName(place: Place): string {
   if (locale.value === 'te') return place.nameTe ?? place.name;
@@ -103,7 +122,7 @@ function onMap(place: Place): boolean {
 }
 
 function pinLabel(place: Place): string {
-  return `${placeName(place)}, ${t(CATEGORY_KEY[place.category])}`;
+  return `${placeName(place)}, ${kindLabel(place)}`;
 }
 
 /** Straight-line distance in km. Computed on this phone only, from a position that is never stored. */
@@ -182,12 +201,12 @@ function PlaceList({
             class={place.id === selectedId ? 'card place-card is-selected' : 'card place-card'}
           >
             <span class={`map-pin map-pin--${place.category} map-pin--legend`} aria-hidden="true">
-              <Icon name={PLACE_ICON[place.category]} size={16} />
+              <Icon name={placeIcon(place)} size={16} />
             </span>
             <div class="place-card__text">
               <p class="card__title">{placeName(place)}</p>
               <p class="card__meta">
-                {t(CATEGORY_KEY[place.category])}
+                {kindLabel(place)}
                 {place.area === undefined ? '' : ' · ' + place.area}
                 {km === null ? '' : ' · ' + t('map.places.away', { km: km.toFixed(1) })}
               </p>
@@ -456,13 +475,21 @@ function GroupCard({
 
 /**
  * The picture on the place card. There are no photos of the individual places, so it is an
- * illustration of the kind of place: a temple drawing, a symbol for hospitals, food and stays, else the river.
+ * illustration of the kind of place: a temple drawing, a symbol for hospitals, food, stays and
+ * travel places (a train, plane or bus), else the river.
  */
-function PlacePicture({ category }: { readonly category: PlaceCategory | undefined }) {
-  if (category === 'hospital' || category === 'food' || category === 'stay') {
+function PlacePicture({ place }: { readonly place: Place | undefined }) {
+  const category = place?.category;
+  if (
+    place !== undefined &&
+    (category === 'hospital' ||
+      category === 'food' ||
+      category === 'stay' ||
+      category === 'transport')
+  ) {
     return (
-      <span class={`fg-place__symbol fg-place__symbol--${category}`} aria-hidden="true">
-        <Icon name={PLACE_ICON[category]} size={36} />
+      <span class={`fg-place__symbol fg-place__symbol--${place.category}`} aria-hidden="true">
+        <Icon name={placeIcon(place)} size={36} />
       </span>
     );
   }
@@ -628,7 +655,9 @@ export default function MapScreen() {
   const attempt = useSignal(0);
   const outside = useSignal(false);
   const places = useSignal<readonly Place[]>([]);
-  const filter = useSignal<Filter>('main');
+  const filter = useSignal<Filter>(
+    typeof window === 'undefined' ? 'main' : filterFromHash(window.location.hash),
+  );
   const selectedId = useSignal<string | null>(null);
 
   useEffect(() => {
@@ -692,9 +721,7 @@ export default function MapScreen() {
           subtitle:
             from !== null
               ? t('map.places.away', { km: distanceKm(from, target).toFixed(1) })
-              : (focused?.subtitle ??
-                (target as Place).area ??
-                t(CATEGORY_KEY[(target as Place).category])),
+              : (focused?.subtitle ?? (target as Place).area ?? kindLabel(target as Place)),
           lat: target.lat,
           lng: target.lng,
         };
@@ -810,7 +837,7 @@ export default function MapScreen() {
           <div class="map-drawer" aria-hidden="true" />
           {card === null ? null : (
             <section class="fg-card fg-place" aria-label={card.name}>
-              <PlacePicture category={focused === null ? shown?.category : undefined} />
+              <PlacePicture place={focused === null ? shown : undefined} />
               <div class="fg-place__text">
                 <h2>{card.name}</h2>
                 <p>

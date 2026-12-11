@@ -2949,6 +2949,9 @@ html:root[data-theme='dark']
 .app[data-route='map'] .map-stage .map-pin--stay {
   background: #7e52a0;
 }
+.app[data-route='map'] .map-stage .map-pin--transport {
+  background: #1e6aa0;
+}
 .app[data-route='map'] .map-stage .map-pin.is-selected {
   width: 3.1rem;
   height: 3.1rem;
@@ -3653,6 +3656,9 @@ html:root[data-theme='dark']
 .map-tile--bed .icon {
   color: #7e52a0;
 }
+.map-tile--transport .icon {
+  color: #1e6aa0;
+}
 .map-tile .icon__fill {
   fill: none;
 }
@@ -4163,7 +4169,7 @@ html:root[data-theme='dark']
 .app[data-route='map'] .map-stage .map-pin {
   border: 3px solid #fff;
 }
-/* All five category chips fit on one row. */
+/* The category chips stay compact (the later rule lets them wrap). */
 .app[data-route='map'] .map-tiles .map-tile {
   padding: 4px;
   font-size: 10px;
@@ -5035,7 +5041,7 @@ html:root[data-theme='light']
   background: none;
 }
 
-/* Map: five category chips (ghats, temples, hospitals, food, stay) wrap into readable pills, with
+/* Map: six category chips (ghats, temples, hospitals, food, stay, travel) wrap into readable pills, with
    a colour for each kind, as in the owner's Live Map drawing. */
 .app[data-route='map'] .map-tiles {
   flex-wrap: wrap;
