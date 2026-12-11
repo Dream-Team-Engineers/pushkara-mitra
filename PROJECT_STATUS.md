@@ -2,7 +2,7 @@
 
 ## Staging deploy applies database changes — 11 Dec 2026
 
-- **What changed:** at the owner's choice, `.github/workflows/deploy-staging.yml` now runs `wrangler d1 migrations apply DB --env staging --remote` before deploying the Worker, then lists the migrations. This first run adds `0017_river_gauge.sql` to the staging database. If it fails, the deploy stops and staging keeps its previous version. `npm run db:apply:staging` does the same by hand.
+- **What changed:** at the owner's choice, `.github/workflows/deploy-staging.yml` now runs `wrangler d1 migrations apply DB --env staging --remote` before deploying the Worker, then lists the migrations. The first run (`4e91352`, run 48834425021) failed with Cloudflare error 7403: the CI token is not allowed to change D1, so `0017_river_gauge.sql` is still not on the staging database and that run did not deploy (staging stayed on `fe2d3826`). The step now warns instead of stopping the deploy, until the token gets D1 edit access (owner, in the Cloudflare dashboard) or someone runs the command by hand. `npm run db:apply:staging` does the same by hand.
 - **Not changed:** production migrations stay a manual, owner-approved step (`npm run db:apply:production`); a new guard in `tests/guards/migrations.test.ts` fails if any workflow applies migrations to production, and checks staging applies them before the deploy. No flag changed.
 
 ## Map: railway stations, airport and bus stands — 11 Dec 2026
