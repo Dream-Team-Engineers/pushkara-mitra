@@ -51,6 +51,18 @@ jobs:
       - run: npm ci
       - name: Build the frontend for staging (includes the public Google client ID; wrangler.toml serves dist/web)
         run: npm run build:web:staging
+      - name: Apply new database changes to staging (D1 migrations, before the code that needs them)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          # Staging only (owner's choice, 11 Dec 2026). Production migrations stay a manual step
+          # (npm run db:apply:production). tests/guards/migrations.test.ts keeps migrations
+          # expand-only, so applying them before the new code is safe for the running Worker.
+          # If this fails, the deploy stops here and staging keeps its previous version.
+          set -euo pipefail
+          npx wrangler d1 migrations apply DB --env staging --remote
+          npx wrangler d1 migrations list DB --env staging --remote
       - name: Deploy to staging
         id: deploy
         env:

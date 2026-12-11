@@ -15,6 +15,7 @@
     "ship:admin:staging": "npm run check && npx wrangler deploy -c wrangler.admin.toml --env staging",
     "ship:production": "npm run gate && npm run build:web:production && npx wrangler deploy --env production",
     "db:pending:staging": "wrangler d1 migrations list DB --env staging --remote",
+    "db:apply:staging": "wrangler d1 migrations apply DB --env staging --remote",
     "db:pending:production": "wrangler d1 migrations list DB --env production --remote",
     "db:apply:production": "wrangler d1 migrations apply DB --env production --remote",
     "dev": "vite build && wrangler dev",

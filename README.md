@@ -27,6 +27,6 @@ npm run dev        # build the frontend and run the Worker locally with wrangler
 
 ## Release
 
-Read `CLAUDE.md` first. Staging deploys from CI on every push to `main` (`.github/workflows/deploy-staging.yml`). Production is deployed by an owner with `npm run ship:production`, after checking pending database migrations with `npm run db:pending:production`. A proposal to deploy production from CI is in `docs/proposals/PRODUCTION_CI_DEPLOY.md`.
+Read `CLAUDE.md` first. Staging deploys from CI on every push to `main` (`.github/workflows/deploy-staging.yml`), which first applies any new D1 migrations to the staging database (`npm run db:apply:staging` does the same by hand). Production is deployed by an owner with `npm run ship:production`, after checking pending database migrations with `npm run db:pending:production`. A proposal to deploy production from CI is in `docs/proposals/PRODUCTION_CI_DEPLOY.md`.
 
 Current state of the work: `PROJECT_STATUS.md`. Open decisions: `docs/decisions/OPEN_QUESTIONS.md`.

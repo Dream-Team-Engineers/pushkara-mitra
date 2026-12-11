@@ -67,3 +67,22 @@ describe('migrations/', () => {
     }
   });
 });
+
+describe('where migrations are applied automatically', () => {
+  const workflow = (name: string): string =>
+    readFileSync(join(import.meta.dirname, '..', '..', '.github', 'workflows', name), 'utf8');
+
+  it('the staging deploy applies migrations to staging before it deploys the Worker', () => {
+    const staging = workflow('deploy-staging.yml');
+    const apply = staging.indexOf('npx wrangler d1 migrations apply DB --env staging --remote');
+    expect(apply).toBeGreaterThan(-1);
+    expect(apply).toBeLessThan(staging.indexOf('npx wrangler deploy --env staging'));
+  });
+
+  it('no workflow applies migrations to production (that stays a manual, approved step)', () => {
+    const dir = join(import.meta.dirname, '..', '..', '.github', 'workflows');
+    for (const name of readdirSync(dir).filter((file) => /\.ya?ml$/.test(file))) {
+      expect(workflow(name), name).not.toMatch(/migrations\s+apply[^\n]*--env\s+production/);
+    }
+  });
+});

@@ -25,4 +25,4 @@ FLAG_RIVER = "enabled"
 
 Shared request limits: the same branch adds three Workers rate-limit bindings per environment (`AUTH_RATE_LIMIT`, `API_RATE_LIMIT`, `SOS_RATE_LIMIT`). They are bindings, not flags, and start counting on the next deploy of each environment. Cloudflare's page does not say whether the binding is offered on Workers Free; if a deploy refuses it, remove the three `ratelimits` tables for that environment and the Worker falls back to its in-memory limits.
 
-Database: production D1 is missing `0016_group_request.sql` (applied to staging 9 Dec) and, once merged, `0017_river_gauge.sql`. Check with `npm run db:pending:production`; apply with `npm run db:apply:production` before the next production deploy. Both are expand-only.
+Database: production D1 is missing `0016_group_request.sql` (applied to staging 9 Dec) and, once merged, `0017_river_gauge.sql`. Check with `npm run db:pending:production`; apply with `npm run db:apply:production` before the next production deploy. Both are expand-only. Since 11 Dec the staging deploy applies new migrations to staging by itself; production stays manual.

@@ -1,5 +1,10 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## Staging deploy applies database changes — 11 Dec 2026
+
+- **What changed:** at the owner's choice, `.github/workflows/deploy-staging.yml` now runs `wrangler d1 migrations apply DB --env staging --remote` before deploying the Worker, then lists the migrations. This first run adds `0017_river_gauge.sql` to the staging database. If it fails, the deploy stops and staging keeps its previous version. `npm run db:apply:staging` does the same by hand.
+- **Not changed:** production migrations stay a manual, owner-approved step (`npm run db:apply:production`); a new guard in `tests/guards/migrations.test.ts` fails if any workflow applies migrations to production, and checks staging applies them before the deploy. No flag changed.
+
 ## Map: railway stations, airport and bus stands — 11 Dec 2026
 
 - **Source and environment:** commit on `main` after `af81faf`, deployed to staging by the "Deploy staging" workflow. Production not touched; no flag changed; no migration.
