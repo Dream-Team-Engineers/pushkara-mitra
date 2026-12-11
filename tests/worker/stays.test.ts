@@ -4,6 +4,7 @@ import {
   distanceFromGhatKm,
   handlePublicStays,
   parseOverpassStays,
+  safeWebsite,
   type LiveStay,
   type StaysFetcher,
 } from '../../src/routes/stays';
@@ -61,6 +62,45 @@ describe('parseOverpassStays', () => {
     expect(stays[1]?.area).toBe('Beach Road');
     expect(stays[0]?.mapUrl).toMatch(/^https:\/\/www\.openstreetmap\.org\/\?mlat=/);
     expect(distanceFromGhatKm(17.0084, 81.76695)).toBe(0);
+  });
+});
+
+describe('website tag', () => {
+  it('keeps a plain https address and drops tracking or affiliate parts', () => {
+    expect(safeWebsite(' https://hotel.example.in/rooms?aff=9#book ')).toBe(
+      'https://hotel.example.in/rooms',
+    );
+  });
+
+  it.each([
+    'http://hotel.example.in',
+    'javascript:alert(1)',
+    'https://user:pass@hotel.example.in',
+    'https://hotel.example.in:8443',
+    'https://192.168.1.1/',
+    'https://[::1]/',
+    'https://localhost/',
+    'https://xn--htel-5qa.example.in',
+    'www.hotel.example.in',
+    `https://hotel.example.in/${'a'.repeat(200)}`,
+    '',
+  ])('rejects %s', (value) => {
+    expect(safeWebsite(value)).toBeNull();
+  });
+
+  it('reads either OpenStreetMap website tag', () => {
+    const at = { type: 'node', lat: 17.01, lon: 81.77 };
+    const stays = parseOverpassStays({
+      elements: [
+        {
+          ...at,
+          id: 11,
+          tags: { name: 'A', tourism: 'hotel', 'contact:website': 'https://a.example.in' },
+        },
+        { ...at, id: 12, tags: { name: 'B', tourism: 'hotel' } },
+      ],
+    });
+    expect(stays.map((s) => s.website)).toEqual(['https://a.example.in/', null]);
   });
 });
 

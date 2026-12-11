@@ -196,6 +196,21 @@ export const SIGNIFICANCE: readonly SignificanceNote[] = [
   },
 ];
 
+/**
+ * The one ritual timing shown (owner confirmed 6:45 PM on 2026-12-11, OQ-081). A daily observance
+ * named on the district's Cultural Tourism page, not a Pushkaralu 2027 schedule.
+ */
+export const DAILY_HARATHI: SignificanceNote & { readonly url: string } = {
+  id: 'harathi',
+  text: L(
+    'Evening Godavari Harathi at Pushkar Ghat, 6:45 PM. This is not the Pushkaralu 2027 schedule, and the time can change. Check at the ghat.',
+    'పుష్కర ఘాట్ వద్ద సాయంత్రం గోదావరి హారతి, 6:45. ఇది పుష్కరాలు 2027 కార్యక్రమ పట్టిక కాదు; సమయం మారవచ్చు. ఘాట్ వద్ద నిర్ధారించుకోండి.',
+    'पुष्कर घाट पर शाम की गोदावरी आरती, 6:45 बजे। यह पुष्करालु 2027 की समय-सारणी नहीं है; समय बदल सकता है। घाट पर पुष्टि करें।',
+  ),
+  source: `${DISTRICT}: Cultural Tourism`,
+  url: 'https://eastgodavari.ap.gov.in/cultural-tourism/',
+};
+
 /** Link to one point on OpenStreetMap. Opens in a new tab; nothing is sent from here. */
 export function osmPointUrl(lat: number, lng: number): string {
   const la = lat.toFixed(5);

@@ -4,7 +4,7 @@ import { SHOW_SAMPLES } from '../../shared/flags/flags';
 import { Bi } from '../../shared/ui/Bi';
 import type { StayFixture } from '../../shared/data/fixtures';
 import { stayResource } from '../../shared/data/resources';
-import { STAY_LINKS } from '../../shared/data/sourceLinks';
+import { googleDirectionsUrl, STAY_LINKS } from '../../shared/data/sourceLinks';
 import { staysLiveResource, type LiveStay, type LiveStayKind } from '../../shared/data/stays';
 import { useResource } from '../../shared/data/useResource';
 import { formatNumber, pair, t, type MessageKey } from '../../shared/i18n/i18n';
@@ -124,6 +124,30 @@ function StayCard({ stay }: { readonly stay: StayFixture }) {
   );
 }
 
+/** A link out of the app, in a new tab. Nothing about the visitor is added to it. */
+function OutLink({
+  href,
+  icon,
+  children,
+}: {
+  readonly href: string;
+  readonly icon: 'map' | 'building';
+  readonly children: string;
+}) {
+  return (
+    <a
+      class="st-card__map"
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      referrerpolicy="no-referrer"
+    >
+      <Icon name={icon} size={18} />
+      <span>{children}</span>
+    </a>
+  );
+}
+
 function LiveStayCard({ stay }: { readonly stay: LiveStay }) {
   const km = t('stay.distanceFromGhat', { km: formatNumber(Number(stay.distanceKm.toFixed(1))) });
   const subtitle = [t(KIND_LABELS[stay.kind]), stay.area, km].filter(Boolean).join(' · ');
@@ -154,6 +178,14 @@ function LiveStayCard({ stay }: { readonly stay: LiveStay }) {
           <Icon name="map" size={18} />
           <span>{t('stay.osm.viewMap')}</span>
         </a>
+        <OutLink href={googleDirectionsUrl(stay.lat, stay.lng)} icon="map">
+          {t('stay.osm.directions')}
+        </OutLink>
+        {stay.website ? (
+          <OutLink href={stay.website} icon="building">
+            {t('stay.osm.website', { host: new URL(stay.website).hostname })}
+          </OutLink>
+        ) : null}
       </div>
       <SaveButton id={stay.id} name={stay.name} />
     </li>
@@ -223,6 +255,9 @@ export default function StayScreen() {
             <Bi k="stay.osm.heading" />
           </h2>
           <p class="note">{t('stay.osm.note')}</p>
+          {visibleLive.some((stay) => stay.website) ? (
+            <p class="note">{t('stay.osm.websiteNote')}</p>
+          ) : null}
           <FlipList orderKey={`${filter.value}:${visibleLive.map((s) => s.id).join(',')}`}>
             {visibleLive.map((stay) => (
               <LiveStayCard key={stay.id} stay={stay} />

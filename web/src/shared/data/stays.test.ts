@@ -26,6 +26,9 @@ describe('live stays client', () => {
     expect(isLiveStay({ ...STAY, distanceKm: -1 })).toBe(false);
     expect(isLiveStay({ ...STAY, kind: 'resort' })).toBe(false);
     expect(isLiveStay({ ...STAY, mapUrl: 'http://openstreetmap.org' })).toBe(false);
+    expect(isLiveStay({ ...STAY, website: null })).toBe(true);
+    expect(isLiveStay({ ...STAY, website: 'https://hotel.example.in/' })).toBe(true);
+    expect(isLiveStay({ ...STAY, website: 'javascript:alert(1)' })).toBe(false);
     expect(isLiveStay(null)).toBe(false);
   });
 

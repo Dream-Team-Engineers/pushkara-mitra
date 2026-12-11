@@ -3,7 +3,8 @@ import { SHOW_SAMPLES } from '../flags/flags';
 /**
  * Dated programme of Godavari Pushkaralu 2027 (26 Jun to 7 Jul 2027, IST). No official schedule is
  * published yet, so the entries below are labelled samples: they show in the staging build only
- * (OQ-044) and nothing here is presented as official. NEEDS REVIEW: replace with the organisers'
+ * (OQ-044) and nothing here is presented as official. There are no sample ritual timings: the one
+ * confirmed timing is DAILY_HARATHI (owner decision 2026-12-11, OQ-081). NEEDS REVIEW: replace with the organisers'
  * schedule and add the source before `verified` is set to true (see docs/decisions/OPEN_QUESTIONS.md).
  */
 export type ProgrammeKind = 'event' | 'ritual';
@@ -31,16 +32,10 @@ const sample = (
 ): ProgrammeItem => ({ id, kind, date, time, title, venue, verified: false });
 
 const SAMPLES: readonly ProgrammeItem[] = [
-  sample('p1', 'ritual', '2027-06-26', '05:30', '[Sample] First Pushkara snanam', '[Ghat]'),
   sample('p2', 'event', '2027-06-26', '10:00', '[Sample] Inauguration', '[Venue]'),
-  sample('p3', 'ritual', '2027-06-26', '18:30', '[Sample] Godavari harathi', '[Ghat]'),
-  sample('p4', 'ritual', '2027-06-27', '05:30', '[Sample] Pushkara snanam', '[Ghat]'),
   sample('p5', 'event', '2027-06-27', '17:00', '[Sample] Classical dance evening', '[Venue]'),
-  sample('p6', 'ritual', '2027-06-28', '06:00', '[Sample] Pitru tarpanam', '[Ghat]'),
   sample('p7', 'event', '2027-06-28', '18:00', '[Sample] Folk music programme', '[Venue]'),
-  sample('p8', 'ritual', '2027-06-28', '19:00', '[Sample] Godavari harathi', '[Ghat]'),
   sample('p9', 'event', '2027-07-07', '17:00', '[Sample] Closing ceremony', '[Venue]'),
-  sample('p10', 'ritual', '2027-07-07', '18:30', '[Sample] Concluding harathi', '[Ghat]'),
 ];
 
 export const PROGRAMME: readonly ProgrammeItem[] = SHOW_SAMPLES ? SAMPLES : [];

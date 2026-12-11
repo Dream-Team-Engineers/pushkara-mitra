@@ -4331,6 +4331,8 @@ html:root[data-theme='dark']
   color: var(--accent-text);
 }
 .st-card__map {
+  overflow-wrap: anywhere;
+  margin-inline-end: 14px;
   display: inline-flex;
   align-items: center;
   gap: 6px;

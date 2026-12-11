@@ -9,8 +9,8 @@ import { parseStrictQuery } from '../http/query';
  * Security & privacy:
  * - Fixed bounding box around the festival ghats; zero user input and zero user position.
  * - Distances are computed against the fixed Pushkar Ghat landmark (17.0084, 81.76695).
- * - Only public map fields (name, kind, distanceKm, area, OSM map URL) are kept — never prices,
- *   ratings, phone numbers or live availability.
+ * - Only public map fields (name, kind, distanceKm, area, OSM map URL, website) are kept — never
+ *   prices, ratings, phone numbers or live availability.
  * - Cached 12 hours in Worker memory and Cloudflare edge cache to stay polite to Overpass.
  */
 export const PUBLIC_STAYS_PATH = '/api/public/stays';
@@ -27,6 +27,8 @@ export interface LiveStay {
   readonly area: string | null;
   readonly source: string;
   readonly mapUrl: string;
+  /** The place's own website as tagged on OpenStreetMap. Crowd-sourced and not verified by us. */
+  readonly website: string | null;
 }
 
 const OVERPASS_ENDPOINTS: readonly string[] = [
@@ -51,6 +53,7 @@ const MAX_BYTES = 350_000;
 const MAX_ITEMS = 25;
 const MAX_NAME = 140;
 const MAX_AREA = 120;
+const MAX_WEBSITE = 200;
 
 /** State tourism lodging, which the public can book. */
 const GOVT_PATTERN = /\b(aptdc|haritha|tourism)\b/i;
@@ -113,6 +116,30 @@ function areaFromTags(tags: Record<string, unknown>): string | null {
   return [...new Set(parts)].join(', ').slice(0, MAX_AREA);
 }
 
+/**
+ * Anyone can edit OpenStreetMap, so a website tag is untrusted. Only a plain https address on a
+ * named host is kept: no credentials, port, IP address or look-alike (punycode) name. The query and
+ * fragment are dropped so no tracking or affiliate code is passed on (OQ-077).
+ */
+export function safeWebsite(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  if (text === '' || text.length > MAX_WEBSITE) return null;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '') return null;
+  if (url.port !== '') return null;
+  const host = url.hostname;
+  // A public name ends in letters; this also rejects IPv4, bracketed IPv6 and bare host names.
+  if (!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(host)) return null;
+  if (host.split('.').some((label) => label.startsWith('xn--'))) return null;
+  return `${url.origin}${url.pathname}`;
+}
+
 /** Parses Overpass JSON elements into deduplicated, distance-ranked public stay cards. */
 export function parseOverpassStays(body: unknown): readonly LiveStay[] {
   if (!isRecord(body) || !Array.isArray(body['elements'])) return [];
@@ -152,6 +179,7 @@ export function parseOverpassStays(body: unknown): readonly LiveStay[] {
       area: areaFromTags(tags),
       source: 'OpenStreetMap (ODbL)',
       mapUrl: `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=16/${la}/${lo}`,
+      website: safeWebsite(tags['website']) ?? safeWebsite(tags['contact:website']),
     });
   }
 

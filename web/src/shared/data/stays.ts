@@ -18,6 +18,8 @@ export interface LiveStay {
   readonly area: string | null;
   readonly source: string;
   readonly mapUrl: string;
+  /** Unverified website tag from OpenStreetMap. Absent in copies saved before it was added. */
+  readonly website?: string | null;
 }
 
 const STAYS_PATH = '/api/public/stays';
@@ -55,7 +57,10 @@ export function isLiveStay(value: unknown): value is LiveStay {
     typeof r['source'] === 'string' &&
     r['source'] !== '' &&
     typeof r['mapUrl'] === 'string' &&
-    isHttps(r['mapUrl'])
+    isHttps(r['mapUrl']) &&
+    (r['website'] === undefined ||
+      r['website'] === null ||
+      (typeof r['website'] === 'string' && isHttps(r['website'])))
   );
 }
 

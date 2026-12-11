@@ -10,7 +10,7 @@ import { useYouTubeVideos } from '../../shared/data/cms';
 import { useLiveLandmarks, type LandmarkCategory } from '../../shared/data/landmarks';
 import { useLiveNews, type NewsItem } from '../../shared/data/news';
 import { now } from '../../shared/data/time';
-import { CULTURE_LINKS, SIGNIFICANCE } from '../../shared/data/sourceLinks';
+import { CULTURE_LINKS, DAILY_HARATHI, SIGNIFICANCE } from '../../shared/data/sourceLinks';
 import {
   formatClock,
   formatDate,
@@ -596,6 +596,23 @@ function Sections({
   );
 }
 
+function DailyHarathi() {
+  const lang = locale.value;
+  return (
+    <section class="section" aria-labelledby="rituals-title">
+      <h2 id="rituals-title" class="section__title">
+        <Bi k="fg.cu.ritualTimings" />
+      </h2>
+      <p class="note" lang={lang}>
+        {DAILY_HARATHI.text[lang]}{' '}
+        <a href={DAILY_HARATHI.url} target="_blank" rel="noopener noreferrer">
+          {t('state.source', { source: DAILY_HARATHI.source })}
+        </a>
+      </p>
+    </section>
+  );
+}
+
 /**
  * Events, rituals and must-visit places, one choice at a time (owner request 2026-12-10). Events:
  * the schedule, upcoming events, official videos and news. Rituals: timings, today's Panchangam,
@@ -620,11 +637,7 @@ export default function UpdatesScreen() {
           if (section.value === 'rituals') {
             return (
               <>
-                <ProgrammeList
-                  items={ofKind(PROGRAMME, 'ritual')}
-                  headingId="rituals-title"
-                  heading="fg.cu.ritualTimings"
-                />
+                <DailyHarathi />
                 <PanchangStrip />
                 <Cards
                   items={filterUpdates(items, 'rituals')}
