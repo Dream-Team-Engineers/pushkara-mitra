@@ -1,5 +1,12 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## Staging: shorter sign-in page — 11 Dec 2026
+
+- **Source and environment:** commit `ee70958` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging` (113 test files passed, 1 skipped; 1514 tests passed, 24 skipped); Worker version `e766d37d-62b4-425c-9a99-bab31984b42f`. Production not touched.
+- **Checked:** `/healthz` `{"status":"ok"}`; the live sign-in page at 390 px shows the title, the age and consent boxes, the Google button, Continue as guest and Privacy, with no script errors. Google sign-in itself not tried.
+- **Rollback:** `npx wrangler rollback 42f5f90e-1d07-41ec-a419-f564169f7071 --env staging`.
+- **Open:** the consent wording still waits for legal review (the line saying so now shows on My Profile only). Legal sign-off: none.
+
 ## Staging: optional sign-in screen at launch, Panchang reference tests, layout fixes — 11 Dec 2026
 
 - **Source and environment:** commit `4e365ac` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging`; Worker version `42f5f90e-1d07-41ec-a419-f564169f7071`. Production not touched.
