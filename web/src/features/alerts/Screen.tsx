@@ -49,7 +49,7 @@ function NoticeCard({ notice }: { readonly notice: CmsNoticeItem }) {
 function Notifications() {
   return (
     <section class="section" aria-labelledby="alerts-group-title">
-      <h2 id="alerts-group-title" class="sf-heading">
+      <h2 id="alerts-group-title" class="section__title">
         <Icon name="bell" size={22} />
         <Bi k="fg.profile.notifications" />
       </h2>
@@ -106,8 +106,8 @@ export default function AlertsScreen() {
     <>
       <SafetyHeader />
       <section class="section" aria-labelledby="alerts-live-title">
-        <h2 id="alerts-live-title" class="sf-heading">
-          <Icon name="megaphone" size={24} />
+        <h2 id="alerts-live-title" class="section__title">
+          <Icon name="megaphone" size={22} />
           <Bi k="conditions.safety" />
         </h2>
         {alerts !== null && alerts.length > 0 ? (

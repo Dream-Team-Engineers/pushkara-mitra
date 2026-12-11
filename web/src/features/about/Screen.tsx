@@ -23,7 +23,7 @@ export default function AboutScreen() {
         <ul class="b-menu">
           <li>
             <a class="b-row" href={hrefFor('privacy')}>
-              <span class="b-tile">
+              <span class="link-card__icon">
                 <Icon name="shield" size={20} />
               </span>
               <span class="b-row__label">{t('account.privacyLink')}</span>
@@ -34,7 +34,7 @@ export default function AboutScreen() {
           </li>
           <li>
             <a class="b-row" href={hrefFor('settings')}>
-              <span class="b-tile">
+              <span class="link-card__icon">
                 <Icon name="book" size={20} />
               </span>
               <span class="b-row__label">{t('settings.about.title')}</span>
@@ -45,7 +45,7 @@ export default function AboutScreen() {
           </li>
           <li>
             <a class="b-row" href={hrefFor('credits')}>
-              <span class="b-tile">
+              <span class="link-card__icon">
                 <Icon name="book" size={20} />
               </span>
               <span class="b-row__label">{t('about.creditsLink')}</span>
@@ -64,7 +64,7 @@ export default function AboutScreen() {
           {QUICK_CARDS.map((card) => (
             <li key={card.id}>
               <a class="b-row" href={hrefFor(card.id)}>
-                <span class="b-tile">
+                <span class="link-card__icon">
                   <Icon name={card.icon} size={20} />
                 </span>
                 <span class="b-row__label">{t(card.title)}</span>

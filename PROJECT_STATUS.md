@@ -1,5 +1,17 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## Branch: Dev1 launch tasks N12, N9, UI2 (M3 and M4 checked) — 11 Dec 2026
+
+- **Source and environment:** branch `dev1/launch-tasks-2026-12-11` (pushed, not merged). Not deployed: staging and production not touched, no flag changed in any environment.
+- **N12 (prototype leftovers):** confirmed off. Production sets none of `FLAG_PILGRIM_PASS`, `FLAG_SOS`, `FLAG_PHOTO_UPLOAD`, `FLAG_MISSING_PERSON_REPORTS`, `FLAG_PAYMENTS`, `FLAG_DONATIONS`, `FLAG_CROWD`, `FLAG_HELP_POINTS`, and the frontend keeps Pilgrim Pass, SOS dispatch, photo upload, missing persons, partner contact forms, payments and donations as literal `false`. New guard `tests/guards/v1-scope.test.ts` pins all of this.
+- **N9 (help points):** kept off in production (pinned by the same guard). The district Hospitals list (eastgodavari.ap.gov.in, public utilities) is the likely official source, but it could not be read from the agent's environment, so the data was not changed.
+- **M3 (rituals):** the 6:45 PM Pushkar Ghat harathi added in `0b144e4` is the only timing on the district Cultural Tourism page (OQ-081 updated). No official Pushkaralu 2027 ritual schedule found.
+- **M4 (Stays links):** done in `0b144e4`; photos and booking links still wait on OQ-077; production deploy waits on the owner.
+- **UI2 (theme pass):** Help, Alerts and Settings sub-headings now use the shared sub-heading style (`section__title`); the Help location toggle's "on" colour is the theme brown instead of green; About's menu icons use the shared 44 px icon badge. Partner and Volunteers already used the shared styles; no change. Map left as it is. Unused `.sf-heading` and `.fg-contacts-title` rules removed.
+- **Blocked:** N2 (update) waits on the Lead's coordinates (`docs/content/ghat-coordinates-o7.md` still empty); N4b waits on N4 (OQ-055); N8c waits on N8a and N8b and the owner's go-ahead; N13d and N13f wait on N8c, N13e and a live environment.
+- **Tests (Linux cloud machine, 11 Dec 2026):** `npm ci`, then `npm run gate`: lint, typecheck and format clean; 115 test files passed, 1569 tests passed (18 in the new guard); build done; size budget within limits (all CSS 34.4 KB of 40, first-visit estimate 297.7 KB of 300, initial JS 56.3 KB); 175 routing cases passed. Not checked by sight in a browser or on a phone.
+- **Rollback:** do not merge the branch, or `git revert` its commits.
+
 ## Staging: two Telugu and Hindi wording changes — 11 Dec 2026
 
 - **Source and environment:** commit `63bec88` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging` (113 test files passed, 1 skipped; 1514 tests passed, 24 skipped); Worker version `b6c162e1-c300-47ab-ba22-2c84a1efa8ae`. Production not touched.

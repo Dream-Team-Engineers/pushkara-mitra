@@ -1220,12 +1220,6 @@ body {
 .fg-sos-tiles > :first-child svg {
   color: #e8512c;
 }
-.fg-contacts-title {
-  margin: 14px 5px 4px;
-  font-size: 19px;
-  font-weight: 600;
-  color: var(--primary);
-}
 .fg-contacts .fg-line-card {
   margin-top: 6px;
 }
@@ -1516,7 +1510,7 @@ body {
   background: #fff;
 }
 .fg-toggle.is-on {
-  background: #2e7d32;
+  background: var(--primary-fill);
 }
 .fg-toggle.is-on::after {
   left: auto;
@@ -2709,25 +2703,6 @@ html:root[data-theme='dark'] .pg__ic--ink {
 .sf-head__title p {
   margin: 6px 0 0;
   font-size: 13.5px;
-}
-.sf-heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--primary);
-  font-family: 'Playfair Display', 'Mitra Telugu', 'Mitra Devanagari', serif;
-  font-size: 19px;
-}
-.sf-heading .icon {
-  flex: none;
-  color: var(--accent);
-}
-.sf-heading::after {
-  content: '';
-  flex: 1;
-  min-width: 20px;
-  border-top: 1px solid var(--accent);
-  opacity: 0.4;
 }
 .sf-none,
 .sf-river {
@@ -4956,11 +4931,8 @@ html:root:not([data-theme]) .cu-pandits {
 .app main :is(.fg-tags, .map-tile, .tv-checked, .b-row__go, .link-card__go) .icon {
   --icon: 14px;
 }
-.app
-  main
-  :is(.fg-gl-hero, .st-head__icon, .fg-sos-tiles, .sf-heading, .sf-river__badge, .tv-heading)
-  .icon,
-.app main :is(.fg-gl-hero, .st-head__icon, .sf-heading, .sf-river__badge, .tv-heading) svg {
+.app main :is(.fg-gl-hero, .st-head__icon, .fg-sos-tiles, .sf-river__badge) .icon,
+.app main :is(.fg-gl-hero, .st-head__icon, .sf-river__badge) svg {
   --icon: 22px;
 }
 .app main .fg-avatar .icon {

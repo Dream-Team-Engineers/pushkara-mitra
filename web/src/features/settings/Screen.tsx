@@ -81,7 +81,7 @@ export default function SettingsScreen() {
         ))}
       </fieldset>
       <section class="about" aria-labelledby="about-title">
-        <h2 id="about-title">
+        <h2 id="about-title" class="section__title">
           <Bi k="settings.about.title" />
         </h2>
         <p>{t('settings.about.intro')}</p>

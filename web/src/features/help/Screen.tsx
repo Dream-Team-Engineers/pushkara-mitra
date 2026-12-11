@@ -151,7 +151,7 @@ function SosPanel() {
       ) : null}
       {contacts.length === 0 ? null : (
         <div class="fg-contacts">
-          <h2 class="fg-contacts-title">{t('fg.sos.contacts')}</h2>
+          <h2 class="section__title">{t('fg.sos.contacts')}</h2>
           {contacts.map((line) => (
             <button
               key={line.id}
