@@ -1,5 +1,12 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## Staging: optional sign-in screen at launch, Panchang reference tests, layout fixes — 11 Dec 2026
+
+- **Source and environment:** commit `4e365ac` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging`; Worker version `42f5f90e-1d07-41ec-a419-f564169f7071`. Production not touched.
+- **Checked:** gate 113 test files passed, 1 skipped; 1514 tests passed, 24 skipped. After deploy `/healthz` `{"status":"ok"}`; the live entry script matches the local build; Sign in, Ghats, Weather and the introduction load at 390 px in headless Edge with no script errors; the introduction's Skip leads to sign-in; the Ghats filters fit.
+- **Rollback:** `npx wrangler rollback fdd84cf7-d9ab-4776-9ba2-331b4b01ae6c --env staging`.
+- **Open:** Google sign-in on the new screen not tried; not checked on a real phone; te/hi strings need native review (OQ-079); consent wording on the sign-in controls is still waiting for legal review. Legal sign-off: none.
+
 ## Staging: river strip removed, live-location wording hidden where it is off — 11 Dec 2026
 
 - **Source and environment:** commit `76b1c47` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm ci` then `npm run ship:staging`; Worker version `fdd84cf7-d9ab-4776-9ba2-331b4b01ae6c`. Production not touched.
