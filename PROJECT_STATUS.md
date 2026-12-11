@@ -1,5 +1,12 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## Staging: two Telugu and Hindi wording changes — 11 Dec 2026
+
+- **Source and environment:** commit `63bec88` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging` (113 test files passed, 1 skipped; 1514 tests passed, 24 skipped); Worker version `b6c162e1-c300-47ab-ba22-2c84a1efa8ae`. Production not touched.
+- **Checked:** `/healthz` `{"status":"ok"}`; the live Telugu and Hindi scripts contain the new wording. The Lead reported the phone test successful on 11 Dec, before this change.
+- **Rollback:** `npx wrangler rollback e766d37d-62b4-425c-9a99-bab31984b42f --env staging`.
+- **Open:** the wording came from an AI check; native review still needed (OQ-079). Legal sign-off: none.
+
 ## Staging: shorter sign-in page — 11 Dec 2026
 
 - **Source and environment:** commit `ee70958` on `fix/smoke-test-public-api-404` (not pushed). Staging only, `npm run ship:staging` (113 test files passed, 1 skipped; 1514 tests passed, 24 skipped); Worker version `e766d37d-62b4-425c-9a99-bab31984b42f`. Production not touched.
