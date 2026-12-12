@@ -12,3 +12,5 @@ d4fb3fb8f80d0305a2e47c4b3a5f43aceab3790c:wrangler.admin.toml:generic-api-key:19
 # credential: Access tokens are signed by Cloudflare's keys; knowing the AUD grants nothing.
 # Owner approved this entry on 2026-11-28.
 4182b5e9c116213f627b030742faebea0b507545:wrangler.admin.toml:generic-api-key:21
+# SOS responder test fixture in the history (replaced with a low-entropy fake value in the next commit); not a credential.
+0c7f39d5c1354a77207e743ebb42ab6e7a378be8:tests/worker/sos-responder.test.ts:generic-api-key:13
