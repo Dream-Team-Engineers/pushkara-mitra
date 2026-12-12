@@ -4,11 +4,10 @@ import { t } from '../shared/i18n/i18n';
 import { InstallBanner } from '../shared/pwa/InstallBanner';
 import { UpdateBanner } from '../shared/pwa/UpdateBanner';
 import { AdBanner } from '../shared/ui/AdBanner';
-import { Icon } from '../shared/ui/Icon';
 import { BottomBar } from '../shared/ui/Layout';
 import { LanguageSheet } from '../shared/ui/LanguageSheet';
 import { RouteView } from './RouteView';
-import { current, hrefFor, titleKeyFor } from './router';
+import { current, titleKeyFor } from './router';
 
 // Screens with their own footer drawing; every other screen uses the bridge at sunset.
 const FOOTERS: Partial<Record<string, string>> = {
@@ -24,9 +23,10 @@ export function App() {
     document.title = title;
   }, [title]);
 
-  // The first screens draw their own art; Emergency and Pass have no bottom bar in the design.
+  // The first screens draw their own art and have no bottom bar. SOS is a bottom-bar tab (M8), so
+  // Emergency keeps the bar and the floating SOS button is no longer needed.
   const intro = state === 'language' || state === 'onboarding' || state === 'login';
-  const bar = !intro && state !== 'help';
+  const bar = !intro;
 
   return (
     <div class="app" data-route={state} data-bar={bar ? 'yes' : 'no'}>
@@ -64,12 +64,6 @@ export function App() {
           alt=""
           aria-hidden="true"
         />
-      )}
-      {intro || state === 'help' || state === 'home' ? null : (
-        <a class="fg-sos-fab" href={hrefFor('help')} aria-label={t('nav.sos')}>
-          <Icon name="phone" size={18} />
-          SOS
-        </a>
       )}
       {bar ? <BottomBar /> : null}
       <LanguageSheet />

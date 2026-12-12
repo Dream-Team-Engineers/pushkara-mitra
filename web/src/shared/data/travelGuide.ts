@@ -45,6 +45,10 @@ const WIKI_GVN: GuideSource = {
   url: 'https://en.wikipedia.org/wiki/Godavari_railway_station',
 };
 const APSRTC: GuideSource = { name: 'APSRTC', url: 'https://www.apsrtconline.in/' };
+const WIKI_BUS: GuideSource = {
+  name: 'Wikipedia: Rajamahendravaram bus station',
+  url: 'https://en.wikipedia.org/wiki/Rajahmundry_bus_station',
+};
 
 const R = '2026-12-04';
 
@@ -74,9 +78,12 @@ export const GUIDE_ROWS: readonly GuideRow[] = [
     mode: 'bus',
     textKey: 'travel.guide.r.busStation',
     distance: null,
+    // Name, operator and position agree on Wikipedia (17.0012, 81.7894) and OpenStreetMap
+    // (17.00124, 81.78974); 2.5 km is the straight line to Pushkar Ghat. Not an official APSRTC
+    // statement, and the Pushkaralu bus arrangements are still awaited, so it stays "awaiting".
     awaiting: true,
-    sources: [APSRTC],
-    retrieved: R,
+    sources: [WIKI_BUS, APSRTC],
+    retrieved: '2026-12-12',
     sourceUpdated: null,
   },
   {

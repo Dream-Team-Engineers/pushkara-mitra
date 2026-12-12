@@ -52,6 +52,7 @@ describe('frontend content guard', () => {
       'https://www.incredibleindia.gov.in/en/andhra-pradesh/rajahmundry',
       'https://en.wikipedia.org/wiki/Rajahmundry_railway_station',
       'https://en.wikipedia.org/wiki/Godavari_railway_station',
+      'https://en.wikipedia.org/wiki/Rajahmundry_bus_station',
     ],
     /** Weather credit link: MET Norway's crediting page, shown with the weather (CC BY 4.0, OQ-049). */
     'shared/data/weather.ts': [

@@ -5541,3 +5541,37 @@ html:root[data-theme='outdoor']
   :is(.choice, .fg-seg button, .fg-gh-pills button)[aria-pressed='true'] {
   border-color: var(--primary);
 }
+
+/* M8 (12 Dec 2026): Menu tab and the SOS tab in the bottom bar. The Menu screen reuses the Home
+   tiles, so it carries Home's scale and colours. */
+.fg-menu-screen {
+  --u: min(calc(100cqw / 850), 0.62px);
+  --v: var(--u);
+  --home-ink: var(--text);
+  --home-edge: var(--line);
+  container-type: inline-size;
+}
+html:root[data-theme='light'] .fg-menu-screen,
+html:root:not([data-theme]) .fg-menu-screen {
+  --home-ink: #0f2412;
+  --home-edge: #fffaf2;
+}
+.fg-menu-screen .section__title {
+  margin: 20px 4px 10px;
+  text-align: left;
+}
+.fg-menu-screen .fg-tiles {
+  margin: 0 0 8px;
+}
+.fg-nav-icon--menu {
+  --icon: url('/design/home/nav-menu.svg');
+}
+.fg-nav-icon--help {
+  --icon: url('/design/home/nav-sos.svg');
+}
+html:root .app .bottom-bar a.bottom-bar__sos {
+  color: var(--danger);
+}
+.app[data-route='help'][data-bar='yes'] .fg-footer {
+  margin-bottom: calc(84px + env(safe-area-inset-bottom));
+}

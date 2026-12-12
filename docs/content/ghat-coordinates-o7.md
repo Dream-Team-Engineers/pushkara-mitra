@@ -22,7 +22,7 @@ Then send the filled table, or just the changed rows, and say "update ghat posit
 | 6   | Sri Narasimha Nagar Ghat | Rajamahendravaram               | 16.9833, 81.7833            | Approximate, shares a point with 2 other ghat(s) | Yes               | High         |                    |        |
 | 7   | Dowleswaram Barrage Ghat | Dowleswaram                     | 16.9363, 81.762             | Owner reading, not surveyed                      | Yes               | Low: confirm |                    |        |
 | 8   | Venkateswara Ghat        | Rajamahendravaram               | 16.9833, 81.7833            | Approximate, shares a point with 2 other ghat(s) | Yes               | High         |                    |        |
-| 9   | Goshpada Kshetram Ghat   | Kovvur                          | 17.0167, 81.7333            | Approximate, shares a point with 2 other ghat(s) | Yes               | High         |                    |        |
+| 9   | Goshpada Kshetram Ghat   | Kovvur                          | 17.01621, 81.73717          | OpenStreetMap: Goshpada Kshetram temple (12 Dec) | Yes               | Medium       |                    |        |
 | 10  | Subrahmanyeswara Ghat    | Kovvur                          | 17.0167, 81.7333            | Approximate, shares a point with 2 other ghat(s) | Yes               | High         |                    |        |
 | 11  | Nagareswaram Ghat        | Kovvur                          | 17.0167, 81.7333            | Approximate, shares a point with 2 other ghat(s) | Yes               | High         |                    |        |
 | 12  | Seethanagaram Ghat       | Seethanagaram                   | 17.1779, 81.6932            | Approximate (village or town position)           | Yes               | Medium       |                    |        |
@@ -34,10 +34,19 @@ Then send the filled table, or just the changed rows, and say "update ghat posit
 | 18  | Antarvedi Ghat           | Antarvedi, Konaseema            | 16.3333, 81.7333            | Approximate (village or town position)           | **No**, link only | Medium       |                    |        |
 | 19  | Bhadrachalam Ghat        | Bhadrachalam, Telangana         | 17.6666, 80.8797            | Approximate (village or town position)           | **No**, link only | Medium       |                    |        |
 
+## Public map leads (12 Dec 2026, unverified)
+
+Searched the OpenStreetMap data inside the site's own map archive (`web/public/maps/godavari.pmtiles`) for every ghat name and the temple each is named after. Only these turned up. Nothing below is a confirmed ghat position.
+
+- **Goshpada Kshetram Ghat (row 9):** applied. OpenStreetMap maps the Goshpada Kshetram temple at Kovvur (relation 9436271) at 17.01621, 81.73717. The pin now sits there instead of on the shared Kovvur town point, still marked approximate.
+- **Kotilingala Revu (row 2):** not applied, because the current position is the owner's own reading. OpenStreetMap has the Sri Uma Kotilingeswara Swamy Temple at 17.02262, 81.76886, about 1.6 km west of the owner's reading (17.02239, 81.7841) and close to the river. Lead to say which is the ghat.
+- **Gowthami Ghat (row 4):** not applied. A society named after the ghat ("Gowtami Ghat Adhyatmika Samsthala Samakhya") is mapped at 16.99002, 81.77654, about 700 m west of the current approximate point. A name match only.
+- **No match:** Tummalapalli Vari Revu, Sri Narasimha Nagar Ghat, Venkateswara Ghat, Subrahmanyeswara Ghat and Nagareswaram Ghat. The district Pushkaralu page has a "Ghats Details" heading but lists no ghats (read 12 Dec 2026).
+
 ## Summary
 
 - 2 found by name on OpenStreetMap, 2 owner readings, 15 approximate.
-- 6 ghats share a point with another ghat (high priority).
+- 5 ghats share a point with another ghat (high priority). Goshpada Kshetram Ghat moved to its temple on 12 Dec 2026.
 - 3 outside the map area: Narasapuram Ghat, Antarvedi Ghat, Bhadrachalam Ghat.
 
 Ghat data is not legal sign-off: OpenStreetMap-derived positions remain under the ODbL review (OQ-036).

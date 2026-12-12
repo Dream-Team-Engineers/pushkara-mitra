@@ -98,14 +98,14 @@ export const QUICK_CARDS: readonly QuickCard[] = [
 
 const ART = '/design/home';
 
-interface HomeTile {
+export interface HomeTile {
   readonly id: RouteId;
   readonly art: string;
   readonly label: MessageKey;
 }
 
 /** The tiles of the owner's Home drawing, in its order, then the four it leaves out. */
-const TILES: readonly HomeTile[] = [
+export const TILES: readonly HomeTile[] = [
   { id: 'ghats', art: 'ghats', label: 'module.ghats.title' },
   { id: 'group', art: 'groups', label: 'fg.nav.groups' },
   { id: 'travel', art: 'travel', label: 'module.travel.title' },

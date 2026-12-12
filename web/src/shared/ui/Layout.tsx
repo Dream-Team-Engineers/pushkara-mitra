@@ -14,10 +14,10 @@ interface NavItem {
 
 const NAV_BEFORE: readonly NavItem[] = [
   { id: 'home', label: 'nav.home', also: ['ghats'] },
-  { id: 'updates', label: 'nav.events' },
+  { id: 'group', label: 'fg.nav.groups' },
 ];
 const NAV_AFTER: readonly NavItem[] = [
-  { id: 'map', label: 'nav.map' },
+  { id: 'help', label: 'nav.sosTab' },
   { id: 'profile', label: 'fg.nav.profile' },
 ];
 
@@ -25,14 +25,21 @@ function NavLink({ item }: { readonly item: NavItem }) {
   const active = current.value;
   const on = active === item.id || item.also?.includes(active) === true;
   return (
-    <a href={hrefFor(item.id)} aria-current={on ? 'page' : undefined}>
+    <a
+      href={hrefFor(item.id)}
+      aria-current={on ? 'page' : undefined}
+      class={item.id === 'help' ? 'bottom-bar__sos' : undefined}
+    >
       <i class={`fg-nav-icon fg-nav-icon--${item.id}`} aria-hidden="true" />
       <span>{t(item.label)}</span>
     </a>
   );
 }
 
-/** Home, Events, the raised Group button, Map and Profile. */
+/**
+ * Home, Group, the raised Menu button, SOS and Me (M8, owner meeting minutes). Menu holds every
+ * other screen, Quick Access included; Events and Map moved there from the bar.
+ */
 export function BottomBar() {
   return (
     <nav class="bottom-bar" aria-label={t('nav.main')}>
@@ -41,11 +48,11 @@ export function BottomBar() {
       ))}
       <a
         class="bottom-bar__fab"
-        href={hrefFor('group')}
-        aria-current={current.value === 'group' ? 'page' : undefined}
+        href={hrefFor('menu')}
+        aria-current={current.value === 'menu' ? 'page' : undefined}
       >
-        <i class="fg-nav-icon fg-nav-icon--group" aria-hidden="true" />
-        <span>{t('fg.nav.groups')}</span>
+        <i class="fg-nav-icon fg-nav-icon--menu" aria-hidden="true" />
+        <span>{t('nav.menu')}</span>
       </a>
       {NAV_AFTER.map((item) => (
         <NavLink key={item.id} item={item} />

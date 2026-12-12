@@ -1,5 +1,13 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## Icon layout (M8), ghat and bus station data — 12 Dec 2026
+
+- **Source:** commit on `main` after `e6b2eec` (see git log); staging only. Production, flags and production database unchanged.
+- **M8 bottom bar:** Home, Group, Menu (raised centre button), SOS, Profile. Events and Map moved into the new Menu screen (`/menu`), which holds every Quick Access tile from Home plus Map and Weather, then Safety notices, Settings, About, Privacy, Credits, Language and Share App. Home keeps its Quick Access tiles. The bar now also shows on Emergency, so the floating SOS button is gone. The "Me" tab keeps its existing "Profile" label and translations. New strings `nav.menu` and `nav.sosTab` (OQ-078). Two new line icons drawn by the agent (`nav-menu.svg`, `nav-sos.svg`). Not checked on a phone.
+- **N2 (part):** Goshpada Kshetram Ghat moved from the shared Kovvur town point to the Goshpada Kshetram temple on OpenStreetMap (17.01621, 81.73717), still marked approximate. Leads for Kotilingala Revu and Gowthami Ghat are in `docs/content/ghat-coordinates-o7.md`; the other five shared-point ghats have no public map match. The Lead still has to confirm positions.
+- **N4 (part):** the Travel guide names APSRTC's Rajamahendravaram bus station (Wikipedia and OpenStreetMap agree on its position); shuttles, road distances and traffic arrangements remain "Awaiting Official Announcement" (OQ-055).
+- **Checks:** `npm run gate` passed (125 test files, 1636 tests; budget within limits; 175 routing cases).
+
 ## SOS delivery and NDMA alerts screen gaps — 12 Dec 2026
 
 - **SOS delivery to a responder (gap 5)**: built, **off** (FLAG_SOS unset, `sosDispatch` literal `false`). Each SOS goes to one webhook set per environment (`SOS_RESPONDER_URL`, `SOS_RESPONDER_SECRET`, `SOS_RESPONDER_FORMAT`); nobody is named in code. With the flag on but no responder, the route refuses (503) and stores nothing. Unacknowledged reports are re-sent every 15 minutes for 2 hours; staff acknowledge on the admin dashboard's new SOS tab, recorded in `sos_audit` (migration 0018, not applied anywhere). No location is sent or stored. To switch on: Lead picks the receiver, owner decides OQ-035 and retention; steps in `docs/operations/sos-delivery.md`, ADR 0015 updated.

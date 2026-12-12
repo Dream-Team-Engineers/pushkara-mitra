@@ -162,13 +162,19 @@ describe('App shell', () => {
     expect(accessibilityIssues(html)).toEqual([]);
   });
 
-  it('keeps Emergency reachable from Home and the Pilgrim Pass from the bottom bar', () => {
+  it('shows Home, Group, Menu, SOS and Me in the bottom bar on every screen, Emergency included (M8)', () => {
     const html = render(<App />);
-    expect(html).toContain(`href="${hrefFor('help')}"`);
-    expect(html).toContain('bottom-bar__fab');
+    const bar = html.slice(html.indexOf('<nav class="bottom-bar"'));
+    const hrefs = [...bar.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+    expect(hrefs.slice(0, 5)).toEqual(
+      (['home', 'group', 'menu', 'help', 'profile'] as const).map((id) => hrefFor(id)),
+    );
+    expect(bar).toContain('bottom-bar__fab');
     expect(html).not.toContain('fg-sos-fab');
-    current.value = 'ghats';
-    expect(render(<App />)).toContain('fg-sos-fab');
+    current.value = 'help';
+    expect(render(<App />)).toContain('<nav class="bottom-bar"');
+    current.value = 'onboarding';
+    expect(render(<App />)).not.toContain('<nav class="bottom-bar"');
   });
 });
 

@@ -50,9 +50,11 @@
     {
       "name": "Goshpada Kshetram Ghat",
       "area": "Kovvur",
-      "lat": 17.0167,
-      "lng": 81.7333,
-      "approx": true
+      "lat": 17.01621,
+      "lng": 81.73717,
+      "approx": true,
+      "from": "osm-nearby",
+      "note": "12 Dec 2026: moved from the shared Kovvur town point to the Goshpada Kshetram temple on OpenStreetMap (relation/9436271, read from places.json and the map archive). The ghat is at this temple; the bathing steps themselves are not mapped. Unverified until the Lead confirms (O7)."
     },
     {
       "name": "Subrahmanyeswara Ghat",

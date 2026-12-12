@@ -26,6 +26,7 @@ export const ROUTE_IDS = [
   'onboarding',
   'login',
   'profile',
+  'menu',
 ] as const;
 export type RouteId = (typeof ROUTE_IDS)[number];
 export type RouteState = RouteId | 'notFound';
@@ -60,6 +61,7 @@ export const ROUTES: readonly RouteInfo[] = [
   { id: 'onboarding', path: '/onboarding', titleKey: 'app.name' },
   { id: 'login', path: '/login', titleKey: 'login.title' },
   { id: 'profile', path: '/profile', titleKey: 'fg.profile.title' },
+  { id: 'menu', path: '/menu', titleKey: 'nav.menu' },
 ];
 
 export function hrefFor(id: RouteId): string {

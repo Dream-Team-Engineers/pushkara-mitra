@@ -45,7 +45,8 @@ describe('route table', () => {
         id !== 'language' &&
         id !== 'onboarding' &&
         id !== 'login' &&
-        id !== 'profile',
+        id !== 'profile' &&
+        id !== 'menu',
     );
     expect(modules).toHaveLength(9);
   });
