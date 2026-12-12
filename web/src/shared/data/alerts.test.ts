@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchAlerts, isAlertItem } from './alerts';
+import { activeAlerts, fetchAlerts, isAlertItem } from './alerts';
 
 const ALERT = {
   id: 'cap-1',
@@ -31,5 +31,30 @@ describe('alerts client', () => {
       fetchAlerts(reply(200, { items: [{ ...ALERT, url: 'javascript:alert(1)' }] })),
     ).rejects.toThrow();
     await expect(fetchAlerts(reply(503, {}))).rejects.toThrow();
+  });
+
+  it('checks the optional details and refuses unknown values', () => {
+    const full = {
+      ...ALERT,
+      severity: 'severe',
+      area: 'East Godavari',
+      description: 'Thunderstorm with lightning',
+      instruction: 'Stay away from the river bank',
+      expiresAt: '2026-11-30T16:00:00.000Z',
+    };
+    expect(isAlertItem(full)).toBe(true);
+    expect(isAlertItem({ ...full, severity: 'catastrophic' })).toBe(false);
+    expect(isAlertItem({ ...full, area: '' })).toBe(false);
+    expect(isAlertItem({ ...full, instruction: 42 })).toBe(false);
+    expect(isAlertItem({ ...full, expiresAt: 'soon' })).toBe(false);
+  });
+
+  it('drops an alert once its own expiry has passed', () => {
+    const lasting = { ...ALERT, id: 'a', expiresAt: '2026-11-30T16:00:00.000Z' };
+    const open = { ...ALERT, id: 'b' };
+    const before = Date.parse('2026-11-30T15:59:00.000Z');
+    const after = Date.parse('2026-11-30T16:00:00.000Z');
+    expect(activeAlerts([lasting, open], before)).toEqual([lasting, open]);
+    expect(activeAlerts([lasting, open], after)).toEqual([open]);
   });
 });

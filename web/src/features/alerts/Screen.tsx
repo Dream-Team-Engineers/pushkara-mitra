@@ -4,7 +4,7 @@ import { hrefFor } from '../../app/router';
 import { GROUP_MESSAGES } from '../../shared/flags/flags';
 import { GroupNotifications } from './GroupNotifications';
 import { locale, pair, t } from '../../shared/i18n/i18n';
-import { AlertBanner } from '../../shared/ui/AlertBanner';
+import { AlertBanner, AlertsEmpty } from '../../shared/ui/AlertBanner';
 import { Bi } from '../../shared/ui/Bi';
 import { Icon } from '../../shared/ui/Icon';
 import { MachineBadge } from '../../shared/ui/MachineBadge';
@@ -13,9 +13,11 @@ import { RevealList } from '../../shared/ui/motion/RevealList';
 import { useResource } from '../../shared/data/useResource';
 
 /**
- * Safety & Travel Alerts screen (/alerts): shows active NDMA SACHET / AP SDMA warnings and
- * CWC Godavari reference levels without requiring an external link-out, plus staff-verified
- * CMS notices (shuttle buses, advisories) with a "Machine translated" badge where applicable.
+ * Safety & Travel Alerts screen (/alerts): shows active NDMA SACHET / AP SDMA warnings (severity,
+ * area, what to do, issue time and a link to the full bulletin) and CWC Godavari reference levels,
+ * plus staff-verified CMS notices (shuttle buses, advisories) with a "Machine translated" badge
+ * where applicable. While FLAG_ALERTS is off it says no verified advisory is shown, never that
+ * there is none; once the feed is read and empty it says so for the last six hours.
  */
 const SEVERE: ReadonlySet<string> = new Set(['severe', 'extreme']);
 
@@ -116,13 +118,7 @@ export default function AlertsScreen() {
             <p class="note note--flush">{t('conditions.safetyNote')}</p>
           </>
         ) : (
-          <div class="sf-none">
-            <img src="/design/safety-shield.webp" width={212} height={122} alt="" />
-            <div>
-              <h3>{t('conditions.noneVerified')}</h3>
-              <p>{t('conditions.safetyNote')}</p>
-            </div>
-          </div>
+          <AlertsEmpty checked={alerts !== null} />
         )}
       </section>
       {notices.length > 0 ? (

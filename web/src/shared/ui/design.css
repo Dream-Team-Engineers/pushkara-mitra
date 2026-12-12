@@ -1220,6 +1220,26 @@ body {
 .fg-sos-tiles > :first-child svg {
   color: #e8512c;
 }
+.sos-alert {
+  margin-top: 22px;
+  padding: 16px;
+}
+.sos-alert .fg-sos-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 12px;
+}
+.sos-alert .fg-sos-tiles > * {
+  justify-content: center;
+  min-height: 56px;
+}
+.sos-alert .fg-sos-tiles > :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sos-alert__state {
+  margin: 12px 0 0;
+  font-weight: 600;
+}
 .fg-contacts .fg-line-card {
   margin-top: 6px;
 }

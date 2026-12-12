@@ -287,6 +287,13 @@ export interface Repository {
     createdAt: string;
   }): Promise<{ id: string; duplicate: boolean }>;
 
+  /** SOS reports still waiting for staff, created in [since, until], oldest first. */
+  listUnacknowledgedSos(
+    since: string,
+    until: string,
+    limit: number,
+  ): Promise<readonly { id: string; category: SosCategory; createdAt: string }[]>;
+
   /** Keeps only the latest level per ghat. No history, no reporter, no location. */
   upsertCrowdReading(input: {
     ghatId: string;
@@ -957,6 +964,16 @@ export function d1Repository(db: D1Database): Repository {
     async purgeExpiredNotices(nowIso) {
       const result = await run('DELETE FROM group_notice WHERE expires_at <= ?', nowIso);
       return result.meta.changes;
+    },
+
+    async listUnacknowledgedSos(since, until, limit) {
+      const rows = await all<{ id: string; category: SosCategory; created_at: string }>(
+        "SELECT id, category, created_at FROM sos_request WHERE status = 'received' AND created_at >= ? AND created_at <= ? ORDER BY created_at LIMIT ?",
+        since,
+        until,
+        limit,
+      );
+      return rows.map((r) => ({ id: r.id, category: r.category, createdAt: r.created_at }));
     },
 
     async insertSos({ requestHash, category, createdAt }) {

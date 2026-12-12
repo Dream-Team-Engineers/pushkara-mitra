@@ -6,7 +6,9 @@ import { useResource } from './useResource';
  * Client for GET /api/public/alerts (recent Andhra Pradesh SDMA warnings via NDMA SACHET,
  * fetched and cached by the Worker). The reply is validated item by item; anything off throws
  * so the screen keeps its last good data. A 404 means FLAG_ALERTS is off or unavailable: callers
- * show nothing. Links only ever point to https pages.
+ * show nothing. Links only ever point to https pages. Optional details (severity, area, text,
+ * expiry) are checked too, and an alert whose own expiry has passed is dropped on the page even
+ * while the last reply is still cached.
  */
 export type AlertSeverity = 'extreme' | 'severe' | 'moderate' | 'minor';
 
@@ -36,10 +38,23 @@ function isHttps(value: string): boolean {
   }
 }
 
+const SEVERITIES: readonly string[] = ['extreme', 'severe', 'moderate', 'minor'];
+
+const optionalText = (value: unknown): boolean =>
+  value === undefined || (typeof value === 'string' && value.trim() !== '');
+
 export function isAlertItem(value: unknown): value is AlertItem {
   if (typeof value !== 'object' || value === null) return false;
   const r = value as Record<string, unknown>;
+  const severity = r['severity'];
+  const expiresAt = r['expiresAt'];
   return (
+    (severity === undefined || (typeof severity === 'string' && SEVERITIES.includes(severity))) &&
+    optionalText(r['area']) &&
+    optionalText(r['description']) &&
+    optionalText(r['instruction']) &&
+    (expiresAt === undefined ||
+      (typeof expiresAt === 'string' && !Number.isNaN(Date.parse(expiresAt)))) &&
     typeof r['id'] === 'string' &&
     r['id'] !== '' &&
     typeof r['title'] === 'string' &&
@@ -73,9 +88,18 @@ export async function fetchAlerts(
   return items;
 }
 
+/** Alerts still in force at `now`: one whose stated expiry has passed is left out. */
+export function activeAlerts(items: readonly AlertItem[], now: number): readonly AlertItem[] {
+  return items.filter((item) => item.expiresAt === undefined || Date.parse(item.expiresAt) > now);
+}
+
 export const alertsResource = createResource(fetchAlerts, 5 * MINUTE);
 
-/** Live alerts for Home and Conditions, re-checked every 5 minutes while visible. Null until ready. */
+/**
+ * Live alerts for Home, Conditions and the Safety notices screen, re-checked every 5 minutes while
+ * visible. Null until ready and while the feed is off or unavailable; an empty list means the feed
+ * was read and holds no current alert for the Godavari districts.
+ */
 export function useLiveAlerts(): readonly AlertItem[] | null {
   const state = useResource(alertsResource);
   useEffect(() => {
@@ -86,5 +110,7 @@ export function useLiveAlerts(): readonly AlertItem[] | null {
       clearInterval(timer);
     };
   }, []);
-  return state.status === 'ready' ? state.data : null;
+  return state.status === 'ready' && state.data !== null
+    ? activeAlerts(state.data, Date.now())
+    : null;
 }

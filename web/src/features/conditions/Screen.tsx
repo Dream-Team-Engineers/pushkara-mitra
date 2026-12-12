@@ -13,7 +13,7 @@ import {
   VolunteerUpdatesLoader,
 } from '../partners/VolunteerStrip';
 import { favourites, favouritesFirst } from '../../shared/prefs/favourites';
-import { AlertBanner } from '../../shared/ui/AlertBanner';
+import { AlertBanner, AlertsEmpty } from '../../shared/ui/AlertBanner';
 import { Icon } from '../../shared/ui/Icon';
 import { GhatThumb } from '../../shared/ui/GhatThumb';
 import { StarButton } from '../../shared/ui/StarButton';
@@ -264,13 +264,7 @@ export function ConditionsExtras() {
             <p class="note note--flush">{t('conditions.safetyNote')}</p>
           </>
         ) : (
-          <div class="sf-none">
-            <img src="/design/safety-shield.webp" width={212} height={122} alt="" />
-            <div>
-              <h3>{t('conditions.noneVerified')}</h3>
-              <p>{t('conditions.safetyNote')}</p>
-            </div>
-          </div>
+          <AlertsEmpty checked={alerts !== null} />
         )}
       </section>
     </>

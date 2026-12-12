@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { AlertItem } from '../data/alerts';
 import { LOCALES, setLocale, t } from '../i18n/i18n';
 import { accessibilityIssues } from '../testing/html';
-import { AlertBanner } from './AlertBanner';
+import { AlertBanner, AlertsEmpty } from './AlertBanner';
 
 const ALERTS: readonly AlertItem[] = [
   {
@@ -42,5 +42,37 @@ describe('AlertBanner', () => {
     expect(html).toContain(t('alerts.more', { count: 1 }));
     expect(html).toContain(t('alerts.note'));
     expect(accessibilityIssues(html)).toEqual([]);
+  });
+
+  it('shows severity, area, what to do and the bulletin link for one alert', async () => {
+    await setLocale('en');
+    const html = render(
+      <AlertBanner
+        alerts={[
+          {
+            ...(ALERTS[0] as AlertItem),
+            severity: 'severe',
+            area: 'East Godavari',
+            instruction: 'Stay away from the river bank',
+          },
+        ]}
+      />,
+    );
+    expect(html).toContain(t('alerts.sev.severe'));
+    expect(html).toContain(t('alerts.area', { area: 'East Godavari' }));
+    expect(html).toContain('Stay away from the river bank');
+    expect(html).toContain('href="https://sachet.ndma.gov.in/cap/a1.xml"');
+  });
+});
+
+describe('AlertsEmpty', () => {
+  it.each(LOCALES)('never says there is no alert while the feed is off, in %s', async (code) => {
+    await setLocale(code);
+    const off = render(<AlertsEmpty checked={false} />);
+    expect(off).toContain(t('conditions.noneVerified'));
+    expect(off).not.toContain(t('alerts.noneRecent'));
+    const read = render(<AlertsEmpty checked />);
+    expect(read).toContain(t('alerts.noneRecent'));
+    expect(accessibilityIssues(read)).toEqual([]);
   });
 });

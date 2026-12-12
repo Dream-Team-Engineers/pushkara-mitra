@@ -11,6 +11,7 @@ import { hrefFor } from '../../app/router';
 import { Bi } from '../../shared/ui/Bi';
 import { Icon } from '../../shared/ui/Icon';
 import { CallConfirm, HelplineList, LINE_LABELS } from './HelplineList';
+import { SosAlert } from './SosAlert';
 import { TopBar } from '../../shared/ui/Layout';
 import { CountUp } from '../../shared/ui/motion/CountUp';
 import { RevealList } from '../../shared/ui/motion/RevealList';
@@ -18,12 +19,16 @@ import { ResourceView } from '../../shared/ui/ResourceView';
 import { Skeleton, SourceStamp } from '../../shared/ui/Status';
 
 /**
- * Emergency / Help (flag `sosDispatch` is off): there is no SOS button because nothing is dispatched.
- * The screen offers confirmed one-tap calls, the helpline list, the group link and help points.
+ * Emergency / Help. The big SOS button calls 112 after a confirmation. While the flag `sosDispatch`
+ * is off (the literal `false` in v1) nothing is sent to staff; when it is on, SosAlert under the call
+ * buttons also alerts the staff desk (ADR 0015). The screen offers confirmed one-tap calls, the helpline list, the group link and help points.
  * Helpline numbers appear only from owner-approved, officially sourced data; each can be called
  * only after an explicit confirmation (HelplineList). The app never replaces police, ambulance or
  * any government service.
  */
+/** Widened from the literal `false` so the screen keeps the branch for when the owner turns it on. */
+const SOS_DISPATCH: boolean = FLAGS.sosDispatch;
+
 const POINT_LABELS = {
   firstAid: 'help.point.firstAid',
   police: 'help.point.police',
@@ -210,6 +215,7 @@ export default function HelpScreen() {
         </button>
       </TopBar>
       <SosPanel />
+      {SOS_DISPATCH ? <SosAlert /> : null}
       <div id="help-more" hidden={!more.value}>
         <ul class="card-list card-list--flush help-rows">
           <li>

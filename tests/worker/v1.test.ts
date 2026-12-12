@@ -1,5 +1,5 @@
 import { env } from 'cloudflare:test';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import core from '../../migrations/0002_backend_core.sql?raw';
 import groupName from '../../migrations/0004_group_name.sql?raw';
 import groupBlock from '../../migrations/0005_group_block.sql?raw';
@@ -23,6 +23,8 @@ const ENABLED: Env = {
   SESSION_SECRET: SECRET,
   FLAG_GROUPS: 'enabled',
   FLAG_SOS: 'enabled',
+  SOS_RESPONDER_URL: 'https://responder.example.test/sos',
+  SOS_RESPONDER_FORMAT: 'text',
 };
 
 let counter = 0;
@@ -138,6 +140,57 @@ describe('no database', () => {
 });
 
 describe('SOS intake', () => {
+  let responder: ReturnType<typeof vi.spyOn<typeof globalThis, 'fetch'>>;
+  beforeEach(() => {
+    responder = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+  });
+  afterEach(() => {
+    responder.mockRestore();
+  });
+
+  it('refuses, and stores nothing, when no responder is set', async () => {
+    const before = await DB.prepare('SELECT COUNT(*) AS n FROM sos_request').first<{ n: number }>();
+    const noResponder: Env = { ...ENABLED, SOS_RESPONDER_URL: '' };
+    const res = await post(
+      '/api/v1/sos',
+      { requestId: 'no-responder-1', category: 'medical' },
+      undefined,
+      noResponder,
+    );
+    expect(res.status).toBe(503);
+    expect(JSON.stringify(await res.json())).not.toMatch(/received/);
+    const after = await DB.prepare('SELECT COUNT(*) AS n FROM sos_request').first<{ n: number }>();
+    expect(after?.n).toBe(before?.n);
+    expect(responder).not.toHaveBeenCalled();
+  });
+
+  it('alerts the responder with the kind and time only, and says whether it got through', async () => {
+    const res = await call('/api/v1/sos', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'CF-Connecting-IP': '198.51.100.99',
+        'User-Agent': 'SyntheticPhone/1.0',
+      },
+      body: JSON.stringify({ requestId: 'notify-0001', category: 'lost' }),
+    });
+    expect(res.status).toBe(202);
+    const body = await res.json<{ reference: string; staffNotified: boolean }>();
+    expect(body.staffNotified).toBe(true);
+    expect(responder).toHaveBeenCalledTimes(1);
+    const [url, init] = responder.mock.calls[0] ?? [];
+    expect(url).toBe('https://responder.example.test/sos');
+    const sent = init?.body as string;
+    expect(sent).toContain('Lost person');
+    expect(sent).toContain(body.reference);
+    expect(sent).not.toMatch(/198\.51\.100\.99|SyntheticPhone|notify-0001/);
+
+    responder.mockResolvedValue(new Response('down', { status: 500 }));
+    const failed = await post('/api/v1/sos', { requestId: 'notify-0002', category: 'other' });
+    expect(failed.status).toBe(202);
+    expect((await failed.json<{ staffNotified: boolean }>()).staffNotified).toBe(false);
+  });
+
   it('needs no sign-in, stores no location, and is idempotent on the request id', async () => {
     const first = await post('/api/v1/sos', { requestId: 'req-idem-0001', category: 'medical' });
     expect(first.status).toBe(202);

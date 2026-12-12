@@ -121,3 +121,20 @@ export function AlertBanner({
     </section>
   );
 }
+
+/**
+ * What the Safety notices screen and Conditions show when no alert is in force. `checked` is true
+ * only when the feed was really read and is empty; while the feed is off or unavailable the card
+ * says no verified advisory is shown, never that there is none.
+ */
+export function AlertsEmpty({ checked }: { readonly checked: boolean }) {
+  return (
+    <div class="sf-none">
+      <img src="/design/safety-shield.webp" width={212} height={122} alt="" />
+      <div>
+        <h3>{t(checked ? 'alerts.noneRecent' : 'conditions.noneVerified')}</h3>
+        <p>{t('conditions.safetyNote')}</p>
+      </div>
+    </div>
+  );
+}

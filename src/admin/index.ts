@@ -10,6 +10,7 @@ import {
 } from '../db/adminPartners';
 import { PUBLISHED_CONTENT } from '../content/publishedContent';
 import { contentHealth, type ContentHealthEnv } from '../db/adminContent';
+import { acknowledgeSos, sosOverview } from '../db/adminSos';
 import { growth, groupStats, live, tableCounts } from '../db/adminStats';
 import { istPeriods } from '../http/istTime';
 import type { KeyLookup } from '../security/accessJwt';
@@ -24,6 +25,8 @@ import {
   page,
   PARTNER_NOTICES,
   partnersBody,
+  SOS_NOTICES,
+  sosBody,
   type Range,
   type Tab,
 } from './render';
@@ -31,7 +34,8 @@ import {
 /**
  * Staff admin dashboard Worker (ADR 0018). A separate Worker on its own address, behind Cloudflare
  * Access; it binds the same D1 database as the app. It reads aggregates, and since ADR 0019 it has
- * exactly three write actions on partner data (decide, nudge, hide), each a same-origin form POST
+ * exactly three write actions on partner data (decide, nudge, hide), and since the SOS gap fix
+ * (11 Dec 2026) one on SOS reports (acknowledge, only with FLAG_SOS), each a same-origin form POST
  * carrying a token derived from the Access token. Every request is admitted by `admit` first;
  * nothing is shown or changed without a verified Access token.
  */
@@ -41,6 +45,8 @@ export interface AdminEnv extends AdminAccessEnv, ContentHealthEnv {
   readonly ENVIRONMENT_NAME?: string;
   /** Partners (ADR 0019): the Partners tab can change data only when this is exactly `enabled`. */
   readonly FLAG_PARTNERS?: string;
+  /** SOS (ADR 0015): the SOS tab can acknowledge reports only when this is exactly `enabled`. */
+  readonly FLAG_SOS?: string;
   /** Partner phone notifications (ADR 0020); also needs the three VAPID values (see push.ts). */
   readonly FLAG_PARTNER_PUSH?: string;
   readonly VAPID_PRIVATE_KEY?: string;
@@ -55,7 +61,7 @@ export interface AdminDeps {
 
 const MAX_MEMBERS = 10;
 const CROWD_STALE_MINUTES = 30;
-const TABS: readonly Tab[] = ['growth', 'live', 'groups', 'partners', 'more'];
+const TABS: readonly Tab[] = ['growth', 'live', 'sos', 'groups', 'partners', 'more'];
 const RANGES: readonly Range[] = ['today', '7d', '30d', 'day'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -81,6 +87,8 @@ const FORM_BODY_MAX = 2048;
 const PUSH_PARAM = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const REF = /^[A-Za-z0-9_-]{8,128}$/;
 const ID = /^[a-f0-9]{32}$/;
+const SOS_ID = /^[a-z2-7]{26}$/;
+const SOS_WRITE = '/sos/acknowledge';
 const GHAT = /^[a-z0-9][a-z0-9/-]{0,63}$/;
 const WRITE_PATHS = [
   '/partners/decide',
@@ -125,15 +133,11 @@ function backToPartners(notice: string, push?: string): Response {
   });
 }
 
-/** The three partner write actions. Anything unexpected is refused before the database is touched. */
-async function partnerWrite(
-  request: Request,
-  env: AdminEnv,
-  path: string,
-  admin: string,
-  nowMs: number,
-): Promise<Response> {
-  if (env.FLAG_PARTNERS !== 'enabled') return respond('Not found.', 404, 'text/plain');
+/**
+ * Checks every write: same origin, a small form body and the page's token. Returns the form, or the
+ * refusal to send back. Nothing reaches the database before this passes.
+ */
+async function readWriteForm(request: Request): Promise<URLSearchParams | Response> {
   // The page sends Referrer-Policy: no-referrer, and some browsers then send "Origin: null" on a
   // same-origin form post. Sec-Fetch-Site is set by the browser and cannot be forged by a page, so
   // it is accepted in that case. Anything else must carry this Worker's own origin.
@@ -157,6 +161,48 @@ async function partnerWrite(
   const expected = await csrfToken(request.headers.get('Cf-Access-Jwt-Assertion'));
   if (!sameText(given, expected))
     return respond('Not allowed (token). Reload the page and try again.', 403, 'text/plain');
+  return form;
+}
+
+function backToSos(notice: string): Response {
+  return new Response(null, {
+    status: 303,
+    headers: { ...SECURITY_HEADERS, Location: `/?tab=sos&notice=${notice}` },
+  });
+}
+
+/** Acknowledge one SOS report (ADR 0015). Records who did it in sos_audit; stops the reminders. */
+async function sosWrite(
+  request: Request,
+  env: AdminEnv,
+  admin: string,
+  nowMs: number,
+): Promise<Response> {
+  if (env.FLAG_SOS !== 'enabled') return respond('Not found.', 404, 'text/plain');
+  const form = await readWriteForm(request);
+  if (form instanceof Response) return form;
+  const db = env.DB;
+  if (db === undefined) return respond('The database is not connected.', 503, 'text/plain');
+  const id = form.get('id') ?? '';
+  if (!SOS_ID.test(id)) return backToSos('invalid');
+  try {
+    return backToSos((await acknowledgeSos(db, admin, id, nowMs)) ? 'acknowledged' : 'invalid');
+  } catch {
+    return respond('The change could not be saved.', 503, 'text/plain');
+  }
+}
+
+/** The three partner write actions. Anything unexpected is refused before the database is touched. */
+async function partnerWrite(
+  request: Request,
+  env: AdminEnv,
+  path: string,
+  admin: string,
+  nowMs: number,
+): Promise<Response> {
+  if (env.FLAG_PARTNERS !== 'enabled') return respond('Not found.', 404, 'text/plain');
+  const form = await readWriteForm(request);
+  if (form instanceof Response) return form;
   const db = env.DB;
   if (db === undefined) return respond('The database is not connected.', 503, 'text/plain');
 
@@ -250,6 +296,9 @@ export async function handleAdmin(
   if (request.method === 'POST' && WRITE_PATHS.includes(url.pathname)) {
     return partnerWrite(request, env, url.pathname, admission.subject, nowMs);
   }
+  if (request.method === 'POST' && url.pathname === SOS_WRITE) {
+    return sosWrite(request, env, admission.subject, nowMs);
+  }
   if (request.method !== 'GET') return respond('Method not allowed.', 405, 'text/plain');
 
   // Health of the Google content layer (feeds, translation budget, switches), read-only JSON for staff tools.
@@ -311,6 +360,29 @@ export async function handleAdmin(
         page(
           { tab, title: 'Live', subtitle: 'Right now', updated, refreshSeconds: 30 },
           liveBody(data, nowMs, CROWD_STALE_MINUTES),
+        ),
+        200,
+        'text/html',
+      );
+    }
+    if (tab === 'sos') {
+      const noticeParam = url.searchParams.get('notice');
+      return respond(
+        page(
+          {
+            tab,
+            title: 'SOS',
+            subtitle: 'Reports waiting for staff',
+            updated,
+            refreshSeconds: 30,
+          },
+          sosBody({
+            data: await sosOverview(db, nowMs),
+            csrf: await csrfToken(request.headers.get('Cf-Access-Jwt-Assertion')),
+            writable: env.FLAG_SOS === 'enabled',
+            notice: noticeParam === null ? null : (SOS_NOTICES[noticeParam] ?? null),
+            nowMs,
+          }),
         ),
         200,
         'text/html',

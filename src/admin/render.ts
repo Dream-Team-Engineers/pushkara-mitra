@@ -1,4 +1,5 @@
 import type { BusinessRow, PartnerOverview, PartnerRow } from '../db/adminPartners';
+import type { SosOverview, SosRow } from '../db/adminSos';
 import type { DayRow, Growth, GroupStats, Live, TableCounts } from '../db/adminStats';
 
 /**
@@ -6,7 +7,7 @@ import type { DayRow, Growth, GroupStats, Live, TableCounts } from '../db/adminS
  * links, the Live tab refreshes itself every 30 seconds. Every dynamic value is escaped. Pages show
  * counts only, never a person, pseudonym, name, group name, code or position.
  */
-export type Tab = 'growth' | 'live' | 'groups' | 'partners' | 'more';
+export type Tab = 'growth' | 'live' | 'sos' | 'groups' | 'partners' | 'more';
 export type Range = 'today' | '7d' | '30d' | 'day';
 
 export function escapeHtml(value: string): string {
@@ -27,6 +28,7 @@ const ICONS: Readonly<Record<Tab, readonly string[]>> = {
     'M6.3 6.3a8 8 0 0 0 0 11.4',
     'M17.7 6.3a8 8 0 0 1 0 11.4',
   ],
+  sos: ['M12 3l9 16H3z', 'M12 10v4', 'M12 17h.01'],
   groups: [
     'M9 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
     'M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6',
@@ -40,6 +42,7 @@ const ICONS: Readonly<Record<Tab, readonly string[]>> = {
 const TAB_LABEL: Readonly<Record<Tab, string>> = {
   growth: 'Growth',
   live: 'Live',
+  sos: 'SOS',
   groups: 'Groups',
   partners: 'Partners',
   more: 'More',
@@ -421,6 +424,67 @@ ${
 <h2 class="section">Volunteer updates (24 hours)</h2>
 ${updates}
 <p class="note">Names and emails here are for approving people only. Pilgrims never see them: they see "From a volunteer", the age, and that it is not an official figure.</p>`;
+}
+
+export const SOS_NOTICES: Readonly<Record<string, string>> = {
+  acknowledged: 'SOS acknowledged.',
+  invalid: 'That could not be done (already acknowledged, or not allowed).',
+};
+
+const SOS_CATEGORY_LABEL = {
+  medical: 'Medical help',
+  lost: 'Lost person',
+  crowd: 'Crowd danger',
+  other: 'Other help',
+} as const;
+
+export interface SosView {
+  readonly data: SosOverview;
+  readonly csrf: string;
+  /** False when FLAG_SOS is not enabled on this Worker: the tab then only reads. */
+  readonly writable: boolean;
+  /** Message after an action, from SOS_NOTICES; null when none. */
+  readonly notice: string | null;
+  readonly nowMs: number;
+}
+
+function sosRow(r: SosRow, csrf: string, writable: boolean, nowMs: number): string {
+  const waiting = r.acknowledgedAt === null;
+  const state = waiting
+    ? `Waiting ${ago(r.createdAt, nowMs).replace(' ago', '')}`
+    : `Acknowledged ${ago(r.acknowledgedAt, nowMs)}`;
+  const button =
+    waiting && writable ? action('/sos/acknowledge', csrf, { id: r.id }, 'Acknowledge', 'go') : '';
+  return `<li class="person">
+  <div><strong>${escapeHtml(SOS_CATEGORY_LABEL[r.category])}</strong><span>Reference ${escapeHtml(r.id)}</span><span>Sent ${escapeHtml(ago(r.createdAt, nowMs))}</span><span class="state state--${waiting ? 'pending' : 'approved'}">${escapeHtml(state)}</span></div>
+  <div class="acts">${button}</div>
+</li>`;
+}
+
+export function sosBody(view: SosView): string {
+  const { data, csrf, writable, nowMs } = view;
+  const notice =
+    view.notice === null ? '' : `<p class="flash" role="status">${escapeHtml(view.notice)}</p>`;
+  const off = writable
+    ? ''
+    : '<p class="note">SOS is switched off in this environment (FLAG_SOS). This tab only reads.</p>';
+  const waiting =
+    data.waiting.length === 0
+      ? '<p class="note">No SOS is waiting.</p>'
+      : `<ul class="people">${data.waiting.map((r) => sosRow(r, csrf, writable, nowMs)).join('')}</ul>`;
+  const done =
+    data.acknowledged.length === 0
+      ? '<p class="note">None acknowledged in the last 24 hours.</p>'
+      : `<ul class="people">${data.acknowledged.map((r) => sosRow(r, csrf, writable, nowMs)).join('')}</ul>`;
+  return `${notice}${off}
+<section class="hero" aria-label="SOS right now">
+  <p class="big"><strong>${num(data.waiting.length)}</strong> Waiting for staff</p>
+</section>
+<h2 class="section">Waiting, longest first</h2>
+${waiting}
+<h2 class="section">Acknowledged (24 hours)</h2>
+${done}
+<p class="note">An SOS carries only its kind and time: no location, name or phone number, so staff cannot see where the person is (OQ-035). Acknowledging stops the reminders the responder receives every 15 minutes. It does not tell the pilgrim anything. Refreshes every 30 seconds.</p>`;
 }
 
 export function moreBody(counts: TableCounts, environment: string, subject: string): string {

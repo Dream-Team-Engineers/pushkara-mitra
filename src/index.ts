@@ -51,6 +51,8 @@ import { handleV1, V1_PREFIX } from './routes/v1';
 import { withSecurityHeaders } from './security/headers';
 import { PARTNER_RETENTION_ENDS_AT } from './retention';
 import { bindingRateLimiter, type RateLimitBinding } from './security/rateLimit';
+import { remindUnacknowledgedSos } from './sos/escalation';
+import { sosResponder, sosResponderConfig, type SosResponder } from './sos/responder';
 
 export { GroupLocation };
 
@@ -105,7 +107,14 @@ export interface Env {
   FLAG_GROUP_MESSAGES?: string;
   /** Live group room (ADR 0017); needs FLAG_GROUPS too. */
   FLAG_GROUP_LOCATION?: string;
+  /** SOS reports (ADR 0015): on only when exactly `enabled` AND a responder below is set. */
   FLAG_SOS?: string;
+  /** https webhook that receives each SOS (Worker secret). Who receives it is the Lead's decision. */
+  SOS_RESPONDER_URL?: string;
+  /** HMAC key for the `json` format, 32+ characters (Worker secret). */
+  SOS_RESPONDER_SECRET?: string;
+  /** `json` (signed, default) or `text` (chat incoming-webhook shape). */
+  SOS_RESPONDER_FORMAT?: string;
   FLAG_CROWD?: string;
   /** App-open counters for the staff dashboard (ADR 0018). */
   FLAG_METRICS?: string;
@@ -119,7 +128,7 @@ export interface Env {
   FLAG_WEATHER?: string;
   /** Identifying agent MET Norway requires: a domain and a contact, chosen by the owner. */
   WEATHER_USER_AGENT?: string;
-  /** NDMA SACHET warnings (OQ-051): on only when exactly `enabled`. No screen reads them yet. */
+  /** NDMA SACHET warnings (OQ-051): on only when exactly `enabled`. Shown on Safety notices, Home and Conditions. */
   FLAG_ALERTS?: string;
   /** Official river gauge readings (OQ-053): on only when exactly `enabled` and the feed address below is set. */
   FLAG_RIVER?: string;
@@ -163,6 +172,12 @@ async function serveAsset(request: Request, assets: Fetcher): Promise<Response> 
   return new Response(response.body, { status: response.status, headers });
 }
 
+/** The SOS receiver set for this environment; none means the SOS route refuses reports. */
+function sosResponderDeps(env: Env): { sosResponder?: SosResponder } {
+  const config = sosResponderConfig(env);
+  return config === null ? {} : { sosResponder: sosResponder(config) };
+}
+
 function repositoryFor(env: Env): Repository | undefined {
   return env.DB === undefined ? undefined : d1Repository(env.DB);
 }
@@ -182,6 +197,7 @@ async function route(request: Request, env: Env): Promise<Response> {
       ...(env.SOS_RATE_LIMIT === undefined
         ? {}
         : { sosLimiter: bindingRateLimiter(env.SOS_RATE_LIMIT) }),
+      ...sosResponderDeps(env),
     });
   }
 
@@ -395,6 +411,11 @@ export default {
     if (sheetsConfigured) jobs.push(syncNoticesFromSheets(env));
     if (sheetsConfigured && onTheHour) jobs.push(syncTimetablesFromSheets(env));
     if (onTheHour && at.getUTCHours() % 6 === 0) jobs.push(syncYouTubePlaylist(env));
+    // SOS reports nobody has acknowledged are sent to the responder again (ADR 0015 escalation).
+    const sosConfig = sosResponderConfig(env);
+    if (envFlags(env).isEnabled('sos') && sosConfig !== null && store !== undefined) {
+      jobs.push(remindUnacknowledgedSos(store, sosResponder(sosConfig), at.getTime()));
+    }
     // River gauge tab, only where the river is switched on and no feed address replaces the Sheet.
     if (sheetsConfigured && envFlags(env).isEnabled('river') && !validFeedUrl(env.RIVER_FEED_URL)) {
       jobs.push(syncRiverFromSheets(env));

@@ -12,6 +12,7 @@ import { istPeriods } from '../http/istTime';
 import { handlePartners, PARTNER_PATHS } from './partners';
 import type { KeyFetcher } from '../security/googleIdToken';
 import { memoryRateLimiter, type RateLimiter } from '../security/rateLimit';
+import type { SosResponder } from '../sos/responder';
 import {
   clearedSessionCookie,
   readCookie,
@@ -44,6 +45,7 @@ import {
  *   POST   /api/v1/ping                count one app open or install         [flag FLAG_METRICS]
  *   /api/v1/partners/...               priests and volunteers (ADR 0019)      [flag FLAG_PARTNERS]
  *   POST   /api/v1/sos                 SOS intake, no sign-in, no location    [flag FLAG_SOS]
+ *                                      and alerts the responder (src/sos/responder.ts)
  *   GET    /api/v1/crowd               latest crowd level per ghat, public    [flag FLAG_CROWD]
  *   POST   /api/v1/crowd               report a level, bearer token only      [flag FLAG_CROWD]
  *
@@ -175,6 +177,8 @@ export interface V1Deps {
   readonly googleClientId?: string | undefined;
   readonly googleKeys?: KeyFetcher | undefined;
   readonly sosLimiter?: RateLimiter;
+  /** Delivers each SOS to the responder set for this environment. Absent means SOS is refused (503). */
+  readonly sosResponder?: SosResponder | undefined;
   readonly limiter?: RateLimiter;
   readonly nowSeconds?: () => number;
 }
@@ -251,7 +255,12 @@ async function ping(request: Request, repo: Repository, now: number): Promise<Re
   return new Response(null, { status: 204, headers: NO_STORE });
 }
 
-async function sos(request: Request, repo: Repository, now: number): Promise<Response> {
+async function sos(
+  request: Request,
+  repo: Repository,
+  now: number,
+  responder: SosResponder,
+): Promise<Response> {
   if (request.method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
   const body = await readJsonObject(request);
   if (body instanceof Response) return body;
@@ -268,9 +277,18 @@ async function sos(request: Request, repo: Repository, now: number): Promise<Res
     category: category as SosCategory,
     createdAt: iso(now),
   });
-  // "received" is all this route can honestly say: staff alerting and SMS are not wired (OQ-035,
-  // provider undecided). The page must not show "confirmed" or "help is coming" from this reply.
-  return ok({ status: 'received', reference: result.id }, 202);
+  // A retry with the same request id alerts again under the same reference, so a first attempt that
+  // did not get through is not lost; the receiver can tell the two apart by the reference.
+  const staffNotified = await responder({
+    reference: result.id,
+    category: category as SosCategory,
+    createdAt: iso(now),
+    reminder: false,
+  });
+  // "received" plus whether the responder's system accepted the alert is all this route can honestly
+  // say. Nobody has acknowledged it yet: the page must not show "help is coming" from this reply.
+  // Unacknowledged reports are sent again by the 15-minute cron (ADR 0015 escalation).
+  return ok({ status: 'received', reference: result.id, staffNotified }, 202);
 }
 
 /** Equal-length comparison that does not stop at the first different character. */
@@ -947,6 +965,9 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
   }
   if (isPing && !flags.isEnabled('metrics')) return fail('NOT_FOUND', 404);
   if (isSos && !flags.isEnabled('sos')) return fail('NOT_FOUND', 404);
+  // Switched on but nobody set to receive it: refuse rather than store a report that alerts no one.
+  const responder = deps.sosResponder;
+  if (isSos && responder === undefined) return fail('UNAVAILABLE', 503);
   if (isGroups && !flags.isEnabled('groups')) return fail('NOT_FOUND', 404);
   if (isCrowd && !flags.isEnabled('crowd')) return fail('NOT_FOUND', 404);
   if (isGroups && path.endsWith('/notices') && !flags.isEnabled('group-messages')) {
@@ -964,7 +985,7 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
   const repo = deps.repo;
   if (repo === undefined) return fail('UNAVAILABLE', 503);
   try {
-    if (isSos) return await sos(request, repo, now);
+    if (isSos && responder !== undefined) return await sos(request, repo, now, responder);
     if (isPing) return await ping(request, repo, now);
     if (isCrowd) return await crowd(request, deps, repo, now);
     if (isPartners) {

@@ -6,8 +6,9 @@ import { envFlags } from '../flags';
 /**
  * GET /api/public/alerts: recent warnings issued by the Andhra Pradesh State Disaster Management
  * Authority, read from NDMA's SACHET feed (Common Alerting Protocol). Off unless FLAG_ALERTS is
- * `enabled`, and no screen reads it yet. Before switching it on the owner decides how official alerts
- * are labelled in an independent app and records the feed's terms (OQ-051).
+ * `enabled`. The Safety notices screen (/alerts), the Home banner and Conditions show it. Before
+ * switching it on the owner decides how official alerts are labelled in an independent app and
+ * records the feed's terms (OQ-051).
  *
  * The feed carries no expiry or area per item, so only the last six hours are passed on, with the
  * issue time, and an alert may concern a district far from the reader. Nothing about the reader is

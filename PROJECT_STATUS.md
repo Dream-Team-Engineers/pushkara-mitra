@@ -1,5 +1,11 @@
 ## STATUS AT A GLANCE — 2026-12-09 (production at release 20; the figures below are as of 2026-12-07)
 
+## SOS delivery and NDMA alerts screen gaps — 12 Dec 2026
+
+- **SOS delivery to a responder (gap 5)**: built, **off** (FLAG_SOS unset, `sosDispatch` literal `false`). Each SOS goes to one webhook set per environment (`SOS_RESPONDER_URL`, `SOS_RESPONDER_SECRET`, `SOS_RESPONDER_FORMAT`); nobody is named in code. With the flag on but no responder, the route refuses (503) and stores nothing. Unacknowledged reports are re-sent every 15 minutes for 2 hours; staff acknowledge on the admin dashboard's new SOS tab, recorded in `sos_audit` (migration 0018, not applied anywhere). No location is sent or stored. To switch on: Lead picks the receiver, owner decides OQ-035 and retention; steps in `docs/operations/sos-delivery.md`, ADR 0015 updated.
+- **NDMA alerts screen (gap 3)**: the Safety notices screen (`/alerts`), the Home banner and Conditions already read `/api/public/alerts`; the "no screen reads it" notes were stale. Fixed: the screen now says "no official alerts in the last 6 hours" only when the feed was really read, and "no verified advisories" while it is off; alerts past their own expiry are dropped; the alert's optional details are checked. FLAG_ALERTS stays off until the owner decides labelling and records the feed's terms (OQ-051).
+- New Telugu and Hindi strings need native review (OQ-078). Production migrations now pending: 0016, 0017, 0018.
+
 ## Staging deploy applies database changes — 11 Dec 2026
 
 - **What changed:** at the owner's choice, `.github/workflows/deploy-staging.yml` now runs `wrangler d1 migrations apply DB --env staging --remote` before deploying the Worker, then lists the migrations. The first run (`4e91352`, run 48834425021) failed with Cloudflare error 7403: the CI token is not allowed to change D1, so `0017_river_gauge.sql` is still not on the staging database and that run did not deploy (staging stayed on `fe2d3826`). The step now warns instead of stopping the deploy, until the token gets D1 edit access (owner, in the Cloudflare dashboard) or someone runs the command by hand. `npm run db:apply:staging` does the same by hand.
