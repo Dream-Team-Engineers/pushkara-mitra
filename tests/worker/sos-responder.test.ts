@@ -10,7 +10,7 @@ import {
 } from '../../src/sos/responder';
 
 /** SOS delivery to a responder (ADR 0015). Synthetic receivers and references only. */
-const SECRET = 'synthetic-responder-secret-0123456789abcdef';
+const SECRET = 'synthetic'.repeat(4); // 36 characters, low entropy, never a real key
 const ALERT: SosAlert = {
   reference: 'abcdefghijklmnopqrstuvwxyz',
   category: 'medical',
