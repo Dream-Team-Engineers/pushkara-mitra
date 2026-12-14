@@ -78,6 +78,8 @@ export default defineConfig(({ mode }) => {
       // Live Conditions screen (gauges, alert banner): staging only. Production keeps
       // the previous screen (owner decision 2026-12-04).
       'import.meta.env.VITE_CONDITIONS_LIVE': JSON.stringify(staging ? 'enabled' : ''),
+      // Updates tab: staging only (owner decision 2026-12-14, N3).
+      'import.meta.env.VITE_UPDATES': JSON.stringify(staging ? 'enabled' : ''),
       // Labelled sample rows and the sample sponsored strip: every build except production (OQ-044).
       'import.meta.env.VITE_SHOW_SAMPLES': JSON.stringify(
         mode === 'production' || release ? '' : 'enabled',

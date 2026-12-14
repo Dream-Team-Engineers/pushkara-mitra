@@ -2,7 +2,7 @@ import { render } from 'preact-render-to-string';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { hrefFor, ROUTE_IDS } from '../../app/router';
 import { LOCALES, setLocale, t } from '../../shared/i18n/i18n';
-import { TILES } from '../home/Screen';
+import { TILES, visibleTiles } from '../home/Screen';
 import MenuScreen, { MORE_TILES } from './Screen';
 
 describe('Menu screen (M8)', () => {
@@ -16,6 +16,13 @@ describe('Menu screen (M8)', () => {
       expect(html, tile.id).toContain(`href="${hrefFor(tile.id)}"`);
     }
     expect(MORE_TILES.map((tile) => tile.id)).toEqual(['map', 'weather']);
+  });
+
+  it('drops the Updates tile when the Updates tab is off', () => {
+    expect(visibleTiles(TILES, true).map((tile) => tile.id)).toContain('updates');
+    const off = visibleTiles(TILES, false).map((tile) => tile.id);
+    expect(off).not.toContain('updates');
+    expect(off).toHaveLength(TILES.length - 1);
   });
 
   it('reaches the screens that left the bottom bar and the settings pages', () => {

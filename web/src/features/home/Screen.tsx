@@ -9,7 +9,7 @@ import {
   WEATHER_CREDIT_URL,
   type WeatherCondition,
 } from '../../shared/data/weather';
-import { SHOW_SAMPLES } from '../../shared/flags/flags';
+import { SHOW_SAMPLES, UPDATES_TAB } from '../../shared/flags/flags';
 import { ADS, HEADLINES } from '../../shared/data/fixtures-home';
 import { countdown, EVENT, now } from '../../shared/data/time';
 import { computePanchang, to12Hour } from '../../shared/panchang/panchang';
@@ -116,6 +116,14 @@ export const TILES: readonly HomeTile[] = [
   { id: 'advertise', art: 'advertise', label: 'more.advertise' },
   { id: 'partners', art: 'volunteers', label: 'module.partners.title' },
 ];
+
+/** The tiles to draw: the Updates tile is dropped when the Updates tab is off (owner, 2026-12-14). */
+export function visibleTiles(
+  tiles: readonly HomeTile[] = TILES,
+  updatesOn: boolean = UPDATES_TAB,
+): readonly HomeTile[] {
+  return updatesOn ? tiles : tiles.filter((tile) => tile.id !== 'updates');
+}
 
 const CONDITION_TEXT: Readonly<Record<WeatherCondition, MessageKey>> = {
   clear: 'weather.cond.clear',
@@ -354,7 +362,7 @@ export default function HomeScreen() {
             </div>
             <div>
               <ul class="fg-tiles">
-                {TILES.map((tile) => (
+                {visibleTiles().map((tile) => (
                   <li key={tile.id}>
                     <a class="fg-card" href={hrefFor(tile.id)}>
                       <img src={`${ART}/${tile.art}.svg`} width={144} height={144} alt="" />
@@ -363,61 +371,67 @@ export default function HomeScreen() {
                   </li>
                 ))}
               </ul>
-              <div class="fg-section-head">
-                <h2>{t('fg.home.updates')}</h2>
-                <a href={hrefFor('updates')}>
-                  {t('fg.home.viewAll')}
-                  <span aria-hidden="true">→</span>
-                </a>
-              </div>
-              {shown === undefined ? (
-                <a
-                  class="fg-card fg-update"
-                  href={hrefFor(news === undefined ? 'ghats' : 'updates')}
-                >
-                  <span class="fg-update__icon">
-                    <img src={`${ART}/updates.svg`} width={144} height={144} alt="" />
-                  </span>
-                  <span>
-                    <b>{news === undefined ? t('fg.home.updateFallback') : news.title}</b>
-                    <small>
-                      {news === undefined ? (
-                        t('fg.home.updateFallbackSub')
-                      ) : (
-                        <>
-                          {news.source}
+              {UPDATES_TAB ? (
+                <>
+                  <div class="fg-section-head">
+                    <h2>{t('fg.home.updates')}</h2>
+                    <a href={hrefFor('updates')}>
+                      {t('fg.home.viewAll')}
+                      <span aria-hidden="true">→</span>
+                    </a>
+                  </div>
+                  {shown === undefined ? (
+                    <a
+                      class="fg-card fg-update"
+                      href={hrefFor(news === undefined ? 'ghats' : 'updates')}
+                    >
+                      <span class="fg-update__icon">
+                        <img src={`${ART}/updates.svg`} width={144} height={144} alt="" />
+                      </span>
+                      <span>
+                        <b>{news === undefined ? t('fg.home.updateFallback') : news.title}</b>
+                        <small>
+                          {news === undefined ? (
+                            t('fg.home.updateFallbackSub')
+                          ) : (
+                            <>
+                              {news.source}
+                              <i>•</i>
+                              {newsWhen(news)}
+                            </>
+                          )}
+                        </small>
+                      </span>
+                    </a>
+                  ) : (
+                    <a class="fg-card fg-update" href={hrefFor('updates')}>
+                      <span class="fg-update__icon">
+                        <img src={`${ART}/updates.svg`} width={144} height={144} alt="" />
+                      </span>
+                      <span>
+                        <b>{shown.title}</b>
+                        <small>
+                          {todays.length > 0 ? t('fg.home.today') : t('fg.home.next')}
                           <i>•</i>
-                          {newsWhen(news)}
-                        </>
-                      )}
-                    </small>
-                  </span>
-                </a>
-              ) : (
-                <a class="fg-card fg-update" href={hrefFor('updates')}>
-                  <span class="fg-update__icon">
-                    <img src={`${ART}/updates.svg`} width={144} height={144} alt="" />
-                  </span>
-                  <span>
-                    <b>{shown.title}</b>
-                    <small>
-                      {todays.length > 0 ? t('fg.home.today') : t('fg.home.next')}
-                      <i>•</i>
-                      {formatClock(startOf(shown))}
-                      <i>•</i>
-                      {shown.venue}
-                    </small>
-                    {(todays.length > 0 ? todays.length : (upcoming?.items.length ?? 0)) > 1 ? (
-                      <small>
-                        {t('fg.home.moreEvents', {
-                          n:
-                            (todays.length > 0 ? todays.length : (upcoming?.items.length ?? 0)) - 1,
-                        })}
-                      </small>
-                    ) : null}
-                  </span>
-                </a>
-              )}
+                          {formatClock(startOf(shown))}
+                          <i>•</i>
+                          {shown.venue}
+                        </small>
+                        {(todays.length > 0 ? todays.length : (upcoming?.items.length ?? 0)) > 1 ? (
+                          <small>
+                            {t('fg.home.moreEvents', {
+                              n:
+                                (todays.length > 0
+                                  ? todays.length
+                                  : (upcoming?.items.length ?? 0)) - 1,
+                            })}
+                          </small>
+                        ) : null}
+                      </span>
+                    </a>
+                  )}
+                </>
+              ) : null}
             </div>
           </div>
           <AroundYou weather={weather} />

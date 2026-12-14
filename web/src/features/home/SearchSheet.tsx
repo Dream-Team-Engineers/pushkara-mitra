@@ -5,9 +5,10 @@ import type { GhatFixture } from '../../shared/data/fixtures';
 import { ghatsResource } from '../../shared/data/resources';
 import { useResource } from '../../shared/data/useResource';
 import { t, type MessageKey } from '../../shared/i18n/i18n';
+import { UPDATES_TAB } from '../../shared/flags/flags';
 import { Icon } from '../../shared/ui/Icon';
 
-const PAGES: readonly { id: RouteId; label: MessageKey }[] = [
+const ALL_PAGES: readonly { id: RouteId; label: MessageKey }[] = [
   { id: 'ghats', label: 'module.ghats.title' },
   { id: 'group', label: 'module.group.title' },
   { id: 'map', label: 'module.map.title' },
@@ -21,6 +22,8 @@ const PAGES: readonly { id: RouteId; label: MessageKey }[] = [
   { id: 'settings', label: 'settings.title' },
   { id: 'about', label: 'more.about' },
 ];
+
+const PAGES = UPDATES_TAB ? ALL_PAGES : ALL_PAGES.filter((page) => page.id !== 'updates');
 
 function ghatNames(ghat: GhatFixture): string {
   return [ghat.name, ghat.nameTe, ghat.nameHi, ghat.town].filter(Boolean).join(' ');

@@ -796,7 +796,7 @@
     "panchang.yamaganda": "Yamaganda",
     "panchang.gulika": "Gulika Kalam",
     "panchang.karana": "Karana",
-    "panchang.note": "Computed offline for Rajamahendravaram (Lahiri ayanamsa). Official Pushkara Snanam muhurthams come from AP Endowments / District Administration.",
+    "panchang.note": "Approximate: not checked against an official almanac. Computed offline for Rajamahendravaram (Lahiri ayanamsa). Official Pushkara Snanam muhurthams come from AP Endowments / District Administration.",
     "ghats.nearbyOsm": "Nearby facilities (OpenStreetMap)",
     "ghats.amenityWalk": "{kind} · {min} min ({m} m)",
     "conditions.riverThresholds": "CWC reference levels — Rajahmundry: warning 17.68 m, danger 19.51 m · Dowleswaram: warning 14.25 m, danger 16.08 m. Live gauge feed pending official access.",

@@ -1,4 +1,5 @@
 import type { ComponentType } from 'preact';
+import { UPDATES_TAB } from '../shared/flags/flags';
 import HomeScreen from '../features/home/Screen';
 import type { RouteState } from './router';
 
@@ -19,7 +20,9 @@ const lazyScreens = import.meta.glob<ScreenModule>([
 
 export function screenLoader(state: RouteState): ScreenLoader {
   if (state === 'home') return () => Promise.resolve({ default: HomeScreen });
-  if (state === 'notFound') return () => import('../features/status/NotFoundScreen');
+  if (state === 'notFound' || (state === 'updates' && !UPDATES_TAB)) {
+    return () => import('../features/status/NotFoundScreen');
+  }
   return (
     lazyScreens[`../features/${state}/Screen.tsx`] ??
     (() => import('../features/status/ComingSoonScreen'))

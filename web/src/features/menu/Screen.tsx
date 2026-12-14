@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../../shared/ui/Icon';
 import { languageSheetOpen } from '../../shared/ui/LanguageSheet';
 import { TopBar } from '../../shared/ui/Layout';
 import { shareApp } from '../../shared/ui/shareApp';
-import { TILES, type HomeTile } from '../home/Screen';
+import { TILES, visibleTiles, type HomeTile } from '../home/Screen';
 
 const ART = '/design/home';
 
@@ -38,7 +38,7 @@ export default function MenuScreen() {
       <TopBar title={t('nav.menu')} language={false} />
       <h2 class="section__title">{t('home.quickAccess')}</h2>
       <ul class="fg-tiles">
-        {[...TILES, ...MORE_TILES].map((tile) => (
+        {visibleTiles([...TILES, ...MORE_TILES]).map((tile) => (
           <li key={tile.id}>
             <a class="fg-card" href={hrefFor(tile.id)}>
               <img src={`${ART}/${tile.art}.svg`} width={144} height={144} alt="" />

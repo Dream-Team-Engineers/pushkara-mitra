@@ -22,6 +22,7 @@ interface BuildEnv {
   readonly VITE_PARTNERS?: string;
   readonly VITE_TRAVEL_GUIDE?: string;
   readonly VITE_CONDITIONS_LIVE?: string;
+  readonly VITE_UPDATES?: string;
 }
 const BUILD_ENV: BuildEnv = (import.meta as unknown as { env?: BuildEnv }).env ?? {};
 const CLIENT_ID = BUILD_ENV.VITE_GOOGLE_CLIENT_ID;
@@ -58,6 +59,14 @@ export const TRAVEL_GUIDE: boolean = BUILD_ENV.VITE_TRAVEL_GUIDE === 'enabled';
  * strip, which was removed on 2026-12-11). Build-time constant, not read from the URL or storage.
  */
 export const CONDITIONS_LIVE: boolean = BUILD_ENV.VITE_CONDITIONS_LIVE === 'enabled';
+
+/**
+ * Updates tab (Home tile, menu tile, search entry, Home updates block and the /updates route).
+ * Staging build only. Owner decision 2026-12-14 (N3): hidden for Android testers and production
+ * until an official feed or owner-approved announcements exist. Build-time constant, not read from
+ * the URL, storage or the network.
+ */
+export const UPDATES_TAB: boolean = BUILD_ENV.VITE_UPDATES === 'enabled';
 
 /**
  * Ready-made group messages (ADR 0023): staging build only, until the owner approves a release.
