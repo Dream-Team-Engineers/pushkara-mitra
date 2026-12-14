@@ -331,20 +331,6 @@ const HELPLINES_CANDIDATE = {
   synthetic: false,
 } as const;
 
-const OWNER_SOURCE =
-  'Number supplied by the owner (2026-11-15); not yet checked against an official page';
-
-const ownerLine = (id: string, kind: string, number: string) => ({
-  updatedAt: '2026-11-15T12:30:00+05:30',
-  status: 'unverified',
-  synthetic: false,
-  id,
-  kind,
-  number,
-  source: OWNER_SOURCE,
-  sourceUrl: null,
-});
-
 const districtLine = (id: string, kind: string, number: string) => ({
   updatedAt: '2026-12-03T18:40:00+05:30',
   status: 'verified',
@@ -356,10 +342,29 @@ const districtLine = (id: string, kind: string, number: string) => ({
   sourceUrl: 'https://eastgodavari.ap.gov.in/helpline/',
 });
 
+const portalLine = (
+  id: string,
+  kind: string,
+  number: string,
+  source: string,
+  sourceUrl: string,
+) => ({
+  updatedAt: '2026-12-14T22:45:00+05:30',
+  status: 'verified',
+  synthetic: false,
+  id,
+  kind,
+  number,
+  source,
+  sourceUrl,
+});
+
+const PORTAL_URL = 'https://www.india.gov.in/directory/helpline';
+
 const HELPLINES_ENTRY: ContentEntry = {
   dataset: {
     kind: 'helplines',
-    revision: 'helplines-2',
+    revision: 'helplines-3',
     items: [
       {
         ...HELPLINES_CANDIDATE,
@@ -380,15 +385,36 @@ const HELPLINES_ENTRY: ContentEntry = {
       },
       districtLine('police-100', 'police', '100'),
       districtLine('fire-101', 'fire', '101'),
-      ownerLine('ambulance-102', 'ambulance', '102'),
       districtLine('medical-108', 'medical', '108'),
       districtLine('collectorate-control', 'localControl', '1800-425-3077'),
-      ownerLine('road-1073', 'road', '1073'),
-      ownerLine('disaster-108', 'disaster', '108'),
-      ownerLine('ndrf-delhi', 'ndrf', '011-24363260'),
-      ownerLine('women-181', 'women', '181'),
-      ownerLine('distress-1091', 'distress', '1091'),
-      ownerLine('tourist-1363', 'tourist', '1363'),
+      portalLine(
+        'road-1073',
+        'road',
+        '1073',
+        'Government of India: National Portal, Helpline directory (Road Accident Helpline)',
+        PORTAL_URL,
+      ),
+      portalLine(
+        'ndrf-delhi',
+        'ndrf',
+        '011-24363260',
+        'Government of India: National Portal, Helpline directory (Earthquake/Flood/Disaster/NDRF)',
+        PORTAL_URL,
+      ),
+      portalLine(
+        'women-181',
+        'women',
+        '181',
+        'Government of India: National Portal, Helpline directory (Women Helpline)',
+        PORTAL_URL,
+      ),
+      portalLine(
+        'tourist-1363',
+        'tourist',
+        '1363',
+        'Ministry of Tourism: 24x7 Multi-Lingual Tourist Helpline (toll-free 1800-11-1363, short code 1363)',
+        'https://tourism.gov.in/',
+      ),
     ],
   },
   review: {
@@ -397,7 +423,7 @@ const HELPLINES_ENTRY: ContentEntry = {
     reviewedRevision: 'e57ec60',
     reviewedOn: '2026-12-03',
     scope:
-      'Owner approved in chat on 2026-12-03: police 100, fire 101, medical 108 and the Collectorate control room 1800-425-3077 as listed on https://eastgodavari.ap.gov.in/helpline/, compared with that page by Claude Code (agent). No number was test-called and no person other than the agent compared them. 1100 is not added. Other items are unchanged from the approval of 2026-11-15 (reviewer gkmraju, revision 92a74c4). The owner will recheck all numbers on the last day before the event.',
+      'Owner instruction in chat on 2026-12-14: keep only verified numbers and remove the rest (102, the duplicate disaster 108 and 1091 were removed). 1073, NDRF 011-24363260, 181 and 1363 were compared by Claude Code (agent) with excerpts of the India National Portal helpline directory and the Ministry of Tourism helpline page; the full pages were not opened and no number was test-called. Earlier scope: Owner approved in chat on 2026-12-03: police 100, fire 101, medical 108 and the Collectorate control room 1800-425-3077 as listed on https://eastgodavari.ap.gov.in/helpline/, compared with that page by Claude Code (agent). No number was test-called and no person other than the agent compared them. 1100 is not added. Other items are unchanged from the approval of 2026-11-15 (reviewer gkmraju, revision 92a74c4). The owner will recheck all numbers on the last day before the event.',
   },
 };
 

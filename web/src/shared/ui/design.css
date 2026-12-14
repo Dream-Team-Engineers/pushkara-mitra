@@ -5203,12 +5203,6 @@ html:root[data-theme='light']
 .fg-actions svg {
   color: var(--primary);
 }
-.fg-actions .is-primary {
-  border-color: #c9dfc9;
-  background: #dcecd9;
-  color: var(--primary);
-  font-weight: 700;
-}
 .fg-detail > .fg-button {
   display: flex;
   align-items: center;
@@ -5574,4 +5568,86 @@ html:root .app .bottom-bar a.bottom-bar__sos {
 }
 .app[data-route='help'][data-bar='yes'] .fg-footer {
   margin-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+/* Advertise: expected audience strip and plainly labelled layout samples (owner, 2026-12-14). */
+.ad-audience {
+  margin: var(--space-3) 16px;
+}
+.ad-audience__strip {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+.ad-audience__cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ad-audience__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: center;
+}
+.ad-audience__card b {
+  color: var(--accent-text);
+  font-size: 17px;
+  line-height: 1.2;
+}
+.ad-audience__card span {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.25;
+}
+.ad-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+.ad-sample--banner {
+  padding-block: 6px;
+  font-size: 13px;
+}
+.ad-sample__badge {
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.ad-sample__text {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ad-sample__tag {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+.ad-audience__note {
+  margin-inline: 0;
+  padding-inline: 0;
 }

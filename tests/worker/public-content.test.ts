@@ -211,9 +211,15 @@ describe('helplines from the district page', () => {
     });
   });
 
-  it('keeps numbers the page does not list as unverified', () => {
-    for (const id of ['ambulance-102', 'disaster-108', 'women-181']) {
-      expect(lines().find((line) => line['id'] === id)?.['status']).toBe('unverified');
+  it('lists only verified numbers, each with a source page', () => {
+    expect(lines().length).toBeGreaterThan(0);
+    for (const line of lines()) {
+      expect(line['status'], String(line['id'])).toBe('verified');
+      expect(typeof line['sourceUrl'], String(line['id'])).toBe('string');
+    }
+    const ids = lines().map((line) => line['id']);
+    for (const removed of ['ambulance-102', 'disaster-108', 'distress-1091']) {
+      expect(ids).not.toContain(removed);
     }
   });
 });

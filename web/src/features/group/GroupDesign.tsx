@@ -358,13 +358,8 @@ export function GroupDetail({
         <div class="fg-actions">
           {tiles
             .filter((tile) => FLAGS.geolocation || tile.icon !== 'pin')
-            .map((tile, index) => (
-              <button
-                key={tile.icon}
-                type="button"
-                class={index === 0 ? 'fg-card is-primary' : 'fg-card'}
-                onClick={tile.run}
-              >
+            .map((tile) => (
+              <button key={tile.icon} type="button" class="fg-card" onClick={tile.run}>
                 <Icon name={tile.icon} size={26} />
                 {tile.label}
               </button>
