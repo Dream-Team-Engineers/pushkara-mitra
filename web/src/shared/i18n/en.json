@@ -126,6 +126,7 @@
     "weather.page.advisoryClear": "No rain is expected in the next 24 hours.",
     "weather.page.noForecast": "The hourly and daily forecast is not available right now.",
     "weather.page.unavailable": "Weather is not available right now.",
+    "weather.page.unverified": "Unverified: not an official forecast. Sunrise and sunset are computed in the app and are approximate.",
     "weather.dir.n": "N",
     "weather.dir.ne": "NE",
     "weather.dir.e": "E",

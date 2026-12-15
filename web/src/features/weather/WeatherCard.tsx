@@ -175,6 +175,10 @@ function Body({ weather }: { readonly weather: Weather }) {
       )}
       <p class="pg__note">
         <Icon name="info" size={20} />
+        <span>{t('weather.page.unverified')}</span>
+      </p>
+      <p class="pg__note">
+        <Icon name="info" size={20} />
         <span>
           {t('home.weather.credit')}{' '}
           <a href={WEATHER_CREDIT_URL} target="_blank" rel="noopener noreferrer">
