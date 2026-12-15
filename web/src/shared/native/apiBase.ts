@@ -1,13 +1,16 @@
 import { API_BASE, NATIVE_APP } from '../flags/flags';
 
-/** Paths the Worker serves: its API and the map files (places list, archive check). */
-const WORKER_PATHS: readonly string[] = ['/api/', '/maps/'];
+/**
+ * Paths the Worker serves: its API only. The map files (/maps/) are bundled inside the app, so
+ * they load from the app itself, offline, and MapLibre's worker thread needs no cross-origin rule.
+ */
+const WORKER_PATHS: readonly string[] = ['/api/'];
 
 /**
  * In the Android app the page is served from the app itself (https://localhost), so a relative
- * `/api/...` or `/maps/...` request must go to the Worker instead. This turns relative API paths into absolute ones
+ * `/api/...` request must go to the Worker instead. This turns relative API paths into absolute ones
  * for one fixed, build-time origin. Nothing is read from the page, storage or the network, and only
- * paths under /api/ and /maps/ are changed, so any other request keeps its own address.
+ * paths under /api/ are changed, so any other request keeps its own address.
  */
 export function withApiBase(input: string, base: string): string {
   if (base === '' || !WORKER_PATHS.some((prefix) => input.startsWith(prefix))) return input;

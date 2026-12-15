@@ -6,7 +6,7 @@ const BASE = 'https://worker.example.workers.dev';
 describe('withApiBase', () => {
   it('moves only /api/ paths to the Worker origin', () => {
     expect(withApiBase('/api/auth/me', BASE)).toBe(`${BASE}/api/auth/me`);
-    expect(withApiBase('/maps/places.json', BASE)).toBe(`${BASE}/maps/places.json`);
+    expect(withApiBase('/maps/places.json', BASE)).toBe('/maps/places.json');
     expect(withApiBase('/api/public/content/helplines?x=1', BASE)).toBe(
       `${BASE}/api/public/content/helplines?x=1`,
     );
