@@ -23,6 +23,8 @@ interface BuildEnv {
   readonly VITE_TRAVEL_GUIDE?: string;
   readonly VITE_CONDITIONS_LIVE?: string;
   readonly VITE_UPDATES?: string;
+  readonly VITE_NATIVE?: string;
+  readonly VITE_API_BASE?: string;
 }
 const BUILD_ENV: BuildEnv = (import.meta as unknown as { env?: BuildEnv }).env ?? {};
 const CLIENT_ID = BUILD_ENV.VITE_GOOGLE_CLIENT_ID;
@@ -124,3 +126,12 @@ export type FlagName = keyof typeof FLAGS;
 export function isEnabled(name: FlagName): boolean {
   return FLAGS[name];
 }
+
+/** Android app build (`vite build --mode native`): bundled assets, no service worker, API on a fixed origin. */
+export const NATIVE_APP: boolean = BUILD_ENV.VITE_NATIVE === 'enabled';
+
+/**
+ * Worker origin for the native build, e.g. https://example.workers.dev (no trailing slash). Compiled in
+ * at build time; empty in every web build. Validated in vite.config.ts (https, host only).
+ */
+export const API_BASE: string = BUILD_ENV.VITE_API_BASE ?? '';

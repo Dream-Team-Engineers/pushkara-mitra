@@ -1,7 +1,7 @@
 import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import preact from '@preact/preset-vite';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { pruneMaplibreCssPlugin } from './web/build/pruneMapCss';
 import { serviceWorkerPlugin } from './web/build/sw';
 
@@ -48,10 +48,55 @@ function buildId(): string {
   }
 }
 
+/**
+ * Worker origin the Android app talks to (ADR 0024). Staging Worker for tester builds; override with
+ * NATIVE_API_BASE only for another Worker owned by the project. https, host only, no path or port.
+ */
+const NATIVE_API_BASE_DEFAULT = 'https://pushkara-mitra-staging.dreamteamtech.workers.dev';
+
+export function nativeApiBase(value: string | undefined): string {
+  const base = value && value !== '' ? value : NATIVE_API_BASE_DEFAULT;
+  const url = new URL(base);
+  if (url.protocol !== 'https:' || url.origin !== base || url.username !== '' || url.port !== '') {
+    throw new Error(`NATIVE_API_BASE must be an https origin without path or port: ${base}`);
+  }
+  return base;
+}
+
+/** The app page has no response headers, so its CSP is a meta tag (same rules as the web build, plus the API origin). */
+export function nativeCsp(apiBase: string): string {
+  return [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    `connect-src 'self' ${apiBase}`,
+    "worker-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}
+
+function nativeCspPlugin(apiBase: string): Plugin {
+  return {
+    name: 'native-csp',
+    transformIndexHtml: () => [
+      {
+        tag: 'meta',
+        attrs: { 'http-equiv': 'Content-Security-Policy', content: nativeCsp(apiBase) },
+        injectTo: 'head-prepend',
+      },
+    ],
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const staging = mode === 'staging';
+  // Android app build: same feature set as the live release, API on the Worker origin below.
+  const native = mode === 'native';
   // Live release: sign-in, partners (with phone notifications) and groups are compiled in.
-  const release = mode === 'release';
+  const release = mode === 'release' || native;
   return {
     root: 'web',
     define: {
@@ -59,7 +104,12 @@ export default defineConfig(({ mode }) => {
         `${buildId()}${mode === 'staging' ? ' · staging' : ''}`,
       ),
       'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(
-        staging || release ? GOOGLE_CLIENT_ID_PUBLIC : '',
+        // The Android app has no web sign-in: Google refuses OAuth inside a web view (OQ-086).
+        native ? '' : staging || release ? GOOGLE_CLIENT_ID_PUBLIC : '',
+      ),
+      'import.meta.env.VITE_NATIVE': JSON.stringify(native ? 'enabled' : ''),
+      'import.meta.env.VITE_API_BASE': JSON.stringify(
+        native ? nativeApiBase(process.env['NATIVE_API_BASE']) : '',
       ),
       // Device position on the map: staging build only (flags.ts, OQ-041).
       'import.meta.env.VITE_DEVICE_LOCATION': JSON.stringify(staging ? 'enabled' : ''),
@@ -86,6 +136,7 @@ export default defineConfig(({ mode }) => {
       ),
     },
     plugins: [
+      ...(native ? [nativeCspPlugin(nativeApiBase(process.env['NATIVE_API_BASE']))] : []),
       // Drops MapLibre styles for controls the Map screen never creates (CSS budget, N10).
       pruneMaplibreCssPlugin(),
       preact(),

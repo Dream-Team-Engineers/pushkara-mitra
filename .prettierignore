@@ -13,3 +13,4 @@ web/public/maps/
 
 # Local tool runtime files, ignored by git
 .github/modernize/
+android/

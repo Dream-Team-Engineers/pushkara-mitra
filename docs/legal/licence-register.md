@@ -29,6 +29,9 @@ Source licence for this repository: undecided. `LICENSE` is an "All rights reser
 | `@preact/signals`         | 2.11.4            | [MIT](https://github.com/preactjs/signals/blob/main/LICENSE)                 |
 | `preact-iso`              | 2.12.2            | [MIT](https://github.com/preactjs/preact-iso/blob/main/LICENSE)              |
 | `preact-render-to-string` | 6.8.2             | [MIT](https://github.com/preactjs/preact-render-to-string/blob/main/LICENSE) |
+| `@capacitor/core`         | 8.7.1             | [MIT](https://github.com/ionic-team/capacitor/blob/main/LICENSE)             |
+| `@capacitor/android`      | 8.7.1             | [MIT](https://github.com/ionic-team/capacitor/blob/main/LICENSE)             |
+| `@capacitor/cli` (dev)    | 8.7.1             | [MIT](https://github.com/ionic-team/capacitor/blob/main/LICENSE)             |
 | `@preact/preset-vite`     | 2.10.6            | [MIT](https://github.com/preactjs/preset-vite/blob/main/LICENSE)             |
 
 This source check does not measure bundled size or constitute legal sign-off. Preserve applicable licence notices when the frontend is distributed.

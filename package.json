@@ -23,6 +23,8 @@
     "build:web": "vite build",
     "build:web:staging": "vite build --mode staging",
     "build:web:production": "vite build --mode release",
+    "build:web:native": "vite build --mode native",
+    "android:sync": "npm run build:web:native && cap sync android",
     "budget:web": "node scripts/measure-web-bundle.mjs",
     "smoke:web": "node scripts/smoke-web.mjs dist/web",
     "lint": "eslint .",
@@ -40,6 +42,7 @@
     "review:ghats-draft": "node scripts/build-ghats-draft.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
     "@cloudflare/vitest-plugin": "^1.8.1",
     "@cloudflare/workers-types": "^5.20261202.1",
     "@commitlint/cli": "^21.3.0",
@@ -64,6 +67,8 @@
     "tar": "^8.0.2"
   },
   "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/core": "^8.7.1",
     "@preact/signals": "^2.11.4",
     "@protomaps/basemaps": "5.7.2",
     "maplibre-gl": "6.20.0",

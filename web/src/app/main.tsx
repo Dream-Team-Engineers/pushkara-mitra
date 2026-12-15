@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, setLocale } from '../shared/i18n/i18n';
 import { restoreSession } from '../shared/auth/google';
 import { startCounting } from '../shared/metrics/ping';
 import { listenForInstall } from '../shared/pwa/install';
+import { installApiBase } from '../shared/native/apiBase';
 import { registerServiceWorker } from '../shared/pwa/register';
 import { browserStore, readPreferences } from '../shared/prefs/preferences';
 import '../shared/ui/tokens.css';
@@ -17,6 +18,7 @@ import { App } from './App';
 import { startRouter } from './router';
 
 async function boot(): Promise<void> {
+  installApiBase();
   fitMobileViewport();
   listenForInstall();
   initTheme();

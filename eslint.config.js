@@ -14,6 +14,8 @@ export default tseslint.config(
     ignores: [
       'node_modules/',
       'dist/',
+      // Generated Android project (Capacitor); native code is not linted here
+      'android/',
       'coverage/',
       '.wrangler/',
       // Local tool runtime files, ignored by git

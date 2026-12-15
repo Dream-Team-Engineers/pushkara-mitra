@@ -1,3 +1,4 @@
+import { NATIVE_APP } from '../flags/flags';
 import { signal } from '@preact/signals';
 
 /** True when a new version is installed and waiting for the person to accept it. */
@@ -39,7 +40,8 @@ function register(): void {
 
 /** Registers the generated worker in production builds only. Failure leaves the app online-only. */
 export function registerServiceWorker(): void {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  // The Android app bundles its own assets; a service worker there would only cache a second copy.
+  if (NATIVE_APP || !import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   // Reload only after the person accepted an update. The first activation also fires
   // `controllerchange` (clients.claim), and reloading then would discard what they typed.
   navigator.serviceWorker.addEventListener('controllerchange', () => {
