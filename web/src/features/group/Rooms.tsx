@@ -5,7 +5,6 @@ import { user } from '../../shared/auth/google';
 import {
   ROOM_EVENT_ID,
   ROOM_PLACES,
-  ROOM_THEMES,
   type RoomAnchorKind,
   type RoomTheme,
 } from '../../shared/data/roomPlaces';
@@ -23,11 +22,18 @@ import {
 import { anchorName, roomName, roomShareText } from '../../shared/rooms/roomNames';
 import { useGhatNames } from '../../shared/group/notices';
 import { Icon } from '../../shared/ui/Icon';
+import { ModeButtons, type ModeOption } from '../../shared/ui/ModeButtons';
 
 /**
  * Rooms (ADR 0025, staging only): find company for travel, car pooling or a shared stay. Directory,
  * join, leave, a share code and "Share room details". No typed text and no position.
  */
+const THEME_OPTIONS: readonly ModeOption<RoomTheme>[] = [
+  { value: 'travel', label: 'rooms.theme.travel', icon: 'navigate' },
+  { value: 'carpool', label: 'rooms.theme.carpool', icon: 'car' },
+  { value: 'stay', label: 'rooms.theme.stay', icon: 'bed' },
+];
+
 type Load = RoomDirectory | 'loading' | 'unavailable' | 'signin';
 
 const ERROR_KEY: Record<'agreement' | 'already' | 'full' | 'invalid' | 'error', MessageKey> = {
@@ -219,22 +225,15 @@ export default function Rooms() {
         <h2 id="rm-title">{t('rooms.title')}</h2>
         <p class="note">{t('rooms.intro')}</p>
 
-        <fieldset class="rm__themes">
-          <legend>{t('rooms.theme.label')}</legend>
-          {ROOM_THEMES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              class="gm-choice"
-              aria-pressed={theme.value === option}
-              onClick={() => {
-                theme.value = option;
-              }}
-            >
-              {t(`rooms.theme.${option}`)}
-            </button>
-          ))}
-        </fieldset>
+        <p class="rm__label">{t('rooms.theme.label')}</p>
+        <ModeButtons
+          legend="rooms.theme.label"
+          options={THEME_OPTIONS}
+          selected={theme.value}
+          onSelect={(value) => {
+            theme.value = value;
+          }}
+        />
 
         <label class="group-field" for="rm-anchor">
           <span>{t('rooms.anchor.label')}</span>

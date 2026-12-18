@@ -30,6 +30,10 @@ Owner direction (2026-11-14, supersedes the earlier PR-only wording): work direc
 
 `ci-lint`, `ci-typecheck`, `ci-test`, `sast`, `sca`, `secrets-scan`, `licence-check`, `sbom`, `workflow-security`, `pr-checklist`, `pr-title`. Each job's `name:` equals its ID and must match `REQUIRED_CHECKS` in `scripts/setup-github.sh`. Required workflows run on `pull_request` and `merge_group` with no path filters.
 
+## Design rule
+
+Sets of option buttons use `ModeButtons` (the Travel tab's Train / Bus / Flight style); see docs/design/interface-foundation.md.
+
 ## Hard rules
 
 1. **Location is never persisted or logged.** No `ctx.storage`, `state.storage`, `serializeAttachment`, KV or R2 `put` for location, and no coordinate fields in log calls. Guard: `tests/guards/no-location-persistence.test.ts`.

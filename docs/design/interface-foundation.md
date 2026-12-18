@@ -18,3 +18,12 @@ Home demonstrates the hero, shortcut grid and navigation. Plan shows a review-pe
 ## Review still required
 
 Review Home, Plan and one detail screen at 320px and 390px, in light and dark appearances and in Telugu, English and Hindi. Check icon recognition, text wrapping, keyboard focus, text enlargement and native-language wording. Actual device, screen-reader and legal reviews are not implied by the code or automated tests. Further illustration and animation polish can follow working feature flows.
+
+## Option buttons (owner rule, 2026-12-18)
+
+Any set of choices that switches a view or picks one option (a mode, a theme, a tab inside a screen)
+uses `ModeButtons` (`web/src/shared/ui/ModeButtons.tsx`): one rounded strip, an icon and a short label
+per option, the chosen option outlined in the theme colour. This is the Travel tab's Train / Bus /
+Flight look. Do not build a new button style for a new set of choices. Do not use plain full-width
+buttons or loose pills for them. Chat Rooms (My group / Chat Rooms, Travel / Car pool / Stay) already
+use it.

@@ -1,6 +1,7 @@
 import { useSignal } from '@preact/signals';
 import { CHAT_ROOMS, FLAGS, SHOW_SAMPLES } from '../../shared/flags/flags';
 import LiveGroup from './LiveGroup';
+import { ModeButtons } from '../../shared/ui/ModeButtons';
 import Rooms from './Rooms';
 import { Bi } from '../../shared/ui/Bi';
 import { hrefFor } from '../../app/router';
@@ -83,11 +84,11 @@ function GroupArea() {
   return (
     <>
       <div class="rm-tabs">
-        <ChipGroup
+        <ModeButtons
           legend="rooms.tabs"
           options={[
-            { value: 'group', label: 'rooms.tab.group' },
-            { value: 'rooms', label: 'rooms.tab.rooms' },
+            { value: 'group', label: 'rooms.tab.group', icon: 'person' },
+            { value: 'rooms', label: 'rooms.tab.rooms', icon: 'chat' },
           ]}
           selected={part.value}
           onSelect={(value) => {

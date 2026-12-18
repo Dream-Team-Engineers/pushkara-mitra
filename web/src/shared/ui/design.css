@@ -5656,15 +5656,8 @@ html:root .app .bottom-bar a.bottom-bar__sos {
 .rm-tabs {
   margin: 12px 16px 0;
 }
-.rm__themes {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 12px;
-  padding: 0;
-  border: 0;
-}
-.rm__themes legend {
-  margin-bottom: 6px;
+.rm__label {
+  margin: 12px 0 0;
   font-weight: 700;
 }
 .rm__name {
