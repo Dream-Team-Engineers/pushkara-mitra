@@ -5654,7 +5654,7 @@ html:root .app .bottom-bar a.bottom-bar__sos {
 
 /* Rooms (ADR 0025) */
 .rm-tabs {
-  margin: var(--space-3) 16px 0;
+  margin: 12px 16px 0;
 }
 .rm__themes {
   display: grid;
