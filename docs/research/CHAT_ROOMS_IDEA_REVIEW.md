@@ -119,6 +119,13 @@ Total engineering for C: roughly 30 to 45 working days, about 6 to 9 calendar we
 7. Should room members be shown first names, or only handles (recommended: handles)?
 8. Native Google sign-in (OQ-086 (1a)) is a prerequisite for the Android app.
 
-## 13. Recommendation
+## 13. Owner decisions (2026-12-18)
+
+1. **Option C** (interest board plus a 140-character typed line), not B first. The typed line still stays behind a switch until counsel answers questions 2 to 5 and the moderation plan is confirmed.
+2. **18+ only.** The age check is still open (OQ-061); NEEDS REVIEW by counsel.
+3. **Moderator: GKM Raju.** Open: one person cannot cover a 12-day event around the clock, so a backup moderator, hours and escalation are still to be named.
+4. **First names shown, with no option to edit the name.** The name comes from the person's Google sign-in. This replaces the recommendation to show handles only. Consequences to handle: strangers see a real first name, so the room notice and agreement must say so; there is no way to hide it other than not joining or leaving the room; the existing 20-character first-name rule applies; a person who changes their Google name gets the new one on next sign-in. NEEDS REVIEW by counsel (DPDP notice and purpose, stalking and impersonation in the threat model).
+
+## 14. Recommendation
 
 The idea is **technically feasible on the current architecture** (Durable Object per room, D1 directory, no new vendors) and cheap to run. It is **hard on safety, legal and moderation**, not on code. Build **Option B first** (interest board and a 25-person room with ready-made replies and hand-off to the private group), keep the **typed line behind a switch** until counsel answers questions 2 to 5 and moderators are named. Do not open public rooms to anyone under 18, and keep location out of rooms entirely.
