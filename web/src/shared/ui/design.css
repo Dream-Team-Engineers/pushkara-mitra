@@ -5210,8 +5210,8 @@ html:root[data-theme='light']
   gap: 8px;
   min-height: 52px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #1c6b3a, #115228);
-  box-shadow: 0 6px 14px rgb(17 82 40 / 0.28);
+  background: var(--primary-fill);
+  box-shadow: 0 6px 14px rgb(80 40 10 / 0.22);
   font-size: 17px;
   font-weight: 700;
 }

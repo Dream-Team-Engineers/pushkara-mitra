@@ -89,9 +89,12 @@ function parseMine(value: unknown): MyRoom | null {
  * The person's room and the open rooms. Returns null when rooms are not available (switched off,
  * signed out or the server cannot answer), so the screen never claims "no rooms" falsely.
  */
-export async function loadRooms(request: Fetch = defaultFetch): Promise<RoomDirectory | null> {
+export async function loadRooms(
+  request: Fetch = defaultFetch,
+): Promise<RoomDirectory | 'signin' | null> {
   try {
     const response = await call(request, '/api/v1/rooms', 'GET');
+    if (response.status === 401) return 'signin';
     if (response.status !== 200) return null;
     const body: unknown = await response.json();
     if (!isRecord(body) || !Array.isArray(body['rooms'])) return null;

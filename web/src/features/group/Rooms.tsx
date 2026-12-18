@@ -28,7 +28,7 @@ import { Icon } from '../../shared/ui/Icon';
  * Rooms (ADR 0025, staging only): find company for travel, car pooling or a shared stay. Directory,
  * join, leave, a share code and "Share room details". No typed text and no position.
  */
-type Load = RoomDirectory | 'loading' | 'unavailable';
+type Load = RoomDirectory | 'loading' | 'unavailable' | 'signin';
 
 const ERROR_KEY: Record<'agreement' | 'already' | 'full' | 'invalid' | 'error', MessageKey> = {
   agreement: 'rooms.err.agreement',
@@ -72,7 +72,7 @@ export default function Rooms() {
     void refresh();
   }, [signedIn, who]);
 
-  if (!signedIn) {
+  if (!signedIn || load.value === 'signin') {
     return (
       <div class="group-compact">
         <section class="group-panel" aria-label={t('rooms.title')}>

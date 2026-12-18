@@ -52,12 +52,13 @@ describe('room client', () => {
     const directory = await loadRooms(
       answer(200, { capacity: 25, mine: { ...ROOM, code: 'R7K4X9QM' }, rooms: [ROOM] }),
     );
-    expect(directory?.mine?.code).toBe('R7K4X9QM');
-    expect(directory?.rooms).toHaveLength(1);
+    expect(typeof directory === 'object' && directory?.mine?.code).toBe('R7K4X9QM');
+    expect(typeof directory === 'object' && directory?.rooms.length).toBe(1);
   });
 
   it('says rooms are unavailable rather than empty when the answer is wrong', async () => {
     expect(await loadRooms(answer(404))).toBeNull();
+    expect(await loadRooms(answer(401))).toBe('signin');
     expect(
       await loadRooms(
         answer(200, { capacity: 25, mine: null, rooms: [{ ...ROOM, theme: 'chat' }] }),
