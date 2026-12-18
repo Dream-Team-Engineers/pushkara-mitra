@@ -45,3 +45,20 @@ export async function groupJoinCode(secret: string, groupId: string, version = 0
   const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   return [...mac.slice(0, 8)].map((b) => alphabet[b % alphabet.length]).join('');
 }
+
+/**
+ * A room's share code (ADR 0025): "R" and seven letters or digits from the same alphabet as group
+ * join codes (no I, L, O, 0 or 1), drawn uniformly. The R tells it apart from a group code.
+ */
+export function roomCode(): string {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const limit = 256 - (256 % alphabet.length); // reject the top few values so every letter is equally likely
+  let out = 'R';
+  while (out.length < 8) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(16))) {
+      const letter = alphabet[byte % alphabet.length];
+      if (byte < limit && out.length < 8 && letter !== undefined) out += letter;
+    }
+  }
+  return out;
+}

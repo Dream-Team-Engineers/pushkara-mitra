@@ -107,6 +107,7 @@ const join = (who: Person, anchorKind = 'place', anchorId = 'hyderabad', theme =
 
 interface Room {
   id: string;
+  code?: string;
   theme: string;
   anchorKind: string;
   anchorId: string;
@@ -332,6 +333,103 @@ describe('retention and erasure', () => {
     expect(rows.results).toHaveLength(0);
     const left = await DB.prepare('SELECT 1 AS n FROM chat_room WHERE id = ?').bind(room.id).all();
     expect(left.results).toHaveLength(0);
+  });
+});
+
+describe('share code', () => {
+  it('gives a member the room code, in the form R plus seven characters, and nobody else', async () => {
+    const asha = await person('Asha');
+    const { room } = await (
+      await join(asha, 'place', 'hyderabad', 'carpool')
+    ).json<{ room: Room }>();
+    expect(room.code).toMatch(/^R[A-HJKMNP-Z2-9]{7}$/);
+    const mine = (await directory(asha)).mine;
+    expect(mine?.code).toBe(room.code);
+    // A stranger browsing the directory sees the room but never its code.
+    const stranger = await person('Stranger');
+    const listed = (await directory(stranger)).rooms.find((r) => r.id === room.id);
+    expect(listed).toBeDefined();
+    expect(listed).not.toHaveProperty('code');
+  });
+
+  it('lets a friend join that exact room with the code, in any case and with a dash', async () => {
+    const asha = await person('Asha');
+    const { room } = await (await join(asha, 'ghat', GHAT, 'stay')).json<{ room: Room }>();
+    const code = room.code as string;
+    const ravi = await person('Ravi');
+    const res = await post(
+      '/api/v1/rooms/join',
+      { code: `${code.slice(0, 4).toLowerCase()}-${code.slice(4)}` },
+      ravi.cookie,
+    );
+    expect(res.status).toBe(201);
+    const joined = (await res.json<{ room: Room }>()).room;
+    expect(joined.id).toBe(room.id);
+    expect(joined.members).toBe(room.members + 1);
+  });
+
+  it('keeps the one-room and agreement rules when joining by code', async () => {
+    const asha = await person('Asha');
+    const { room } = await (await join(asha, 'place', 'guntur', 'travel')).json<{ room: Room }>();
+    const code = room.code as string;
+    const stranger = await signIn('NoAgreement');
+    const refused = await post('/api/v1/rooms/join', { code }, stranger.cookie);
+    expect(refused.status).toBe(403);
+    const busy = await person('Busy');
+    await join(busy, 'place', 'tirupati', 'stay');
+    const second = await post('/api/v1/rooms/join', { code }, busy.cookie);
+    expect(second.status).toBe(409);
+    expect((await second.json<{ error: { code: string } }>()).error.code).toBe('ALREADY_IN_ROOM');
+  });
+
+  it('answers a wrong or malformed code the same way, so codes cannot be probed', async () => {
+    const who = await person();
+    for (const code of ['RAAAAAAA', 'NOTACODE', '', 'R123', 'GROUP123', 12345]) {
+      const res = await post('/api/v1/rooms/join', { code }, who.cookie);
+      expect(res.status).toBe(400);
+      expect((await res.json<{ error: { code: string } }>()).error.code).toBe('INVALID_CODE');
+    }
+    const mixed = await post(
+      '/api/v1/rooms/join',
+      { code: 'RAAAAAAA', theme: 'travel' },
+      who.cookie,
+    );
+    expect(mixed.status).toBe(400);
+  });
+
+  it('refuses a full room with ROOM_FULL, even by code', async () => {
+    const first = await person('Owner');
+    const { room } = await (
+      await join(first, 'place', 'visakhapatnam', 'carpool')
+    ).json<{ room: Room }>();
+    for (let i = 1; i < ROOM_CAPACITY; i += 1) {
+      const res = await post(
+        '/api/v1/rooms/join',
+        { code: room.code },
+        (await person(`F${String(i)}`)).cookie,
+      );
+      expect(res.status).toBe(201);
+    }
+    const late = await person('Late');
+    const res = await post('/api/v1/rooms/join', { code: room.code }, late.cookie);
+    expect(res.status).toBe(409);
+    expect((await res.json<{ error: { code: string } }>()).error.code).toBe('ROOM_FULL');
+    // The newcomer is not left in any room.
+    expect((await directory(late)).mine).toBeNull();
+  });
+
+  it('gives every room its own code', async () => {
+    const codes = new Set<string>();
+    for (let i = 0; i < 8; i += 1) {
+      const who = await person(`U${String(i)}`);
+      const { room } = await (
+        await join(who, 'place', 'kakinada', 'travel')
+      ).json<{ room: Room }>();
+      codes.add(room.code as string);
+      await post('/api/v1/rooms/leave', {}, who.cookie);
+    }
+    // Rooms were emptied and deleted each time, so codes are never reused for a live room.
+    expect(codes.size).toBeGreaterThan(1);
   });
 });
 

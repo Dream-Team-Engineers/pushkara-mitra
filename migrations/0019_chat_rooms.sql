@@ -3,7 +3,8 @@
 --
 -- A room is named only by fixed keys, never by typed text: a theme (travel, carpool, stay), an anchor
 -- (the event itself, a published ghat, or a place the pilgrim travels from) and a running number.
--- A person is in at most one room (the primary key on subject_ref), and a room holds at most 25.
+-- Each room has a share code that only its members are shown, so a person can bring friends and
+-- family into the same room. A person is in at most one room (the primary key on subject_ref), and a room holds at most 25.
 -- Membership ends by itself (expires_at) and when the person leaves or erases their account; an empty
 -- room is deleted. No message text, no position and no contact detail is stored here. This version
 -- holds the directory only; typed lines come later.
@@ -39,6 +40,7 @@ CREATE TABLE chat_room (
   anchor_kind TEXT NOT NULL CHECK (anchor_kind IN ('event','ghat','place')),
   anchor_id   TEXT NOT NULL CHECK (length(anchor_id) BETWEEN 1 AND 64),
   seq         INTEGER NOT NULL CHECK (seq >= 1),
+  code        TEXT NOT NULL UNIQUE CHECK (length(code) = 8),
   created_at  TEXT NOT NULL,
   UNIQUE (theme, anchor_kind, anchor_id, seq)
 ) STRICT;

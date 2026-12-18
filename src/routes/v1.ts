@@ -128,6 +128,8 @@ function pushKey(env: object, on: boolean): string | undefined {
 }
 const REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 const JOIN_CODE = /^[A-HJKMNP-Z2-9]{8}$/;
+/** A room share code: R and seven letters or digits (ADR 0025). */
+const ROOM_CODE = /^R[A-HJKMNP-Z2-9]{7}$/;
 const PURPOSES: readonly ConsentPurpose[] = [
   'sign-in',
   'group',
@@ -165,6 +167,7 @@ const MESSAGES = {
   ALREADY_IN_GROUP: 'Already in a group. Leave it first.',
   ALREADY_IN_ROOM: 'Already in a room. Leave it first.',
   AGREEMENT_REQUIRED: 'Agree to the room notice first.',
+  ROOM_FULL: 'That room is full.',
   GROUP_FULL: 'The group is full.',
   INVALID_NAME: 'Use up to 16 letters or digits.',
   NAME_REQUIRED: 'Enter a group name.',
@@ -803,6 +806,33 @@ async function rooms(
   // rest === '/join'
   const body = await readJsonObject(request);
   if (body instanceof Response) return body;
+  // Strangers will see the first name, so the person must have agreed to exactly that wording.
+  const agreed = async (): Promise<boolean> => {
+    const records = await repo.listConsent(signed.subjectRef);
+    const latest = records
+      .filter((r) => r.purposeId === 'rooms' && r.noticeVersion === ROOM_NOTICE_VERSION)
+      .at(-1);
+    return latest?.decision === 'granted';
+  };
+  const shared = {
+    subjectRef: signed.subjectRef,
+    displayName: memberFirstName(signed.name),
+    nowIso: iso(now),
+    expiresIso: iso(now + ROOM_MEMBERSHIP_SECONDS),
+  };
+  if (hasOnlyKeys(body, ['code'])) {
+    // Joining the room a friend or family member shared (ADR 0025). Unknown and malformed codes get
+    // the same answer, so codes cannot be probed.
+    const code =
+      typeof body['code'] === 'string' ? body['code'].toUpperCase().replaceAll(/[\s-]/g, '') : '';
+    if (!ROOM_CODE.test(code)) return fail('INVALID_CODE', 400);
+    if (!(await agreed())) return fail('AGREEMENT_REQUIRED', 403);
+    const byCode = await repo.joinRoomByCode({ ...shared, code });
+    if (byCode.status === 'unknown') return fail('INVALID_CODE', 400);
+    if (byCode.status === 'full') return fail('ROOM_FULL', 409);
+    if (byCode.status === 'already') return fail('ALREADY_IN_ROOM', 409);
+    return ok({ room: byCode.room }, 201);
+  }
   if (!hasOnlyKeys(body, ['theme', 'anchorKind', 'anchorId'])) return fail('INVALID_REQUEST', 400);
   const { theme, anchorKind, anchorId } = body;
   if (
@@ -821,20 +851,12 @@ async function rooms(
         ? PUBLISHED_GHATS.has(anchorId)
         : ROOM_PLACES.includes(anchorId);
   if (!known) return fail('INVALID_REQUEST', 400);
-  // Strangers will see the first name, so the person must have agreed to exactly that wording.
-  const records = await repo.listConsent(signed.subjectRef);
-  const latest = records
-    .filter((r) => r.purposeId === 'rooms' && r.noticeVersion === ROOM_NOTICE_VERSION)
-    .at(-1);
-  if (latest?.decision !== 'granted') return fail('AGREEMENT_REQUIRED', 403);
+  if (!(await agreed())) return fail('AGREEMENT_REQUIRED', 403);
   const result = await repo.joinRoom({
-    subjectRef: signed.subjectRef,
-    displayName: memberFirstName(signed.name),
+    ...shared,
     theme: theme as RoomTheme,
     anchorKind: anchorKind as RoomAnchorKind,
     anchorId,
-    nowIso: iso(now),
-    expiresIso: iso(now + ROOM_MEMBERSHIP_SECONDS),
   });
   if (result.status === 'already') return fail('ALREADY_IN_ROOM', 409);
   return ok({ room: result.room }, 201);

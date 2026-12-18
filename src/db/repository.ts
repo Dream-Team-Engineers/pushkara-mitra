@@ -6,7 +6,7 @@
  * name from sign-in on their membership row (shown to that group only, migration 0009) and a partner
  * applicant's name and email (admins only, ADR 0019).
  */
-import { randomId } from './ids';
+import { randomId, roomCode } from './ids';
 import type { RoomAnchorKind, RoomTheme } from '../content/roomPlaces';
 import { ROOM_CAPACITY } from '../content/roomPlaces';
 
@@ -68,6 +68,11 @@ export interface RoomRow {
   readonly anchorId: string;
   readonly seq: number;
   readonly members: number;
+}
+
+/** The person's own room: the same, plus its share code, which only members are shown. */
+export interface MyRoomRow extends RoomRow {
+  readonly code: string;
 }
 
 /** Most messages one group keeps, and the most one person may send in an hour (ADR 0023). */
@@ -153,6 +158,7 @@ export interface PublicPartnerUpdate {
 export const MAX_GROUP_MEMBERS = 10;
 
 type RoomRecord = {
+  code?: string;
   id: string;
   theme: RoomTheme;
   anchor_kind: RoomAnchorKind;
@@ -310,7 +316,7 @@ export interface Repository {
   purgeExpiredNotices(nowIso: string): Promise<number>;
 
   /** The room the person is in, or null. Expired places do not count. */
-  myRoom(subjectRef: string, nowIso: string): Promise<RoomRow | null>;
+  myRoom(subjectRef: string, nowIso: string): Promise<MyRoomRow | null>;
   /** Open rooms with their member counts (ADR 0025), optionally for one theme. */
   listRooms(nowIso: string, theme: RoomTheme | null): Promise<readonly RoomRow[]>;
   /**
@@ -325,7 +331,25 @@ export interface Repository {
     anchorId: string;
     nowIso: string;
     expiresIso: string;
-  }): Promise<{ status: 'joined'; room: RoomRow } | { status: 'already'; room: RoomRow | null }>;
+  }): Promise<
+    { status: 'joined'; room: MyRoomRow } | { status: 'already'; room: MyRoomRow | null }
+  >;
+  /**
+   * Puts the person in the room that has this share code. 'unknown' for a code no room has,
+   * 'full' when it holds 25, 'already' when they are in a room.
+   */
+  joinRoomByCode(input: {
+    subjectRef: string;
+    displayName: string | null;
+    code: string;
+    nowIso: string;
+    expiresIso: string;
+  }): Promise<
+    | { status: 'joined'; room: MyRoomRow }
+    | { status: 'already'; room: MyRoomRow | null }
+    | { status: 'unknown' }
+    | { status: 'full' }
+  >;
   /** True when the person was in a room and has left it. */
   leaveRoom(subjectRef: string): Promise<boolean>;
   /** Retention: removes every place past its end time. Returns how many. */
@@ -1019,7 +1043,7 @@ export function d1Repository(db: D1Database): Repository {
 
     async myRoom(subjectRef, nowIso) {
       const rows = await all<RoomRecord>(
-        `SELECT r.id, r.theme, r.anchor_kind, r.anchor_id, r.seq,
+        `SELECT r.id, r.code, r.theme, r.anchor_kind, r.anchor_id, r.seq,
                 (SELECT COUNT(*) FROM chat_room_member c WHERE c.room_id = r.id AND c.expires_at > ?) AS members
          FROM chat_room_member m JOIN chat_room r ON r.id = m.room_id
          WHERE m.subject_ref = ? AND m.expires_at > ?`,
@@ -1027,7 +1051,8 @@ export function d1Repository(db: D1Database): Repository {
         subjectRef,
         nowIso,
       );
-      return rows[0] === undefined ? null : toRoom(rows[0]);
+      const row = rows[0];
+      return row === undefined ? null : { ...toRoom(row), code: row.code ?? '' };
     },
 
     async listRooms(nowIso, theme) {
@@ -1069,13 +1094,14 @@ export function d1Repository(db: D1Database): Repository {
         if (roomId === undefined) {
           roomId = randomId();
           await run(
-            `INSERT OR IGNORE INTO chat_room (id, theme, anchor_kind, anchor_id, seq, created_at)
-             SELECT ?, ?, ?, ?, COALESCE(MAX(seq), 0) + 1, ? FROM chat_room
+            `INSERT OR IGNORE INTO chat_room (id, theme, anchor_kind, anchor_id, seq, code, created_at)
+             SELECT ?, ?, ?, ?, COALESCE(MAX(seq), 0) + 1, ?, ? FROM chat_room
              WHERE theme = ? AND anchor_kind = ? AND anchor_id = ?`,
             roomId,
             theme,
             anchorKind,
             anchorId,
+            roomCode(),
             nowIso,
             theme,
             anchorKind,
@@ -1108,6 +1134,43 @@ export function d1Repository(db: D1Database): Repository {
         }
       }
       return { status: 'already', room: null };
+    },
+
+    async joinRoomByCode(input) {
+      const { subjectRef, nowIso } = input;
+      await run(
+        'DELETE FROM chat_room_member WHERE subject_ref = ? AND expires_at <= ?',
+        subjectRef,
+        nowIso,
+      );
+      const current = await this.myRoom(subjectRef, nowIso);
+      if (current !== null) return { status: 'already', room: current };
+      const found = await all<{ id: string }>(
+        'SELECT id FROM chat_room WHERE code = ?',
+        input.code,
+      );
+      const roomId = found[0]?.id;
+      if (roomId === undefined) return { status: 'unknown' };
+      try {
+        await run(
+          `INSERT INTO chat_room_member (subject_ref, room_id, display_name, joined_at, expires_at)
+           SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM chat_room_member WHERE room_id = ?) < ?`,
+          subjectRef,
+          roomId,
+          input.displayName,
+          nowIso,
+          input.expiresIso,
+          roomId,
+          ROOM_CAPACITY,
+        );
+      } catch {
+        return { status: 'unknown' }; // the room was removed meanwhile
+      }
+      const mine = await this.myRoom(subjectRef, nowIso);
+      if (mine === null) return { status: 'full' };
+      return mine.id === roomId
+        ? { status: 'joined', room: mine }
+        : { status: 'already', room: mine };
     },
 
     async leaveRoom(subjectRef) {
