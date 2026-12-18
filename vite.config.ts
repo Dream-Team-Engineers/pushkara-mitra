@@ -118,6 +118,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_GROUPS': JSON.stringify(staging || release ? 'enabled' : ''),
       // Ready-made group messages: staging build only (ADR 0023).
       'import.meta.env.VITE_GROUP_MESSAGES': JSON.stringify(staging ? 'enabled' : ''),
+      'import.meta.env.VITE_CHAT_ROOMS': JSON.stringify(staging ? 'enabled' : ''),
       // Partners (priests and volunteers): staging and release builds (flags.ts, ADR 0019, ADR 0020).
       'import.meta.env.VITE_PARTNERS': JSON.stringify(staging || release ? 'enabled' : ''),
       // App-open and install counters for the staff dashboard: staging build only (ADR 0018).

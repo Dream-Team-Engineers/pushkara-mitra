@@ -47,5 +47,5 @@ Migration `0019_chat_rooms.sql`: tables `chat_room` and `chat_room_member`; `con
 
 ## Next steps
 
-1. App screen: Rooms segment in the Group area, room names in Telugu, Hindi and English (native review), agreement sheet `room-1`.
+1. App screen: built 2026-12-18 (Rooms segment, share code, Share room details). Remaining: native review of te/hi strings by GKM Raju, device check, and a leave-room confirmation that matches the app's other dialogs.
 2. Typed line stage: only after counsel answers and moderators are named.

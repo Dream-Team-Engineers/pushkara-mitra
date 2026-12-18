@@ -18,6 +18,7 @@ interface BuildEnv {
   readonly VITE_SHOW_SAMPLES?: string;
   readonly VITE_GROUPS?: string;
   readonly VITE_GROUP_MESSAGES?: string;
+  readonly VITE_CHAT_ROOMS?: string;
   readonly VITE_METRICS?: string;
   readonly VITE_PARTNERS?: string;
   readonly VITE_TRAVEL_GUIDE?: string;
@@ -76,6 +77,12 @@ export const UPDATES_TAB: boolean = BUILD_ENV.VITE_UPDATES === 'enabled';
  * storage or the network.
  */
 export const GROUP_MESSAGES: boolean = BUILD_ENV.VITE_GROUP_MESSAGES === 'enabled';
+
+/**
+ * Chat rooms in the Group area (ADR 0025). Staging build only. The Worker has its own switch
+ * (FLAG_CHAT_ROOMS). Build-time constant, not read from the URL, storage or the network.
+ */
+export const CHAT_ROOMS: boolean = BUILD_ENV.VITE_CHAT_ROOMS === 'enabled';
 
 export const FLAGS = {
   /**

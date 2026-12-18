@@ -37,6 +37,7 @@ export default defineConfig({
         define: {
           'import.meta.env.VITE_SHOW_SAMPLES': JSON.stringify('enabled'),
           'import.meta.env.VITE_UPDATES': JSON.stringify('enabled'),
+          'import.meta.env.VITE_CHAT_ROOMS': JSON.stringify('enabled'),
         },
         test: {
           name: 'web',

@@ -1,6 +1,7 @@
 import { useSignal } from '@preact/signals';
-import { FLAGS, SHOW_SAMPLES } from '../../shared/flags/flags';
+import { CHAT_ROOMS, FLAGS, SHOW_SAMPLES } from '../../shared/flags/flags';
 import LiveGroup from './LiveGroup';
+import Rooms from './Rooms';
 import { Bi } from '../../shared/ui/Bi';
 import { hrefFor } from '../../app/router';
 import { user } from '../../shared/auth/google';
@@ -76,7 +77,31 @@ const TABS: readonly ChipOption<Tab>[] = [
 ];
 
 /** Real groups in the staging build (ADR 0017); the inert prototype everywhere else. */
+/** My group and Rooms (ADR 0025): two segments of the Group area; Rooms only where it is switched on. */
+function GroupArea() {
+  const part = useSignal<'group' | 'rooms'>('group');
+  return (
+    <>
+      <div class="rm-tabs">
+        <ChipGroup
+          legend="rooms.tabs"
+          options={[
+            { value: 'group', label: 'rooms.tab.group' },
+            { value: 'rooms', label: 'rooms.tab.rooms' },
+          ]}
+          selected={part.value}
+          onSelect={(value) => {
+            part.value = value;
+          }}
+        />
+      </div>
+      {part.value === 'rooms' ? <Rooms /> : <LiveGroup />}
+    </>
+  );
+}
+
 export default function GroupScreen() {
+  if (FLAGS.myGroup && CHAT_ROOMS) return <GroupArea />;
   return FLAGS.myGroup ? <LiveGroup /> : <PrototypeGroup />;
 }
 
