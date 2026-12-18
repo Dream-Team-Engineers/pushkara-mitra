@@ -107,6 +107,10 @@ export interface Env {
   FLAG_GROUP_MESSAGES?: string;
   /** Chat rooms: directory and the one-room rule (ADR 0025); needs migration 0019. */
   FLAG_CHAT_ROOMS?: string;
+  /** Typed chat in rooms, reports and lockouts (ADR 0025 amendment); needs FLAG_CHAT_ROOMS and migration 0020. */
+  FLAG_CHAT_MESSAGES?: string;
+  /** ISO date when chat messages are deleted (event end plus about a month). Unset: 30 days after posting. */
+  ROOM_MESSAGES_PURGE_AT?: string;
   /** Live group room (ADR 0017); needs FLAG_GROUPS too. */
   FLAG_GROUP_LOCATION?: string;
   /** SOS reports (ADR 0015): on only when exactly `enabled` AND a responder below is set. */
@@ -411,6 +415,10 @@ export default {
     // Room places end after three days (ADR 0025). Only where the feature, and so its table, exists.
     if (env.FLAG_CHAT_ROOMS === 'enabled' && store !== undefined) {
       jobs.push(store.purgeExpiredRoomMembers(new Date().toISOString()));
+    }
+    // Chat messages, reports and cases are deleted at their purge date (ADR 0025 amendment).
+    if (env.FLAG_CHAT_MESSAGES === 'enabled' && store !== undefined) {
+      jobs.push(store.purgeChat(new Date().toISOString()));
     }
     const at = new Date(controller.scheduledTime);
     const onTheHour = at.getUTCMinutes() === 0;

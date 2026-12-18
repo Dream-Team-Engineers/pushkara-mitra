@@ -12,6 +12,7 @@ import businessPartners from '../../migrations/0014_business_partners.sql?raw';
 import codeVersion from '../../migrations/0012_group_code_version.sql?raw';
 import groupNotice from '../../migrations/0015_group_notice.sql?raw';
 import chatRooms from '../../migrations/0019_chat_rooms.sql?raw';
+import chatMessages from '../../migrations/0020_chat_messages.sql?raw';
 import { ROOM_CAPACITY, ROOM_PLACES } from '../../src/content/roomPlaces';
 import { sha256Hex } from '../../src/db/ids';
 import { d1Repository } from '../../src/db/repository';
@@ -44,6 +45,7 @@ beforeAll(async () => {
     businessPartners,
     groupNotice,
     chatRooms,
+    chatMessages,
   ];
   for (const statement of migration.join('\n\n').split(/;\s*\n\s*\n/)) {
     const sql = statement.replaceAll(/^--.*$/gm, '').trim();
@@ -91,7 +93,7 @@ type Person = Awaited<ReturnType<typeof signIn>>;
 const agree = (who: Person, decision = 'granted') =>
   post(
     '/api/v1/me/consents',
-    { purposeId: 'rooms', noticeVersion: 'room-1', locale: 'en', decision },
+    { purposeId: 'rooms', noticeVersion: 'room-2', locale: 'en', decision },
     who.cookie,
   );
 

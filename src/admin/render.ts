@@ -1,4 +1,5 @@
 import type { BusinessRow, PartnerOverview, PartnerRow } from '../db/adminPartners';
+import type { ChatCaseView, ChatOverview } from '../db/adminChat';
 import type { SosOverview, SosRow } from '../db/adminSos';
 import type { DayRow, Growth, GroupStats, Live, TableCounts } from '../db/adminStats';
 
@@ -7,7 +8,7 @@ import type { DayRow, Growth, GroupStats, Live, TableCounts } from '../db/adminS
  * links, the Live tab refreshes itself every 30 seconds. Every dynamic value is escaped. Pages show
  * counts only, never a person, pseudonym, name, group name, code or position.
  */
-export type Tab = 'growth' | 'live' | 'sos' | 'groups' | 'partners' | 'more';
+export type Tab = 'growth' | 'live' | 'sos' | 'groups' | 'chat' | 'partners' | 'more';
 export type Range = 'today' | '7d' | '30d' | 'day';
 
 export function escapeHtml(value: string): string {
@@ -35,6 +36,7 @@ const ICONS: Readonly<Record<Tab, readonly string[]>> = {
     'M16 5.5a2.5 2.5 0 1 1 0 5',
     'M17 14c2.4.4 4 2.5 4 5',
   ],
+  chat: ['M4 5h16v10H9l-5 4z', 'M8 9h8', 'M8 12h5'],
   partners: ['M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z'],
   more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'],
 };
@@ -44,6 +46,7 @@ const TAB_LABEL: Readonly<Record<Tab, string>> = {
   live: 'Live',
   sos: 'SOS',
   groups: 'Groups',
+  chat: 'Chat',
   partners: 'Partners',
   more: 'More',
 };
@@ -487,6 +490,81 @@ ${done}
 <p class="note">An SOS carries only its kind and time: no location, name or phone number, so staff cannot see where the person is (OQ-035). Acknowledging stops the reminders the responder receives every 15 minutes. It does not tell the pilgrim anything. Refreshes every 30 seconds.</p>`;
 }
 
+export interface ChatView {
+  readonly data: ChatOverview;
+  readonly csrf: string;
+  readonly writable: boolean;
+  readonly notice: string | null;
+  readonly nowMs: number;
+}
+
+export const CHAT_NOTICES: Readonly<Record<string, string>> = {
+  continued: 'Ban continued. The person stays locked out of chat rooms.',
+  revoked: 'Revoked. The person can join chat rooms again.',
+  invalid: 'That change was not valid, or the case had already been decided.',
+};
+
+function chatCard(c: ChatCaseView, csrf: string, writable: boolean, nowMs: number): string {
+  const lockEnded = c.status === 'locked' && Date.parse(c.lockUntil) <= nowMs;
+  const state =
+    c.status === 'banned'
+      ? 'Banned'
+      : c.status === 'revoked'
+        ? 'Revoked'
+        : lockEnded
+          ? 'Lock ended: waiting for your decision'
+          : `Locked until ${c.lockUntil.slice(0, 16).replace('T', ' ')} UTC`;
+  const buttons =
+    writable && c.status !== 'revoked'
+      ? `${c.status === 'locked' ? action('/chat/decide', csrf, { id: c.id, do: 'continue' }, 'Continue ban', 'stop') : ''}${action('/chat/decide', csrf, { id: c.id, do: 'revoke' }, 'Revoke', 'go')}`
+      : '';
+  const lines =
+    c.evidence.length === 0
+      ? ''
+      : `<details><summary>Last ${num(c.evidence.length)} messages in the room</summary><ul class="evidence">${c.evidence
+          .map(
+            (l) =>
+              `<li${l.reported ? ' class="reported"' : ''}><strong>${escapeHtml(l.name)}</strong> <span>${escapeHtml(l.at.slice(11, 16))}</span> ${escapeHtml(l.text)}</li>`,
+          )
+          .join('')}</ul></details>`;
+  return `<li class="person">
+  <div><strong>${escapeHtml(c.targetName)}</strong><span>${escapeHtml(c.roomLabel)}</span><span>${num(c.reports)} reports: ${escapeHtml(c.reasons)}</span><span>Opened ${escapeHtml(ago(c.openedAt, nowMs))}</span><span class="state state--${c.status === 'banned' ? 'pending' : 'approved'}">${escapeHtml(state)}</span>${lines}</div>
+  <div class="acts">${buttons}</div>
+</li>`;
+}
+
+export function chatBody(view: ChatView): string {
+  const { data, csrf, writable, nowMs } = view;
+  const notice =
+    view.notice === null ? '' : `<p class="flash" role="status">${escapeHtml(view.notice)}</p>`;
+  if (!data.available) {
+    return '<p class="note">Chat cases are not available here yet: the chat database changes (migration 0020) have not been applied.</p>';
+  }
+  const off = writable
+    ? ''
+    : '<p class="note">Chat is switched off in this environment (FLAG_CHAT_MESSAGES). This tab only reads.</p>';
+  const open =
+    data.open.length === 0
+      ? '<p class="note">No open cases.</p>'
+      : `<ul class="people">${data.open.map((c) => chatCard(c, csrf, writable, nowMs)).join('')}</ul>`;
+  const decided =
+    data.decided.length === 0
+      ? '<p class="note">Nothing revoked recently.</p>'
+      : `<ul class="people">${data.decided.map((c) => chatCard(c, csrf, writable, nowMs)).join('')}</ul>`;
+  const waiting = data.open.filter(
+    (c) => c.status === 'locked' && Date.parse(c.lockUntil) <= nowMs,
+  ).length;
+  return `${notice}${off}
+<section class="hero" aria-label="Chat cases">
+  <p class="big"><strong>${num(data.open.length)}</strong> Open cases${waiting > 0 ? `, ${num(waiting)} waiting for your decision` : ''}</p>
+</section>
+<h2 class="section">Open: locked or banned</h2>
+${open}
+<h2 class="section">Revoked recently</h2>
+${decided}
+<p class="note">Three different people in the room reported the person; they were removed from the room and locked out of chat rooms for 24 hours automatically. Continue ban keeps them out; Revoke lets them back at once. Cases show the first name and room only. Messages and cases are deleted on the purge date. Refreshes every 30 seconds.</p>`;
+}
+
 export function moreBody(counts: TableCounts, environment: string, subject: string): string {
   const rows = Object.entries(counts)
     .map(
@@ -596,6 +674,9 @@ dd{margin:0}
 .person>div:first-child{display:grid;gap:2px;min-width:0}
 .person span{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
 .person strong{overflow-wrap:anywhere}
+.evidence{display:grid;gap:4px;margin:6px 0 0;padding:0;list-style:none;font-size:.85rem}
+.evidence li.reported{border-inline-start:3px solid #f87171;padding-inline-start:6px}
+details summary{cursor:pointer;color:var(--muted);font-size:.85rem}
 .person .state--approved{color:var(--ok)}.person .state--suspended,.person .state--rejected{color:var(--bad)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .act{margin:0}

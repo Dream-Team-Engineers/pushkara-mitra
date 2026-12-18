@@ -22,15 +22,17 @@ export interface MyRoom extends RoomRow {
 }
 export interface RoomDirectory {
   readonly capacity: number;
+  /** Typed chat is switched on (ADR 0025 amendment). */
+  readonly chat: boolean;
   readonly mine: MyRoom | null;
   readonly rooms: readonly RoomRow[];
 }
 export type JoinOutcome =
   | { readonly status: 'joined'; readonly room: MyRoom }
-  | { readonly status: 'agreement' | 'already' | 'full' | 'invalid' | 'error' };
+  | { readonly status: 'agreement' | 'already' | 'full' | 'invalid' | 'locked' | 'error' };
 
 /** The wording version the person agrees to before joining (matches the Worker). */
-export const ROOM_NOTICE_VERSION = 'room-1';
+export const ROOM_NOTICE_VERSION = 'room-2';
 
 type Fetch = typeof fetch;
 const defaultFetch: Fetch = (input, init) => fetch(input, init);
@@ -103,7 +105,7 @@ export async function loadRooms(
     const mine = body['mine'] === null ? null : parseMine(body['mine']);
     if (body['mine'] !== null && mine === null) return null;
     const capacity = typeof body['capacity'] === 'number' ? body['capacity'] : 25;
-    return { capacity, mine, rooms: rooms as RoomRow[] };
+    return { capacity, chat: body['chat'] === true, mine, rooms: rooms as RoomRow[] };
   } catch {
     return null;
   }
@@ -126,6 +128,7 @@ async function outcome(response: Response): Promise<JoinOutcome> {
   if (code === 'AGREEMENT_REQUIRED') return { status: 'agreement' };
   if (code === 'ALREADY_IN_ROOM') return { status: 'already' };
   if (code === 'ROOM_FULL') return { status: 'full' };
+  if (code === 'CHAT_LOCKED') return { status: 'locked' };
   if (code === 'INVALID_CODE' || code === 'INVALID_REQUEST') return { status: 'invalid' };
   return { status: 'error' };
 }
@@ -188,4 +191,142 @@ export async function recordRoomConsent(
 /** "R7K4X9QM" is shown as "R7K4-X9QM" so it is easy to read out and type. */
 export function formatRoomCode(code: string): string {
   return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
+/** One message as the Worker returns it: a short code for the sender in this room, never an account. */
+export interface ChatMessage {
+  readonly id: string;
+  readonly who: string;
+  readonly name: string;
+  readonly text: string;
+  readonly at: string;
+  readonly reply: { readonly id: string; readonly name: string; readonly text: string } | null;
+}
+export interface ChatPerson {
+  readonly who: string;
+  readonly name: string;
+}
+export interface ChatFeed {
+  readonly me: string;
+  readonly members: readonly ChatPerson[];
+  readonly messages: readonly ChatMessage[];
+}
+export type SendOutcome =
+  | { readonly status: 'sent'; readonly message: ChatMessage }
+  | {
+      readonly status:
+        'agreement' | 'locked' | 'refused' | 'slow' | 'limit' | 'not-in-room' | 'error';
+    };
+export type ReportReason = 'abuse' | 'vulgar' | 'spam' | 'other';
+export const REPORT_REASONS: readonly ReportReason[] = ['abuse', 'vulgar', 'spam', 'other'];
+export type ReportOutcome = 'received' | 'duplicate' | 'limit' | 'error';
+
+function parseMessage(value: unknown): ChatMessage | null {
+  if (!isRecord(value)) return null;
+  const { id, who, name, text, at, reply } = value;
+  if (
+    typeof id !== 'string' ||
+    typeof who !== 'string' ||
+    typeof name !== 'string' ||
+    typeof text !== 'string' ||
+    typeof at !== 'string'
+  ) {
+    return null;
+  }
+  let quoted: ChatMessage['reply'] = null;
+  if (reply !== null && reply !== undefined) {
+    if (
+      !isRecord(reply) ||
+      typeof reply['id'] !== 'string' ||
+      typeof reply['name'] !== 'string' ||
+      typeof reply['text'] !== 'string'
+    ) {
+      return null;
+    }
+    quoted = { id: reply['id'], name: reply['name'], text: reply['text'] };
+  }
+  return { id, who, name, text, at, reply: quoted };
+}
+
+/** The room's messages, newer than `since` when given. Null when they cannot be read. */
+export async function loadChat(
+  since: string | null,
+  request: Fetch = defaultFetch,
+): Promise<ChatFeed | 'not-in-room' | null> {
+  try {
+    const query = since === null ? '' : `?since=${encodeURIComponent(since)}`;
+    const response = await call(request, `/api/v1/rooms/messages${query}`, 'GET');
+    if (response.status === 409) return 'not-in-room';
+    if (response.status !== 200) return null;
+    const body: unknown = await response.json();
+    if (!isRecord(body) || typeof body['me'] !== 'string') return null;
+    if (!Array.isArray(body['messages']) || !Array.isArray(body['members'])) return null;
+    const messages = body['messages'].map(parseMessage);
+    if (messages.some((m) => m === null)) return null;
+    const members: ChatPerson[] = [];
+    for (const m of body['members'] as unknown[]) {
+      if (!isRecord(m) || typeof m['who'] !== 'string' || typeof m['name'] !== 'string')
+        return null;
+      members.push({ who: m['who'], name: m['name'] });
+    }
+    return { me: body['me'], members, messages: messages as ChatMessage[] };
+  } catch {
+    return null;
+  }
+}
+
+async function errorCode(response: Response): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    const error = isRecord(body) ? body['error'] : undefined;
+    return isRecord(error) && typeof error['code'] === 'string' ? error['code'] : '';
+  } catch {
+    return '';
+  }
+}
+
+export async function sendChat(
+  text: string,
+  replyTo: string | null,
+  request: Fetch = defaultFetch,
+): Promise<SendOutcome> {
+  try {
+    const response = await call(request, '/api/v1/rooms/messages', 'POST', {
+      text,
+      ...(replyTo === null ? {} : { replyTo }),
+    });
+    if (response.status === 201) {
+      const body: unknown = await response.json();
+      const message = isRecord(body) ? parseMessage(body['message']) : null;
+      return message === null ? { status: 'error' } : { status: 'sent', message };
+    }
+    if (response.status === 429) {
+      return { status: response.headers.get('Retry-After') === '3' ? 'slow' : 'limit' };
+    }
+    const code = await errorCode(response);
+    if (code === 'AGREEMENT_REQUIRED') return { status: 'agreement' };
+    if (code === 'CHAT_LOCKED') return { status: 'locked' };
+    if (code === 'MESSAGE_NOT_ALLOWED') return { status: 'refused' };
+    if (code === 'NOT_IN_ROOM') return { status: 'not-in-room' };
+    return { status: 'error' };
+  } catch {
+    return { status: 'error' };
+  }
+}
+
+/** Reports one person in the room. The person is never told who reported them. */
+export async function reportPerson(
+  who: string,
+  reason: ReportReason,
+  request: Fetch = defaultFetch,
+): Promise<ReportOutcome> {
+  try {
+    const response = await call(request, '/api/v1/rooms/report', 'POST', { who, reason });
+    if (response.status === 429) return 'limit';
+    if (response.status !== 201) return 'error';
+    const body: unknown = await response.json();
+    return isRecord(body) && body['status'] === 'duplicate' ? 'duplicate' : 'received';
+  } catch {
+    return 'error';
+  }
 }

@@ -1,5 +1,6 @@
 import { groupJoinCode, randomId, sha256Hex } from '../db/ids';
 import { PUBLISHED_CONTENT } from '../content/publishedContent';
+import { checkChatText } from '../content/chatRules';
 import {
   ROOM_ANCHOR_KINDS,
   ROOM_CAPACITY,
@@ -11,6 +12,7 @@ import {
   type RoomTheme,
 } from '../content/roomPlaces';
 import type {
+  ChatReportReason,
   ConsentPurpose,
   CrowdLevel,
   NoticeKind,
@@ -141,7 +143,7 @@ const PURPOSES: readonly ConsentPurpose[] = [
 /** The version of the location-sharing wording the app shows; an agreement to it allows sharing. */
 const GROUP_NOTICE_VERSION = 'group-1';
 /** The wording a person agrees to before joining a chat room: strangers see their first name (ADR 0025). */
-const ROOM_NOTICE_VERSION = 'room-1';
+const ROOM_NOTICE_VERSION = 'room-2';
 const SOS_CATEGORIES: readonly SosCategory[] = ['medical', 'lost', 'crowd', 'other'];
 const LOCALES = ['te', 'en', 'hi'] as const;
 const CROWD_LEVELS: readonly CrowdLevel[] = ['low', 'moderate', 'high'];
@@ -168,6 +170,9 @@ const MESSAGES = {
   ALREADY_IN_ROOM: 'Already in a room. Leave it first.',
   AGREEMENT_REQUIRED: 'Agree to the room notice first.',
   ROOM_FULL: 'That room is full.',
+  CHAT_LOCKED: 'Chat is paused for this account.',
+  MESSAGE_NOT_ALLOWED: 'That message cannot be posted.',
+  NOT_IN_ROOM: 'Join a room first.',
   GROUP_FULL: 'The group is full.',
   INVALID_NAME: 'Use up to 16 letters or digits.',
   NAME_REQUIRED: 'Enter a group name.',
@@ -784,7 +789,11 @@ async function rooms(
   now: number,
   signed: Signed,
   rest: string,
+  options: { readonly chat: boolean; readonly env: object },
 ): Promise<Response> {
+  if (rest === '/messages' || rest === '/report') {
+    return await roomChat(request, repo, now, signed, rest, options.env);
+  }
   if (rest === '') {
     if (request.method !== 'GET') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'GET' });
     const theme = new URL(request.url).searchParams.get('theme');
@@ -795,7 +804,7 @@ async function rooms(
       repo.myRoom(signed.subjectRef, iso(now)),
       repo.listRooms(iso(now), theme as RoomTheme | null),
     ]);
-    return ok({ capacity: ROOM_CAPACITY, mine, rooms: list });
+    return ok({ capacity: ROOM_CAPACITY, chat: options.chat, mine, rooms: list });
   }
   if (request.method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
   if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
@@ -804,6 +813,9 @@ async function rooms(
     return new Response(null, { status: 204, headers: NO_STORE });
   }
   // rest === '/join'
+  if (options.chat && (await repo.chatLocked(signed.subjectRef, iso(now)))) {
+    return fail('CHAT_LOCKED', 403);
+  }
   const body = await readJsonObject(request);
   if (body instanceof Response) return body;
   // Strangers will see the first name, so the person must have agreed to exactly that wording.
@@ -860,6 +872,155 @@ async function rooms(
   });
   if (result.status === 'already') return fail('ALREADY_IN_ROOM', 409);
   return ok({ room: result.room }, 201);
+}
+
+const CHAT_REASONS = ['abuse', 'vulgar', 'spam', 'other'] as const;
+const WHO = /^[a-f0-9]{12}$/;
+const SINCE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const THIRTY_DAYS = 30 * 86_400;
+
+/** A short code for a person inside one room. It cannot be turned back into who they are. */
+async function whoOf(roomId: string, subjectRef: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`room-who.v1|${roomId}|${subjectRef}`),
+  );
+  return Array.from(new Uint8Array(digest).slice(0, 6), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+/** When a message is deleted: the owner's date (event end plus about a month) or 30 days after posting. */
+function chatPurgeIso(env: object, now: number): string {
+  const set = (env as { ROOM_MESSAGES_PURGE_AT?: unknown }).ROOM_MESSAGES_PURGE_AT;
+  if (typeof set === 'string') {
+    const at = Date.parse(set);
+    // Never sooner than a day from now (a mistyped past date must not wipe the evidence at once),
+    // and never later than a year.
+    if (Number.isFinite(at) && at > (now + 86_400) * 1000 && at < (now + 365 * 86_400) * 1000) {
+      return new Date(at).toISOString();
+    }
+  }
+  return iso(now + THIRTY_DAYS);
+}
+
+/** Typed chat inside a room (ADR 0025 amendment): read, send, report. */
+async function roomChat(
+  request: Request,
+  repo: Repository,
+  now: number,
+  signed: Signed,
+  rest: '/messages' | '/report',
+  env: object,
+): Promise<Response> {
+  const nowIso = iso(now);
+  if (rest === '/messages' && request.method === 'GET') {
+    const seat = await repo.roomSeat(signed.subjectRef, nowIso);
+    if (seat === null) return fail('NOT_IN_ROOM', 409);
+    const since = new URL(request.url).searchParams.get('since');
+    if (since !== null && !SINCE.test(since)) return fail('INVALID_REQUEST', 400);
+    const [members, messages] = await Promise.all([
+      repo.roomMembers(seat.roomId, nowIso),
+      repo.listMessages({ roomId: seat.roomId, nowIso, sinceIso: since }),
+    ]);
+    const me = await whoOf(seat.roomId, signed.subjectRef);
+    const named = await Promise.all(
+      messages.map(async (m) => ({
+        id: m.id,
+        who: await whoOf(seat.roomId, m.senderRef),
+        name: m.name,
+        text: m.text,
+        at: m.at,
+        reply: m.reply,
+      })),
+    );
+    return ok({
+      me,
+      members: await Promise.all(
+        members.map(async (m) => ({ who: await whoOf(seat.roomId, m.ref), name: m.name })),
+      ),
+      messages: named,
+    });
+  }
+  if (request.method !== 'POST') {
+    return fail('METHOD_NOT_ALLOWED', 405, { Allow: rest === '/messages' ? 'GET, POST' : 'POST' });
+  }
+  if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
+  if (await repo.chatLocked(signed.subjectRef, nowIso)) return fail('CHAT_LOCKED', 403);
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  const agreed = (await repo.listConsent(signed.subjectRef))
+    .filter((r) => r.purposeId === 'rooms' && r.noticeVersion === ROOM_NOTICE_VERSION)
+    .at(-1);
+  if (agreed?.decision !== 'granted') return fail('AGREEMENT_REQUIRED', 403);
+
+  if (rest === '/messages') {
+    if (!hasOnlyKeys(body, ['text']) && !hasOnlyKeys(body, ['text', 'replyTo'])) {
+      return fail('INVALID_REQUEST', 400);
+    }
+    const checked = checkChatText(body['text']);
+    if (!checked.ok) return fail('MESSAGE_NOT_ALLOWED', 400);
+    const replyTo = body['replyTo'];
+    if (replyTo !== undefined && (typeof replyTo !== 'string' || !/^[a-z2-7]{26}$/.test(replyTo))) {
+      return fail('INVALID_REQUEST', 400);
+    }
+    const posted = await repo.postMessage({
+      subjectRef: signed.subjectRef,
+      text: checked.text,
+      replyTo: replyTo ?? null,
+      nowIso,
+      purgeIso: chatPurgeIso(env, now),
+    });
+    if (posted.status === 'not-member') return fail('NOT_IN_ROOM', 409);
+    if (posted.status === 'slow') return fail('RATE_LIMITED', 429, { 'Retry-After': '3' });
+    if (posted.status === 'limit') return fail('RATE_LIMITED', 429, { 'Retry-After': '3600' });
+    if (posted.status === 'bad-reply') return fail('INVALID_REQUEST', 400);
+    const roomId = (await repo.roomSeat(signed.subjectRef, nowIso))?.roomId ?? '';
+    const m = posted.message;
+    return ok(
+      {
+        message: {
+          id: m.id,
+          who: await whoOf(roomId, m.senderRef),
+          name: m.name,
+          text: m.text,
+          at: m.at,
+          reply: m.reply,
+        },
+      },
+      201,
+    );
+  }
+
+  // rest === '/report'
+  if (!hasOnlyKeys(body, ['who', 'reason'])) return fail('INVALID_REQUEST', 400);
+  const { who, reason } = body;
+  if (
+    typeof who !== 'string' ||
+    !WHO.test(who) ||
+    typeof reason !== 'string' ||
+    !(CHAT_REASONS as readonly string[]).includes(reason)
+  ) {
+    return fail('INVALID_REQUEST', 400);
+  }
+  const seat = await repo.roomSeat(signed.subjectRef, nowIso);
+  if (seat === null) return fail('NOT_IN_ROOM', 409);
+  let targetRef: string | null = null;
+  for (const member of await repo.roomMembers(seat.roomId, nowIso)) {
+    if ((await whoOf(seat.roomId, member.ref)) === who) targetRef = member.ref;
+  }
+  if (targetRef === null) return fail('INVALID_REQUEST', 400);
+  const outcome = await repo.reportMember({
+    reporterRef: signed.subjectRef,
+    targetRef,
+    reason: reason as ChatReportReason,
+    nowIso,
+    purgeIso: chatPurgeIso(env, now),
+  });
+  if (outcome.status === 'invalid') return fail('INVALID_REQUEST', 400);
+  if (outcome.status === 'limit') return fail('RATE_LIMITED', 429, { 'Retry-After': '3600' });
+  // The reporter is told only that it was received, never how many reports the person has.
+  return ok({ status: outcome.status === 'duplicate' ? 'duplicate' : 'received' }, 201);
 }
 
 async function groups(
@@ -1058,7 +1219,12 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
   const isPing = path === '/ping';
   const isCrowd = path === '/crowd';
   const isGroups = path === '/groups' || path.startsWith('/groups/');
-  const isRooms = path === '/rooms' || path === '/rooms/join' || path === '/rooms/leave';
+  const isRooms =
+    path === '/rooms' ||
+    path === '/rooms/join' ||
+    path === '/rooms/leave' ||
+    path === '/rooms/messages' ||
+    path === '/rooms/report';
   const isPartners = PARTNER_PATHS.includes(path);
   const isMe = path === '/me' || path === '/me/consents';
   // Unknown paths are 404 before any flag, limiter, database or session is consulted.
@@ -1089,6 +1255,14 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
     return fail('NOT_FOUND', 404);
   }
   if (isRooms && !(flags.isEnabled('groups') && flags.isEnabled('chat-rooms'))) {
+    return fail('NOT_FOUND', 404);
+  }
+  // Typed chat has its own switch, so it can be stopped without closing the room directory.
+  if (
+    isRooms &&
+    (path === '/rooms/messages' || path === '/rooms/report') &&
+    !flags.isEnabled('chat-messages')
+  ) {
     return fail('NOT_FOUND', 404);
   }
   if (isPartners && !flags.isEnabled('partners')) return fail('NOT_FOUND', 404);
@@ -1144,7 +1318,10 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
     if (isRooms) {
       const signed = await requireSession(request, deps, repo, now);
       if (signed instanceof Response) return signed;
-      return await rooms(request, repo, now, signed, path.slice('/rooms'.length));
+      return await rooms(request, repo, now, signed, path.slice('/rooms'.length), {
+        chat: flags.isEnabled('chat-messages'),
+        env: deps.env,
+      });
     }
     return await me(request, deps, repo, now, path.slice('/me'.length));
   } catch {

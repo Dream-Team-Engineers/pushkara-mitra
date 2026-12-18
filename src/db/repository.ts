@@ -157,6 +157,51 @@ export interface PublicPartnerUpdate {
 /** Most people one group may hold, owner included (ADR 0017). */
 export const MAX_GROUP_MEMBERS = 10;
 
+/** A person in a room, for the "who" list. The reference is for the Worker only, never sent out. */
+export interface ChatMember {
+  readonly ref: string;
+  readonly name: string;
+}
+
+/** One message as read back (ADR 0025). `senderRef` stays inside the Worker. */
+export interface ChatMessageRow {
+  readonly id: string;
+  readonly senderRef: string;
+  readonly name: string;
+  readonly text: string;
+  readonly at: string;
+  readonly reply: { readonly id: string; readonly name: string; readonly text: string } | null;
+}
+
+export type ChatReportReason = 'abuse' | 'vulgar' | 'spam' | 'other';
+
+export type ChatReportOutcome =
+  | { status: 'reported'; reports: number }
+  | { status: 'removed'; reports: number }
+  | { status: 'duplicate' }
+  | { status: 'invalid' }
+  | { status: 'limit' };
+
+export type ChatPostOutcome =
+  | { status: 'sent'; message: ChatMessageRow }
+  | { status: 'not-member' }
+  | { status: 'slow' }
+  | { status: 'limit' }
+  | { status: 'bad-reply' };
+
+/** A moderation case as staff see it. */
+export interface ChatCaseRow {
+  readonly id: string;
+  readonly targetName: string;
+  readonly roomLabel: string;
+  readonly reports: number;
+  readonly reasons: string;
+  readonly status: 'locked' | 'banned' | 'revoked';
+  readonly openedAt: string;
+  readonly lockUntil: string;
+  readonly decidedAt: string | null;
+}
+
 type RoomRecord = {
   code?: string;
   id: string;
@@ -354,6 +399,44 @@ export interface Repository {
   leaveRoom(subjectRef: string): Promise<boolean>;
   /** Retention: removes every place past its end time. Returns how many. */
   purgeExpiredRoomMembers(nowIso: string): Promise<number>;
+
+  /** The person's room id and first name, or null when they are in no room. */
+  roomSeat(
+    subjectRef: string,
+    nowIso: string,
+  ): Promise<{ roomId: string; name: string; label: string } | null>;
+  /** Who is in a room now. */
+  roomMembers(roomId: string, nowIso: string): Promise<readonly ChatMember[]>;
+  /** True while the person is locked out of rooms: a 24-hour lock or a ban (ADR 0025). */
+  chatLocked(subjectRef: string, nowIso: string): Promise<boolean>;
+  /** Posts a message to the person's room. Slow-mode and daily limits are enforced here. */
+  postMessage(input: {
+    subjectRef: string;
+    text: string;
+    replyTo: string | null;
+    nowIso: string;
+    purgeIso: string;
+  }): Promise<ChatPostOutcome>;
+  /** The room's messages from the last 24 hours (newest 100), after `sinceIso` when given. */
+  listMessages(input: {
+    roomId: string;
+    nowIso: string;
+    sinceIso: string | null;
+  }): Promise<readonly ChatMessageRow[]>;
+  /**
+   * Records one person's report of another in the same room. When three different people have
+   * reported the same person in the last 24 hours, that person is removed from the room and a case
+   * opens for staff with a 24-hour lock.
+   */
+  reportMember(input: {
+    reporterRef: string;
+    targetRef: string;
+    reason: ChatReportReason;
+    nowIso: string;
+    purgeIso: string;
+  }): Promise<ChatReportOutcome>;
+  /** Retention: deletes messages, reports and cases past their purge date. Returns how many. */
+  purgeChat(nowIso: string): Promise<number>;
 
   /** Idempotent on the request hash: a retry returns the original id with `duplicate: true`. */
   insertSos(input: {
@@ -1186,6 +1269,205 @@ export function d1Repository(db: D1Database): Repository {
       return result.meta.changes;
     },
 
+    async roomSeat(subjectRef, nowIso) {
+      const rows = await all<{
+        room_id: string;
+        display_name: string | null;
+        theme: string;
+        anchor_kind: string;
+        anchor_id: string;
+        seq: number;
+      }>(
+        `SELECT m.room_id, m.display_name, r.theme, r.anchor_kind, r.anchor_id, r.seq
+         FROM chat_room_member m JOIN chat_room r ON r.id = m.room_id
+         WHERE m.subject_ref = ? AND m.expires_at > ?`,
+        subjectRef,
+        nowIso,
+      );
+      const row = rows[0];
+      if (row === undefined) return null;
+      return {
+        roomId: row.room_id,
+        name: row.display_name ?? 'Pilgrim',
+        label: `${row.theme} ${row.anchor_kind}:${row.anchor_id} #${String(row.seq)}`,
+      };
+    },
+
+    async roomMembers(roomId, nowIso) {
+      const rows = await all<{ subject_ref: string; display_name: string | null }>(
+        'SELECT subject_ref, display_name FROM chat_room_member WHERE room_id = ? AND expires_at > ? ORDER BY joined_at',
+        roomId,
+        nowIso,
+      );
+      return rows.map((r) => ({ ref: r.subject_ref, name: r.display_name ?? 'Pilgrim' }));
+    },
+
+    async chatLocked(subjectRef, nowIso) {
+      const rows = await all<{ n: number }>(
+        `SELECT 1 AS n FROM chat_case
+         WHERE target_ref = ? AND (status = 'banned' OR (status = 'locked' AND lock_until > ?)) LIMIT 1`,
+        subjectRef,
+        nowIso,
+      );
+      return rows.length > 0;
+    },
+
+    async postMessage({ subjectRef, text, replyTo, nowIso, purgeIso }) {
+      const seat = await this.roomSeat(subjectRef, nowIso);
+      if (seat === null) return { status: 'not-member' };
+      // Slow-mode: one message every 3 seconds; and at most 300 a day per person.
+      const slowFrom = new Date(Date.parse(nowIso) - 3000).toISOString();
+      const dayFrom = new Date(Date.parse(nowIso) - 86_400_000).toISOString();
+      const recent = await all<{ slow: number; day: number }>(
+        `SELECT SUM(created_at > ?) AS slow, COUNT(*) AS day FROM chat_message
+         WHERE sender_ref = ? AND created_at > ?`,
+        slowFrom,
+        subjectRef,
+        dayFrom,
+      );
+      if ((recent[0]?.slow ?? 0) > 0) return { status: 'slow' };
+      if ((recent[0]?.day ?? 0) >= 300) return { status: 'limit' };
+      if (replyTo !== null) {
+        const target = await all<{ n: number }>(
+          'SELECT 1 AS n FROM chat_message WHERE id = ? AND room_id = ?',
+          replyTo,
+          seat.roomId,
+        );
+        if (target.length === 0) return { status: 'bad-reply' };
+      }
+      const id = randomId();
+      await run(
+        `INSERT INTO chat_message (id, room_id, sender_ref, sender_name, body, reply_to, created_at, purge_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        id,
+        seat.roomId,
+        subjectRef,
+        seat.name,
+        text,
+        replyTo,
+        nowIso,
+        purgeIso,
+      );
+      const sent = await this.listMessages({
+        roomId: seat.roomId,
+        nowIso,
+        sinceIso: new Date(Date.parse(nowIso) - 1).toISOString(),
+      });
+      const message = sent.find((m) => m.id === id);
+      if (message === undefined) throw new Error('message insert failed');
+      return { status: 'sent', message };
+    },
+
+    async listMessages({ roomId, nowIso, sinceIso }) {
+      const dayFrom = new Date(Date.parse(nowIso) - 86_400_000).toISOString();
+      const from = sinceIso !== null && sinceIso > dayFrom ? sinceIso : dayFrom;
+      const rows = await all<{
+        id: string;
+        sender_ref: string;
+        sender_name: string;
+        body: string;
+        created_at: string;
+        r_id: string | null;
+        r_name: string | null;
+        r_body: string | null;
+      }>(
+        `SELECT * FROM (
+           SELECT m.rowid AS rid, m.id, m.sender_ref, m.sender_name, m.body, m.created_at,
+                  r.id AS r_id, r.sender_name AS r_name, r.body AS r_body
+           FROM chat_message m LEFT JOIN chat_message r ON r.id = m.reply_to
+           WHERE m.room_id = ? AND m.created_at > ?
+           ORDER BY m.created_at DESC, m.rowid DESC LIMIT 100
+         ) ORDER BY created_at, rid`,
+        roomId,
+        from,
+      );
+      return rows.map((r) => ({
+        id: r.id,
+        senderRef: r.sender_ref,
+        name: r.sender_name,
+        text: r.body,
+        at: r.created_at,
+        reply:
+          r.r_id === null || r.r_name === null || r.r_body === null
+            ? null
+            : { id: r.r_id, name: r.r_name, text: r.r_body.slice(0, 80) },
+      }));
+    },
+
+    async reportMember({ reporterRef, targetRef, reason, nowIso, purgeIso }) {
+      if (reporterRef === targetRef) return { status: 'invalid' };
+      const seat = await this.roomSeat(reporterRef, nowIso);
+      const targetSeat = await this.roomSeat(targetRef, nowIso);
+      if (seat === null || targetSeat === null || seat.roomId !== targetSeat.roomId) {
+        return { status: 'invalid' };
+      }
+      const dayFrom = new Date(Date.parse(nowIso) - 86_400_000).toISOString();
+      const made = await all<{ n: number }>(
+        'SELECT COUNT(*) AS n FROM chat_report WHERE reporter_ref = ? AND created_at > ?',
+        reporterRef,
+        dayFrom,
+      );
+      if ((made[0]?.n ?? 0) >= 10) return { status: 'limit' };
+      const inserted = await run(
+        `INSERT OR IGNORE INTO chat_report (id, room_id, reporter_ref, target_ref, reason, created_at, purge_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        randomId(),
+        seat.roomId,
+        reporterRef,
+        targetRef,
+        reason,
+        nowIso,
+        purgeIso,
+      );
+      if (inserted.meta.changes === 0) return { status: 'duplicate' };
+      const recent = await all<{ reason: string; n: number }>(
+        `SELECT reason, COUNT(*) AS n FROM chat_report
+         WHERE room_id = ? AND target_ref = ? AND created_at > ? GROUP BY reason`,
+        seat.roomId,
+        targetRef,
+        dayFrom,
+      );
+      const reports = recent.reduce((sum, r) => sum + r.n, 0);
+      if (reports < 3) return { status: 'reported', reports };
+      // Three people have reported them: out of the room, locked for 24 hours, and a case for staff.
+      await run('DELETE FROM chat_room_member WHERE subject_ref = ?', targetRef);
+      const open = await all<{ n: number }>(
+        `SELECT 1 AS n FROM chat_case
+         WHERE target_ref = ? AND (status = 'banned' OR (status = 'locked' AND lock_until > ?)) LIMIT 1`,
+        targetRef,
+        nowIso,
+      );
+      if (open.length === 0) {
+        const summary = recent.map((r) => `${r.reason} ${String(r.n)}`).join(', ');
+        await run(
+          `INSERT INTO chat_case (id, target_ref, target_name, room_id, room_label, reports, reasons, status, opened_at, lock_until, purge_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'locked', ?, ?, ?)`,
+          randomId(),
+          targetRef,
+          targetSeat.name,
+          seat.roomId,
+          seat.label,
+          reports,
+          summary.slice(0, 80),
+          nowIso,
+          new Date(Date.parse(nowIso) + 86_400_000).toISOString(),
+          purgeIso,
+        );
+      }
+      return { status: 'removed', reports };
+    },
+
+    async purgeChat(nowIso) {
+      const [messages, reports, cases] = await db.batch([
+        db.prepare('DELETE FROM chat_message WHERE purge_at <= ?').bind(nowIso),
+        db.prepare('DELETE FROM chat_report WHERE purge_at <= ?').bind(nowIso),
+        db.prepare('DELETE FROM chat_case WHERE purge_at <= ?').bind(nowIso),
+      ]);
+      return (
+        (messages?.meta.changes ?? 0) + (reports?.meta.changes ?? 0) + (cases?.meta.changes ?? 0)
+      );
+    },
+
     async listUnacknowledgedSos(since, until, limit) {
       const rows = await all<{ id: string; category: SosCategory; created_at: string }>(
         "SELECT id, category, created_at FROM sos_request WHERE status = 'received' AND created_at >= ? AND created_at <= ? ORDER BY created_at LIMIT ?",
@@ -1655,6 +1937,16 @@ export function d1Repository(db: D1Database): Repository {
       );
       if (hasRooms.length > 0) {
         await run('DELETE FROM chat_room_member WHERE subject_ref = ?', subjectRef);
+      }
+      // Chat (migration 0020): their messages and the reports they made go. A ban or lock stays
+      // because it holds only a pseudonymous reference, so erasing and signing in again cannot end it
+      // (NEEDS REVIEW with counsel, OQ-088).
+      const hasChat = await all<{ n: number }>(
+        "SELECT 1 AS n FROM sqlite_master WHERE type = 'table' AND name = 'chat_message'",
+      );
+      if (hasChat.length > 0) {
+        await run('DELETE FROM chat_message WHERE sender_ref = ?', subjectRef);
+        await run('DELETE FROM chat_report WHERE reporter_ref = ?', subjectRef);
       }
       // Groups left with no members are removed; their invitations go with them.
       await run(

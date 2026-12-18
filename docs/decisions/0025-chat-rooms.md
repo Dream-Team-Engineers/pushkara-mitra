@@ -48,4 +48,16 @@ Migration `0019_chat_rooms.sql`: tables `chat_room` and `chat_room_member`; `con
 ## Next steps
 
 1. App screen: built 2026-12-18 (Rooms segment, share code, Share room details). Remaining: native review of te/hi strings by GKM Raju, device check, and a leave-room confirmation that matches the app's other dialogs.
-2. Typed line stage: only after counsel answers and moderators are named.
+2. Typed line stage: built for staging 2026-12-18 on the owner's instruction (see the amendment below); counsel has NOT signed off.
+
+## Amendment 2026-12-18: typed chat, reports, lockouts
+
+Owner decisions: no owners or leaders; people join and leave freely; messages are kept until the event ends and are deleted about a month later; a person reported by three different people is removed and sent to the admin screen, where staff continue the ban or revoke it.
+
+- Flag `FLAG_CHAT_MESSAGES` (independent of the directory); migration 0020 (`chat_message`, `chat_report`, `chat_case`). Notice version `room-2` (purpose `rooms`) is required to join and to send; an older `room-1` agreement is refused.
+- Messages: 300 characters, replies by message id, filter (links, phone numbers, word list, look-alike and repeated letters, Telugu and Hindi stems). A refusal never says why. One message every 3 seconds, 300 a day. Members read only the last 24 hours.
+- Each person has a per-room pseudonymous `who` (SHA-256 of a fixed prefix, the room id and the account reference, first 12 hex). The account reference never reaches a client.
+- Reports: one per (room, reporter, person); 10 a day per reporter; the reporter is never told how many reports a person has. Three distinct reporters within 24 hours remove the person from the room, lock them out of joining and sending for 24 hours and open a `chat_case`. Staff choose Continue ban (locked to banned) or Revoke on the admin Chat tab (same-origin form POST with a CSRF token; writes only in `src/db/adminChat.ts`).
+- Retention: until `ROOM_MESSAGES_PURGE_AT` (event end plus about a month, between 1 day and 1 year ahead), otherwise 30 days after posting. The purge job runs from the scheduled handler. Erasure deletes a person's messages and reports; ban cases keep only the pseudonymous reference (OQ-088).
+- Polling every 4 seconds (10 when idle) over D1 is enough at 25 people a room; a Durable Object WebSocket is a possible production upgrade.
+- Not built, offered: pinned safety message with helplines, quick replies, seats counter, archiving empty rooms.

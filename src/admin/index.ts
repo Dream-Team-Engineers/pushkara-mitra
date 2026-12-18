@@ -10,6 +10,7 @@ import {
 } from '../db/adminPartners';
 import { PUBLISHED_CONTENT } from '../content/publishedContent';
 import { contentHealth, type ContentHealthEnv } from '../db/adminContent';
+import { chatOverview, decideChatCase } from '../db/adminChat';
 import { acknowledgeSos, sosOverview } from '../db/adminSos';
 import { growth, groupStats, live, tableCounts } from '../db/adminStats';
 import { istPeriods } from '../http/istTime';
@@ -18,6 +19,8 @@ import { admit, type AdminAccessEnv } from './access';
 import { pushConfig, sendToTargets } from './push';
 import {
   ADMIN_CSS,
+  CHAT_NOTICES,
+  chatBody,
   growthBody,
   groupsBody,
   liveBody,
@@ -47,6 +50,8 @@ export interface AdminEnv extends AdminAccessEnv, ContentHealthEnv {
   readonly FLAG_PARTNERS?: string;
   /** SOS (ADR 0015): the SOS tab can acknowledge reports only when this is exactly `enabled`. */
   readonly FLAG_SOS?: string;
+  /** Chat cases (ADR 0025 amendment): the Chat tab can change data only when this is exactly `enabled`. */
+  readonly FLAG_CHAT_MESSAGES?: string;
   /** Partner phone notifications (ADR 0020); also needs the three VAPID values (see push.ts). */
   readonly FLAG_PARTNER_PUSH?: string;
   readonly VAPID_PRIVATE_KEY?: string;
@@ -61,7 +66,7 @@ export interface AdminDeps {
 
 const MAX_MEMBERS = 10;
 const CROWD_STALE_MINUTES = 30;
-const TABS: readonly Tab[] = ['growth', 'live', 'sos', 'groups', 'partners', 'more'];
+const TABS: readonly Tab[] = ['growth', 'live', 'sos', 'groups', 'chat', 'partners', 'more'];
 const RANGES: readonly Range[] = ['today', '7d', '30d', 'day'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -89,6 +94,8 @@ const REF = /^[A-Za-z0-9_-]{8,128}$/;
 const ID = /^[a-f0-9]{32}$/;
 const SOS_ID = /^[a-z2-7]{26}$/;
 const SOS_WRITE = '/sos/acknowledge';
+const CHAT_WRITE = '/chat/decide';
+const CASE_ID = /^[a-z2-7]{26}$/;
 const GHAT = /^[a-z0-9][a-z0-9/-]{0,63}$/;
 const WRITE_PATHS = [
   '/partners/decide',
@@ -162,6 +169,38 @@ async function readWriteForm(request: Request): Promise<URLSearchParams | Respon
   if (!sameText(given, expected))
     return respond('Not allowed (token). Reload the page and try again.', 403, 'text/plain');
   return form;
+}
+
+function backToChat(notice: string): Response {
+  return new Response(null, {
+    status: 303,
+    headers: { ...SECURITY_HEADERS, Location: `/?tab=chat&notice=${notice}` },
+  });
+}
+
+/** Continue a ban or revoke it (ADR 0025 amendment). Only with FLAG_CHAT_MESSAGES; only chat_case changes. */
+async function chatWrite(
+  request: Request,
+  env: AdminEnv,
+  admin: string,
+  nowMs: number,
+): Promise<Response> {
+  if (env.FLAG_CHAT_MESSAGES !== 'enabled') return respond('Not found.', 404, 'text/plain');
+  const form = await readWriteForm(request);
+  if (form instanceof Response) return form;
+  const db = env.DB;
+  if (db === undefined) return respond('The database is not connected.', 503, 'text/plain');
+  const id = form.get('id') ?? '';
+  const choice = form.get('do');
+  if (!CASE_ID.test(id) || (choice !== 'continue' && choice !== 'revoke')) {
+    return backToChat('invalid');
+  }
+  try {
+    const done = await decideChatCase(db, admin, id, choice, nowMs);
+    return backToChat(done ? (choice === 'continue' ? 'continued' : 'revoked') : 'invalid');
+  } catch {
+    return respond('The change could not be saved.', 503, 'text/plain');
+  }
 }
 
 function backToSos(notice: string): Response {
@@ -299,6 +338,9 @@ export async function handleAdmin(
   if (request.method === 'POST' && url.pathname === SOS_WRITE) {
     return sosWrite(request, env, admission.subject, nowMs);
   }
+  if (request.method === 'POST' && url.pathname === CHAT_WRITE) {
+    return chatWrite(request, env, admission.subject, nowMs);
+  }
   if (request.method !== 'GET') return respond('Method not allowed.', 405, 'text/plain');
 
   // Health of the Google content layer (feeds, translation budget, switches), read-only JSON for staff tools.
@@ -381,6 +423,29 @@ export async function handleAdmin(
             csrf: await csrfToken(request.headers.get('Cf-Access-Jwt-Assertion')),
             writable: env.FLAG_SOS === 'enabled',
             notice: noticeParam === null ? null : (SOS_NOTICES[noticeParam] ?? null),
+            nowMs,
+          }),
+        ),
+        200,
+        'text/html',
+      );
+    }
+    if (tab === 'chat') {
+      const noticeParam = url.searchParams.get('notice');
+      return respond(
+        page(
+          {
+            tab,
+            title: 'Chat',
+            subtitle: 'Reported people in chat rooms',
+            updated,
+            refreshSeconds: 30,
+          },
+          chatBody({
+            data: await chatOverview(db),
+            csrf: await csrfToken(request.headers.get('Cf-Access-Jwt-Assertion')),
+            writable: env.FLAG_CHAT_MESSAGES === 'enabled',
+            notice: noticeParam === null ? null : (CHAT_NOTICES[noticeParam] ?? null),
             nowMs,
           }),
         ),

@@ -80,7 +80,16 @@ describe('Access token verifier stays in the admin Worker', () => {
       /\b(session|membership|group_|group_block|invitation|consent_ledger|sos_request|crowd_reading|daily_metric)\b/,
     );
     expect(text).not.toMatch(/\b(lat|lng|latitude|longitude|coordinates?)\b/i);
-    // The admin Worker has exactly four write routes.
+    // Chat cases (ADR 0025 amendment): one module, one table, nothing about pilgrims' accounts.
+    const chat = readFileSync(join(root, 'src', 'db', 'adminChat.ts'), 'utf8');
+    const chatWrites = [...chat.matchAll(/\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+([a-z_]+)/g)].map(
+      (m) => m[1] ?? '',
+    );
+    expect(chatWrites.length).toBeGreaterThan(0);
+    for (const table of chatWrites) expect(table).toBe('chat_case');
+    expect(chat).not.toMatch(/\b(DROP|ALTER|CREATE)\b/);
+    expect(chat).not.toMatch(/\b(session|membership|consent_ledger|sos_request|lat|lng)\b/);
+    // The admin Worker has exactly four partner write routes, plus one for SOS and one for chat.
     const index = readFileSync(join(root, 'src', 'admin', 'index.ts'), 'utf8');
     const paths = /const WRITE_PATHS = \[([^\]]*)\]/.exec(index)?.[1] ?? '';
     expect(paths.match(/'[^']+'/g)).toEqual([

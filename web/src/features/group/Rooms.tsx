@@ -22,6 +22,7 @@ import {
 import { anchorName, roomName, roomShareText } from '../../shared/rooms/roomNames';
 import { useGhatNames } from '../../shared/group/notices';
 import { Icon } from '../../shared/ui/Icon';
+import ChatRoom from './ChatRoom';
 import { ModeButtons, type ModeOption } from '../../shared/ui/ModeButtons';
 
 /**
@@ -36,7 +37,11 @@ const THEME_OPTIONS: readonly ModeOption<RoomTheme>[] = [
 
 type Load = RoomDirectory | 'loading' | 'unavailable' | 'signin';
 
-const ERROR_KEY: Record<'agreement' | 'already' | 'full' | 'invalid' | 'error', MessageKey> = {
+const ERROR_KEY: Record<
+  'agreement' | 'already' | 'full' | 'invalid' | 'locked' | 'error',
+  MessageKey
+> = {
+  locked: 'rooms.chat.err.locked',
   agreement: 'rooms.err.agreement',
   already: 'rooms.err.already',
   full: 'rooms.err.full',
@@ -148,6 +153,22 @@ export default function Rooms() {
   };
 
   const mine = current.mine;
+  if (mine !== null && current.chat) {
+    return (
+      <ChatRoom
+        room={mine}
+        name={roomName(mine, ghatName)}
+        capacity={current.capacity}
+        onLeave={(confirmed) => {
+          void (async () => {
+            if (confirmed) await leaveRoom();
+            note.value = null;
+            await refresh();
+          })();
+        }}
+      />
+    );
+  }
   if (mine !== null) {
     const name = roomName(mine, ghatName);
     const text = roomShareText(name, formatRoomCode(mine.code));
@@ -319,7 +340,7 @@ export default function Rooms() {
             {t(problem.value)}
           </p>
         )}
-        <p class="note">{t('rooms.noChat')}</p>
+        {current.chat ? null : <p class="note">{t('rooms.noChat')}</p>}
       </section>
 
       <section class="group-panel" aria-labelledby="rm-open">

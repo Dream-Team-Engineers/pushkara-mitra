@@ -8,8 +8,11 @@ import {
   joinRoom,
   joinRoomByCode,
   leaveRoom,
+  loadChat,
   loadRooms,
   recordRoomConsent,
+  reportPerson,
+  sendChat,
 } from './roomClient';
 import { anchorName, roomName, roomShareText } from './roomNames';
 
@@ -107,12 +110,12 @@ describe('room client', () => {
     expect(await leaveRoom(answer(500))).toBe(false);
   });
 
-  it('records the agreement for purpose rooms and notice room-1', async () => {
+  it('records the agreement for purpose rooms and notice room-2', async () => {
     const request = answer(201);
     expect(await recordRoomConsent('te', 'granted', request)).toBe(true);
     expect(JSON.parse(request.mock.calls[0]?.[1]?.body as string)).toEqual({
       purposeId: 'rooms',
-      noticeVersion: 'room-1',
+      noticeVersion: 'room-2',
       locale: 'te',
       decision: 'granted',
     });
@@ -161,5 +164,83 @@ describe('room names and share text', () => {
     expect(text).toContain('R7K4-X9QM');
     expect(text).toContain('Pushkara Mitra');
     expect(text).not.toMatch(/\{|\}/);
+  });
+});
+
+describe('chat client', () => {
+  const MSG = {
+    id: 'a'.repeat(26),
+    who: 'abc123def456',
+    name: 'Ravi',
+    text: 'Namaste',
+    at: '2027-07-23T05:00:00.000Z',
+    reply: null,
+  };
+
+  it('reads the feed, asks only for newer messages and says when the person left the room', async () => {
+    const request = answer(200, {
+      me: MSG.who,
+      members: [{ who: MSG.who, name: 'Ravi' }],
+      messages: [MSG],
+    });
+    const feed = await loadChat('2027-07-23T04:00:00.000Z', request);
+    expect(typeof feed === 'object' && feed?.messages[0]?.text).toBe('Namaste');
+    expect(request.mock.calls[0]?.[0] as string).toContain('/api/v1/rooms/messages?since=');
+    expect(await loadChat(null, answer(409))).toBe('not-in-room');
+    expect(await loadChat(null, answer(500))).toBeNull();
+    expect(await loadChat(null, answer(200, { me: 1 }))).toBeNull();
+    expect(await loadChat(null, () => Promise.reject(new Error('offline')))).toBeNull();
+  });
+
+  it('sends only the text and the reply id, and maps every refusal', async () => {
+    const request = answer(201, { message: MSG });
+    const sent = await sendChat('Namaste', MSG.id, request);
+    expect(sent.status).toBe('sent');
+    expect(JSON.parse(request.mock.calls[0]?.[1]?.body as string)).toEqual({
+      text: 'Namaste',
+      replyTo: MSG.id,
+    });
+    const code = (status: number, value: string) => answer(status, { error: { code: value } });
+    expect((await sendChat('x', null, code(403, 'AGREEMENT_REQUIRED'))).status).toBe('agreement');
+    expect((await sendChat('x', null, code(403, 'CHAT_LOCKED'))).status).toBe('locked');
+    expect((await sendChat('x', null, code(422, 'MESSAGE_NOT_ALLOWED'))).status).toBe('refused');
+    expect((await sendChat('x', null, code(409, 'NOT_IN_ROOM'))).status).toBe('not-in-room');
+    expect((await sendChat('x', null, answer(500))).status).toBe('error');
+    const slow = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response('{}', { status: 429, headers: { 'Retry-After': '3' } })),
+    );
+    expect((await sendChat('x', null, slow)).status).toBe('slow');
+    const limit = vi.fn<typeof fetch>(() =>
+      Promise.resolve(new Response('{}', { status: 429, headers: { 'Retry-After': '3600' } })),
+    );
+    expect((await sendChat('x', null, limit)).status).toBe('limit');
+  });
+
+  it('reports a person without learning how many others reported them', async () => {
+    expect(await reportPerson(MSG.who, 'abuse', answer(201, { status: 'received' }))).toBe(
+      'received',
+    );
+    expect(await reportPerson(MSG.who, 'abuse', answer(201, { status: 'duplicate' }))).toBe(
+      'duplicate',
+    );
+    expect(await reportPerson(MSG.who, 'spam', answer(429))).toBe('limit');
+    expect(await reportPerson(MSG.who, 'other', answer(500))).toBe('error');
+  });
+
+  it('has every chat string in all three languages', () => {
+    const keys = Object.keys(
+      (
+        JSON.parse(readFileSync(join(import.meta.dirname, '..', 'i18n', 'en.json'), 'utf8')) as {
+          messages: object;
+        }
+      ).messages,
+    ).filter((key) => key.startsWith('rooms.chat.'));
+    expect(keys.length).toBeGreaterThan(30);
+    for (const locale of LOCALES) {
+      const catalogue = JSON.parse(
+        readFileSync(join(import.meta.dirname, '..', 'i18n', `${locale}.json`), 'utf8'),
+      ) as { messages: Record<string, string> };
+      for (const key of keys) expect(catalogue.messages[key], `${locale}:${key}`).toBeTruthy();
+    }
   });
 });
