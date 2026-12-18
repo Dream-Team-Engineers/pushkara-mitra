@@ -1,5 +1,15 @@
 import { groupJoinCode, randomId, sha256Hex } from '../db/ids';
 import { PUBLISHED_CONTENT } from '../content/publishedContent';
+import {
+  ROOM_ANCHOR_KINDS,
+  ROOM_CAPACITY,
+  ROOM_EVENT_ID,
+  ROOM_MEMBERSHIP_SECONDS,
+  ROOM_PLACES,
+  ROOM_THEMES,
+  type RoomAnchorKind,
+  type RoomTheme,
+} from '../content/roomPlaces';
 import type {
   ConsentPurpose,
   CrowdLevel,
@@ -40,6 +50,9 @@ import {
  *   POST   /api/v1/groups/{id}/rename  owner changes the (required, unique) name [flag FLAG_GROUPS]
  *   GET    /api/v1/groups/{id}/members everyone in the group: handle, role, first name [FLAG_GROUPS]
  *   GET    /api/v1/groups/{id}/live    WebSocket to the in-memory live room   [+ FLAG_GROUP_LOCATION]
+ *   GET    /api/v1/rooms               the room the person is in, and open rooms [+ FLAG_CHAT_ROOMS]
+ *   POST   /api/v1/rooms/join          join a room by theme and anchor (ADR 0025)  [+ FLAG_CHAT_ROOMS]
+ *   POST   /api/v1/rooms/leave         leave the room                              [+ FLAG_CHAT_ROOMS]
  *   GET    /api/v1/groups/{id}/notices ready-made messages to the group     [+ FLAG_GROUP_MESSAGES]
  *   POST   /api/v1/groups/{id}/notices send one of them (ADR 0023)          [+ FLAG_GROUP_MESSAGES]
  *   POST   /api/v1/ping                count one app open or install         [flag FLAG_METRICS]
@@ -121,9 +134,12 @@ const PURPOSES: readonly ConsentPurpose[] = [
   'pass',
   'notifications',
   'partner',
+  'rooms',
 ];
 /** The version of the location-sharing wording the app shows; an agreement to it allows sharing. */
 const GROUP_NOTICE_VERSION = 'group-1';
+/** The wording a person agrees to before joining a chat room: strangers see their first name (ADR 0025). */
+const ROOM_NOTICE_VERSION = 'room-1';
 const SOS_CATEGORIES: readonly SosCategory[] = ['medical', 'lost', 'crowd', 'other'];
 const LOCALES = ['te', 'en', 'hi'] as const;
 const CROWD_LEVELS: readonly CrowdLevel[] = ['low', 'moderate', 'high'];
@@ -147,6 +163,8 @@ const MESSAGES = {
   ALREADY_MEMBER: 'Already a member.',
   QUERY_TOO_SHORT: 'Type at least 3 letters of the group name.',
   ALREADY_IN_GROUP: 'Already in a group. Leave it first.',
+  ALREADY_IN_ROOM: 'Already in a room. Leave it first.',
+  AGREEMENT_REQUIRED: 'Agree to the room notice first.',
   GROUP_FULL: 'The group is full.',
   INVALID_NAME: 'Use up to 16 letters or digits.',
   NAME_REQUIRED: 'Enter a group name.',
@@ -756,6 +774,72 @@ async function notices(
   return ok({ sent: true }, 201);
 }
 
+/** Rooms (ADR 0025): the directory and the one-room rule. A room is named from fixed keys only. */
+async function rooms(
+  request: Request,
+  repo: Repository,
+  now: number,
+  signed: Signed,
+  rest: string,
+): Promise<Response> {
+  if (rest === '') {
+    if (request.method !== 'GET') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'GET' });
+    const theme = new URL(request.url).searchParams.get('theme');
+    if (theme !== null && !(ROOM_THEMES as readonly string[]).includes(theme)) {
+      return fail('INVALID_REQUEST', 400);
+    }
+    const [mine, list] = await Promise.all([
+      repo.myRoom(signed.subjectRef, iso(now)),
+      repo.listRooms(iso(now), theme as RoomTheme | null),
+    ]);
+    return ok({ capacity: ROOM_CAPACITY, mine, rooms: list });
+  }
+  if (request.method !== 'POST') return fail('METHOD_NOT_ALLOWED', 405, { Allow: 'POST' });
+  if (!sameOrigin(request)) return fail('FORBIDDEN', 403);
+  if (rest === '/leave') {
+    if (!(await repo.leaveRoom(signed.subjectRef))) return fail('NOT_FOUND', 404);
+    return new Response(null, { status: 204, headers: NO_STORE });
+  }
+  // rest === '/join'
+  const body = await readJsonObject(request);
+  if (body instanceof Response) return body;
+  if (!hasOnlyKeys(body, ['theme', 'anchorKind', 'anchorId'])) return fail('INVALID_REQUEST', 400);
+  const { theme, anchorKind, anchorId } = body;
+  if (
+    typeof theme !== 'string' ||
+    !(ROOM_THEMES as readonly string[]).includes(theme) ||
+    typeof anchorKind !== 'string' ||
+    !(ROOM_ANCHOR_KINDS as readonly string[]).includes(anchorKind) ||
+    typeof anchorId !== 'string'
+  ) {
+    return fail('INVALID_REQUEST', 400);
+  }
+  const known =
+    anchorKind === 'event'
+      ? anchorId === ROOM_EVENT_ID
+      : anchorKind === 'ghat'
+        ? PUBLISHED_GHATS.has(anchorId)
+        : ROOM_PLACES.includes(anchorId);
+  if (!known) return fail('INVALID_REQUEST', 400);
+  // Strangers will see the first name, so the person must have agreed to exactly that wording.
+  const records = await repo.listConsent(signed.subjectRef);
+  const latest = records
+    .filter((r) => r.purposeId === 'rooms' && r.noticeVersion === ROOM_NOTICE_VERSION)
+    .at(-1);
+  if (latest?.decision !== 'granted') return fail('AGREEMENT_REQUIRED', 403);
+  const result = await repo.joinRoom({
+    subjectRef: signed.subjectRef,
+    displayName: memberFirstName(signed.name),
+    theme: theme as RoomTheme,
+    anchorKind: anchorKind as RoomAnchorKind,
+    anchorId,
+    nowIso: iso(now),
+    expiresIso: iso(now + ROOM_MEMBERSHIP_SECONDS),
+  });
+  if (result.status === 'already') return fail('ALREADY_IN_ROOM', 409);
+  return ok({ room: result.room }, 201);
+}
+
 async function groups(
   request: Request,
   deps: V1Deps,
@@ -952,6 +1036,7 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
   const isPing = path === '/ping';
   const isCrowd = path === '/crowd';
   const isGroups = path === '/groups' || path.startsWith('/groups/');
+  const isRooms = path === '/rooms' || path === '/rooms/join' || path === '/rooms/leave';
   const isPartners = PARTNER_PATHS.includes(path);
   const isMe = path === '/me' || path === '/me/consents';
   // Unknown paths are 404 before any flag, limiter, database or session is consulted.
@@ -960,7 +1045,15 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
     path === '/groups/join' ||
     path === '/groups/find' ||
     GROUP_ACTION.test(path);
-  if (!isSos && !isPing && !isCrowd && !isMe && !isPartners && !(isGroups && knownGroups)) {
+  if (
+    !isSos &&
+    !isPing &&
+    !isCrowd &&
+    !isMe &&
+    !isPartners &&
+    !isRooms &&
+    !(isGroups && knownGroups)
+  ) {
     return fail('NOT_FOUND', 404);
   }
   if (isPing && !flags.isEnabled('metrics')) return fail('NOT_FOUND', 404);
@@ -971,6 +1064,9 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
   if (isGroups && !flags.isEnabled('groups')) return fail('NOT_FOUND', 404);
   if (isCrowd && !flags.isEnabled('crowd')) return fail('NOT_FOUND', 404);
   if (isGroups && path.endsWith('/notices') && !flags.isEnabled('group-messages')) {
+    return fail('NOT_FOUND', 404);
+  }
+  if (isRooms && !(flags.isEnabled('groups') && flags.isEnabled('chat-rooms'))) {
     return fail('NOT_FOUND', 404);
   }
   if (isPartners && !flags.isEnabled('partners')) return fail('NOT_FOUND', 404);
@@ -1023,6 +1119,11 @@ export async function handleV1(request: Request, deps: V1Deps): Promise<Response
       );
     }
     if (isGroups) return await groups(request, deps, repo, now, path.slice('/groups'.length));
+    if (isRooms) {
+      const signed = await requireSession(request, deps, repo, now);
+      if (signed instanceof Response) return signed;
+      return await rooms(request, repo, now, signed, path.slice('/rooms'.length));
+    }
     return await me(request, deps, repo, now, path.slice('/me'.length));
   } catch {
     return fail('UNAVAILABLE', 503);

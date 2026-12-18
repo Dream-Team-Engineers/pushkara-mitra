@@ -1,0 +1,50 @@
+# 0025. Chat rooms in the Group area
+
+Status: **Proposed. Directory and one-room rule built for staging behind `FLAG_CHAT_ROOMS`; typed text is NOT built.** Not approved for production. Counsel review pending (OQ-087, OQ-024).
+Date: 2026-12-18
+Related: [idea review](../research/CHAT_ROOMS_IDEA_REVIEW.md), [ADR 0017](0017-group-v1.md), [ADR 0023](0023-group-messages.md), [ADR 0006](0006-children-and-dependents.md), [ADR 0021](0021-data-minimisation-and-dpdp-posture.md).
+
+## Context
+
+The owner asked (2026-12-18) for public rooms of at most 25 people where pilgrims who do not know each other can find company for travel, car pooling and stay pooling, in addition to the private group. Decisions recorded in OQ-087: Option C (interest board plus a 140-character typed line), 18+ only, GKM Raju as moderator, first names shown with no name editing. ADR 0023 deliberately had no free text; rooms change that, so this ADR builds the directory first and holds the typed line back.
+
+## Decision
+
+1. **Rooms are named from keys, never typed text.** A room is `theme` (travel, carpool, stay) + `anchor` + running number. The anchor is one of: the event (`godavari-pushkaralu-2027`), a published ghat, or a place the pilgrim travels from (a fixed list, `src/content/roomPlaces.ts`). The app builds the name in the person's language, for example "Car pool · Hyderabad · 2" or "Stay · Pushkar Ghat · 1" or "Travel · Godavari Pushkaralu 2027 · 1". Rooms are made by the system when every room for that theme and anchor is full; people cannot create or rename rooms. No date window is in the name until the official dates are confirmed (OQ-055).
+2. **One room at a time, 25 at most.** `chat_room_member.subject_ref` is the primary key, so a person is in one room. The cap is inside the insert statement, so two people cannot both take the last place. A second join is refused with `ALREADY_IN_ROOM` until the person leaves. The lowest-numbered room with space is filled first; an empty room is deleted.
+3. **Agreement first.** Joining needs the person's latest consent record for purpose `rooms`, notice `room-1`, to be a grant (new purpose; consent register CON-10). Withdrawing stops new joins. Sign-in already requires the 18+ declaration (OQ-061); whether that is enough for public rooms is a counsel question.
+4. **First names are shown, not editable.** The first name comes from the Google sign-in (first word, at most 20 characters), as in groups (ADR 0017). The notice must say strangers see it. A person's only control is to leave the room or not join.
+5. **Places end by themselves.** A room place lasts 3 days (`ROOM_MEMBERSHIP_SECONDS`, NEEDS REVIEW), is removed when the person leaves or erases their account, and by the scheduled purge.
+6. **Directory only in this version.** `GET /api/v1/rooms`, `POST /api/v1/rooms/join`, `POST /api/v1/rooms/leave`. No message text, no position, no contact detail is stored or sent. The typed line (140 characters; links, phone numbers and long digit strings blocked) is a later change and needs counsel's answers and a moderation plan first.
+7. **Switches.** `FLAG_CHAT_ROOMS` and `FLAG_GROUPS` must both be exactly `enabled`. Staging only. The app screen and its build flag `VITE_CHAT_ROOMS` (staging only) are not built yet.
+8. **Not decided here:** the final places list (sample, OQ-087), moderators' hours and backup, report and evidence-copy rules, intermediary and grievance-officer duties, native sign-in for the Android app.
+
+## Data
+
+Migration `0019_chat_rooms.sql`: tables `chat_room` and `chat_room_member`; `consent_ledger` rebuilt only to add purpose `rooms` (reviewed rebuild, as in 0010). Data inventory DI-30, consent register CON-10.
+
+## Threat model (summary)
+
+| Threat                                               | Mitigation in this build                                                                               | Still open                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| A stranger uses a room to find or follow a person    | First name only; no location, no contact detail; no typed text yet; one room at a time; leave any time | Typed line, reports, bans (next stage)      |
+| Fake rooms or spam rooms                             | Rooms are system-made from fixed keys; anchors are checked against fixed lists                         | List contents (OQ-087)                      |
+| Name used to carry abuse or a phone number           | No typed room names; no typed text at all in this version                                              | Typed line filters                          |
+| Flooding the directory                               | Sign-in, same-origin check, per-IP limiter, one room per person, cap of 25                             | Per-person join rate limit if abuse appears |
+| Filling every room to block others                   | One room per person; places end in 3 days                                                              | Sign-in is the only identity (OQ-061)       |
+| A child joins                                        | 18+ declaration at sign-in; rooms need a further agreement                                             | Counsel on age check (OQ-061, OQ-030)       |
+| Impersonation (claiming to be police or an official) | Not possible without typed text                                                                        | Must be blocked in the typed line stage     |
+| Data kept too long or after erasure                  | 3-day end, delete on leave and on erasure, empty room deleted; tested                                  | Retention period approval                   |
+| Probing for who is in a room                         | The directory shows counts only, never names                                                           | Members list is not built                   |
+| Race at the 25th place                               | Cap inside the insert; test with two simultaneous joins                                                | —                                           |
+
+## Consequences
+
+- Staging deploy applies migration 0019 before the Worker (existing pipeline). Production does not get it until the owner approves.
+- Rooms do not work in the Android tester app until native sign-in exists (OQ-086).
+- First names shown to strangers make the privacy notice and agreement wording a release blocker for production.
+
+## Next steps
+
+1. App screen: Rooms segment in the Group area, room names in Telugu, Hindi and English (native review), agreement sheet `room-1`.
+2. Typed line stage: only after counsel answers and moderators are named.

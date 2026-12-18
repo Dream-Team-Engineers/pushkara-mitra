@@ -22,6 +22,7 @@ const REVIEWED_REBUILDS = new Set([
   '0007_partners.sql',
   '0008_partner_roles.sql',
   '0010_partner_push.sql',
+  '0019_chat_rooms.sql',
 ]);
 
 const number = (name: string): string => name.slice(0, 4);

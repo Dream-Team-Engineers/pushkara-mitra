@@ -105,6 +105,8 @@ export interface Env {
   FLAG_GROUPS?: string;
   /** Ready-made group messages (ADR 0023); needs FLAG_GROUPS and migration 0015. */
   FLAG_GROUP_MESSAGES?: string;
+  /** Chat rooms: directory and the one-room rule (ADR 0025); needs migration 0019. */
+  FLAG_CHAT_ROOMS?: string;
   /** Live group room (ADR 0017); needs FLAG_GROUPS too. */
   FLAG_GROUP_LOCATION?: string;
   /** SOS reports (ADR 0015): on only when exactly `enabled` AND a responder below is set. */
@@ -405,6 +407,10 @@ export default {
     const store = repositoryFor(env);
     if (env.FLAG_GROUP_MESSAGES === 'enabled' && store !== undefined) {
       jobs.push(store.purgeExpiredNotices(new Date().toISOString()));
+    }
+    // Room places end after three days (ADR 0025). Only where the feature, and so its table, exists.
+    if (env.FLAG_CHAT_ROOMS === 'enabled' && store !== undefined) {
+      jobs.push(store.purgeExpiredRoomMembers(new Date().toISOString()));
     }
     const at = new Date(controller.scheduledTime);
     const onTheHour = at.getUTCMinutes() === 0;

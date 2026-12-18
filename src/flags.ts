@@ -7,6 +7,7 @@ export type KillSwitch =
   | 'group-location'
   | 'groups'
   | 'group-messages'
+  | 'chat-rooms'
   | 'sos'
   | 'crowd'
   | 'pilgrim-pass'
@@ -35,6 +36,7 @@ export const FLAG_VARIABLES: Readonly<Record<KillSwitch, string>> = {
   'group-location': 'FLAG_GROUP_LOCATION',
   groups: 'FLAG_GROUPS',
   'group-messages': 'FLAG_GROUP_MESSAGES',
+  'chat-rooms': 'FLAG_CHAT_ROOMS',
   sos: 'FLAG_SOS',
   crowd: 'FLAG_CROWD',
   'pilgrim-pass': 'FLAG_PILGRIM_PASS',

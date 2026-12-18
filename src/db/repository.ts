@@ -7,9 +7,11 @@
  * applicant's name and email (admins only, ADR 0019).
  */
 import { randomId } from './ids';
+import type { RoomAnchorKind, RoomTheme } from '../content/roomPlaces';
+import { ROOM_CAPACITY } from '../content/roomPlaces';
 
 export type ConsentPurpose =
-  'sign-in' | 'group' | 'pass' | 'notifications' | 'partner' | 'partner_push';
+  'sign-in' | 'group' | 'pass' | 'notifications' | 'partner' | 'partner_push' | 'rooms';
 export type SosCategory = 'medical' | 'lost' | 'crowd' | 'other';
 
 export type CrowdLevel = 'low' | 'moderate' | 'high';
@@ -56,6 +58,16 @@ export interface NoticeRow {
   readonly kind: NoticeKind;
   readonly ghatId: string | null;
   readonly createdAt: string;
+}
+
+/** One chat room as listed (ADR 0025). The name is built from these keys in the person's language. */
+export interface RoomRow {
+  readonly id: string;
+  readonly theme: RoomTheme;
+  readonly anchorKind: RoomAnchorKind;
+  readonly anchorId: string;
+  readonly seq: number;
+  readonly members: number;
 }
 
 /** Most messages one group keeps, and the most one person may send in an hour (ADR 0023). */
@@ -139,6 +151,23 @@ export interface PublicPartnerUpdate {
 
 /** Most people one group may hold, owner included (ADR 0017). */
 export const MAX_GROUP_MEMBERS = 10;
+
+type RoomRecord = {
+  id: string;
+  theme: RoomTheme;
+  anchor_kind: RoomAnchorKind;
+  anchor_id: string;
+  seq: number;
+  members: number;
+};
+const toRoom = (r: RoomRecord): RoomRow => ({
+  id: r.id,
+  theme: r.theme,
+  anchorKind: r.anchor_kind,
+  anchorId: r.anchor_id,
+  seq: r.seq,
+  members: r.members,
+});
 
 export interface Repository {
   createSession(input: {
@@ -279,6 +308,28 @@ export interface Repository {
   }): Promise<'sent' | 'limit' | 'none'>;
   /** Retention: deletes every message past its end time. Returns how many. */
   purgeExpiredNotices(nowIso: string): Promise<number>;
+
+  /** The room the person is in, or null. Expired places do not count. */
+  myRoom(subjectRef: string, nowIso: string): Promise<RoomRow | null>;
+  /** Open rooms with their member counts (ADR 0025), optionally for one theme. */
+  listRooms(nowIso: string, theme: RoomTheme | null): Promise<readonly RoomRow[]>;
+  /**
+   * Puts the person in the lowest-numbered room for the theme and anchor that has space, making a
+   * new one when all are full. 'already' means they are in a room (they must leave first).
+   */
+  joinRoom(input: {
+    subjectRef: string;
+    displayName: string | null;
+    theme: RoomTheme;
+    anchorKind: RoomAnchorKind;
+    anchorId: string;
+    nowIso: string;
+    expiresIso: string;
+  }): Promise<{ status: 'joined'; room: RoomRow } | { status: 'already'; room: RoomRow | null }>;
+  /** True when the person was in a room and has left it. */
+  leaveRoom(subjectRef: string): Promise<boolean>;
+  /** Retention: removes every place past its end time. Returns how many. */
+  purgeExpiredRoomMembers(nowIso: string): Promise<number>;
 
   /** Idempotent on the request hash: a retry returns the original id with `duplicate: true`. */
   insertSos(input: {
@@ -966,6 +1017,112 @@ export function d1Repository(db: D1Database): Repository {
       return result.meta.changes;
     },
 
+    async myRoom(subjectRef, nowIso) {
+      const rows = await all<RoomRecord>(
+        `SELECT r.id, r.theme, r.anchor_kind, r.anchor_id, r.seq,
+                (SELECT COUNT(*) FROM chat_room_member c WHERE c.room_id = r.id AND c.expires_at > ?) AS members
+         FROM chat_room_member m JOIN chat_room r ON r.id = m.room_id
+         WHERE m.subject_ref = ? AND m.expires_at > ?`,
+        nowIso,
+        subjectRef,
+        nowIso,
+      );
+      return rows[0] === undefined ? null : toRoom(rows[0]);
+    },
+
+    async listRooms(nowIso, theme) {
+      const rows = await all<RoomRecord>(
+        `SELECT r.id, r.theme, r.anchor_kind, r.anchor_id, r.seq,
+                (SELECT COUNT(*) FROM chat_room_member c WHERE c.room_id = r.id AND c.expires_at > ?) AS members
+         FROM chat_room r
+         WHERE (? IS NULL OR r.theme = ?)
+         ORDER BY r.theme, r.anchor_kind, r.anchor_id, r.seq LIMIT 300`,
+        nowIso,
+        theme,
+        theme,
+      );
+      return rows.map(toRoom);
+    },
+
+    async joinRoom(input) {
+      const { subjectRef, theme, anchorKind, anchorId, nowIso } = input;
+      await run(
+        'DELETE FROM chat_room_member WHERE subject_ref = ? AND expires_at <= ?',
+        subjectRef,
+        nowIso,
+      );
+      const current = await this.myRoom(subjectRef, nowIso);
+      if (current !== null) return { status: 'already', room: current };
+      // A few tries: another person may take the last place, or empty room may vanish, between steps.
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const open = await all<{ id: string }>(
+          `SELECT r.id FROM chat_room r
+           WHERE r.theme = ? AND r.anchor_kind = ? AND r.anchor_id = ?
+             AND (SELECT COUNT(*) FROM chat_room_member c WHERE c.room_id = r.id) < ?
+           ORDER BY r.seq LIMIT 1`,
+          theme,
+          anchorKind,
+          anchorId,
+          ROOM_CAPACITY,
+        );
+        let roomId = open[0]?.id;
+        if (roomId === undefined) {
+          roomId = randomId();
+          await run(
+            `INSERT OR IGNORE INTO chat_room (id, theme, anchor_kind, anchor_id, seq, created_at)
+             SELECT ?, ?, ?, ?, COALESCE(MAX(seq), 0) + 1, ? FROM chat_room
+             WHERE theme = ? AND anchor_kind = ? AND anchor_id = ?`,
+            roomId,
+            theme,
+            anchorKind,
+            anchorId,
+            nowIso,
+            theme,
+            anchorKind,
+            anchorId,
+          );
+          const made = await all<{ id: string }>('SELECT id FROM chat_room WHERE id = ?', roomId);
+          if (made.length === 0) continue;
+        }
+        // The cap is part of the insert, so two people taking the last place cannot both pass it.
+        try {
+          await run(
+            `INSERT INTO chat_room_member (subject_ref, room_id, display_name, joined_at, expires_at)
+             SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM chat_room_member WHERE room_id = ?) < ?`,
+            subjectRef,
+            roomId,
+            input.displayName,
+            nowIso,
+            input.expiresIso,
+            roomId,
+            ROOM_CAPACITY,
+          );
+        } catch {
+          continue; // the room was removed meanwhile, or this person was added by a double tap
+        }
+        const mine = await this.myRoom(subjectRef, nowIso);
+        if (mine !== null) {
+          return mine.id === roomId
+            ? { status: 'joined', room: mine }
+            : { status: 'already', room: mine };
+        }
+      }
+      return { status: 'already', room: null };
+    },
+
+    async leaveRoom(subjectRef) {
+      const gone = await all<{ n: number }>(
+        'DELETE FROM chat_room_member WHERE subject_ref = ? RETURNING 1 AS n',
+        subjectRef,
+      );
+      return gone.length > 0;
+    },
+
+    async purgeExpiredRoomMembers(nowIso) {
+      const result = await run('DELETE FROM chat_room_member WHERE expires_at <= ?', nowIso);
+      return result.meta.changes;
+    },
+
     async listUnacknowledgedSos(since, until, limit) {
       const rows = await all<{ id: string; category: SosCategory; created_at: string }>(
         "SELECT id, category, created_at FROM sos_request WHERE status = 'received' AND created_at >= ? AND created_at <= ? ORDER BY created_at LIMIT ?",
@@ -1428,6 +1585,14 @@ export function d1Repository(db: D1Database): Repository {
         db.prepare('DELETE FROM partner_update WHERE subject_ref = ?').bind(subjectRef),
         db.prepare("UPDATE partner_audit SET target = 'removed' WHERE target = ?").bind(subjectRef),
       ]);
+      // Chat room places (ADR 0025), only where migration 0019 has been applied: a Worker deployed
+      // before the migration must still be able to erase an account. The trigger removes empty rooms.
+      const hasRooms = await all<{ n: number }>(
+        "SELECT 1 AS n FROM sqlite_master WHERE type = 'table' AND name = 'chat_room_member'",
+      );
+      if (hasRooms.length > 0) {
+        await run('DELETE FROM chat_room_member WHERE subject_ref = ?', subjectRef);
+      }
       // Groups left with no members are removed; their invitations go with them.
       await run(
         'DELETE FROM group_ WHERE NOT EXISTS (SELECT 1 FROM membership WHERE group_id = group_.id)',

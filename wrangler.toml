@@ -71,6 +71,8 @@ FLAG_GROUPS = "enabled"
 FLAG_GROUP_LOCATION = "enabled"
 # Ready-made group messages (ADR 0023). Staging only. Apply migration 0015 before deploying.
 FLAG_GROUP_MESSAGES = "enabled"
+# Chat rooms: directory and one-room rule only, no typed text yet (ADR 0025). Staging only. Apply migration 0019 first.
+FLAG_CHAT_ROOMS = "enabled"
 # App-open counters for the staff dashboard (ADR 0018): counts only, no identifiers.
 FLAG_METRICS = "enabled"
 # Partners (ADR 0019): apply, availability, inbox, volunteer updates. Staging only; stays off in production.
